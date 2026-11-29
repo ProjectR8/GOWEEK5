@@ -1,10 +1,14 @@
 const { onRequest, onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
 const { createEventHandlers } = require("./goEvents");
 const { createChatHandlers } = require("./goChat");
+const { createPassportHandlers } = require("./goPassport");
+const { createWalkHandlers } = require("./goWalk");
+const { createPushHandlers } = require("./goPush");
 
 admin.initializeApp();
 
@@ -14,6 +18,11 @@ const db = getFirestore(admin.app(), DB_ID);
 db.settings({ ignoreUndefinedProperties: true });
 
 const botToken = defineSecret("TELEGRAM_BOT_TOKEN");
+
+// Регион триггера Firestore ДОЛЖЕН совпадать с регионом базы goweek55 (см. консоль Firebase →
+// Firestore → вкладка «Данные», рядом с названием базы). Если база в другом регионе — поменяй здесь.
+const FIRESTORE_REGION = "europe-west1";
+const APP_URL = "https://projectr8.github.io/GOWEEK5/";
 const allowedOrigin = "https://projectr8.github.io";
 
 const BUILTIN_CLUBS = [
@@ -124,6 +133,29 @@ const eventHandlers = createEventHandlers({
   ageGroup,
 });
 
+// GO-ПАСПОРТ: штампы, уровень, достижения.
+const passportHandlers = createPassportHandlers({ db, requireUser });
+
+// «Хочу гулять»: сигнал в профиле, список желающих, отклик.
+const walkHandlers = createWalkHandlers({
+  db,
+  FieldValue,
+  HttpsError,
+  requireUser,
+  cleanString,
+  ageGroup,
+});
+
+// Пуши в Telegram по новым уведомлениям.
+const pushHandlers = createPushHandlers({
+  db,
+  HttpsError,
+  requireUser,
+  getToken: () => botToken.value(),
+  appUrl: APP_URL,
+  log: (message) => console.log(message),
+});
+
 // Общий чат (отдельный для подростков и взрослых).
 const chatHandlers = createChatHandlers({
   db,
@@ -169,7 +201,9 @@ function iconForClubCategory(category) {
 }
 
 // Получение фиксированных клубов и пользовательских сообществ.
-async function getClubData(uid) {
+// group: возрастная группа пользователя (0 — до 18, 1 — взрослые) или null без анкеты.
+// Сообщества с полем ageGroup видны только своей группе; встроенные и старые — всем.
+async function getClubData(uid, group) {
   const dynamicSnap = await db.collection("clubs")
     .where("isActive", "==", true)
     .limit(200)
@@ -209,6 +243,11 @@ async function getClubData(uid) {
   const dynamicRows = await Promise.all(
     dynamicSnap.docs
       .filter((doc) => !builtinIds.has(doc.id))
+      .filter((doc) => {
+        const clubGroup = doc.data().ageGroup;
+
+        return clubGroup === undefined || clubGroup === null || clubGroup === group;
+      })
       .map(async (doc) => {
         const data = doc.data();
 
@@ -490,7 +529,7 @@ exports.goGetData = onCall(OPTS, safe(async (request) => {
   ]);
 
   const [clubData, userCountSnap] = await Promise.all([
-    getClubData(uid),
+    getClubData(uid, me ? ageGroup(me.age) : null),
     db.collection("profiles")
       .where("isVisible", "==", true)
       .count()
@@ -573,6 +612,7 @@ exports.goGetData = onCall(OPTS, safe(async (request) => {
           username: me.tgUsername || "",
           showUsername: me.showUsername !== false,
           tgSync: me.tgSync === true,
+          pushEnabled: me.pushEnabled !== false,
         }
       : null,
 
@@ -647,7 +687,7 @@ exports.goGetLiveUpdates = onCall(OPTS, safe(async (request) => {
       .limit(100)
       .get(),
 
-    getClubData(uid),
+    getClubData(uid, me ? ageGroup(me.age) : null),
 
     db.collection("profiles")
       .where("isVisible", "==", true)
@@ -835,7 +875,11 @@ exports.goSaveProfile = onCall(OPTS, safe(async (request) => {
       tgUsername,
       showUsername,
       ...(useTelegram || photoUrl ? { photoUrl } : {}),
-      isVisible: true,
+      // Анкета, скрытая после жалоб, не возвращается обычным сохранением.
+      isVisible: !(
+        existingProfileSnap.exists &&
+        existingProfileSnap.data().isVisible === false
+      ),
       updatedAt: FieldValue.serverTimestamp(),
     },
     { merge: true }
@@ -943,7 +987,22 @@ exports.goGetPosts = onCall(OPTS, safe(async (request) => {
 exports.goDeleteProfile = onCall(OPTS, safe(async (request) => {
   const uid = requireUser(request);
 
-  await db.collection("profiles").doc(uid).delete();
+  const [outSwipes, inSwipes, myMatches] = await Promise.all([
+    db.collection("swipes").where("fromUid", "==", uid).limit(500).get(),
+    db.collection("swipes").where("toUid", "==", uid).limit(500).get(),
+    db.collection("matches").where("memberUids", "array-contains", uid).limit(500).get(),
+  ]);
+
+  const stale = [...outSwipes.docs, ...inSwipes.docs, ...myMatches.docs];
+
+  for (let i = 0; i < stale.length; i += 400) {
+    const batch = db.batch();
+    stale.slice(i, i + 400).forEach((doc) => batch.delete(doc.ref));
+    await batch.commit();
+  }
+
+  // Анкета вместе с подколлекциями: публикации и штампы паспорта.
+  await db.recursiveDelete(db.collection("profiles").doc(uid));
   await db.collection("tgData").doc(uid).delete();
 
   return { success: true };
@@ -1146,15 +1205,25 @@ exports.goRate = onCall(OPTS, safe(async (request) => {
     .doc(`${uid}_${targetUid}`);
 
   const targetRef = db.collection("profiles").doc(targetUid);
+  const raterRef = db.collection("profiles").doc(uid);
 
   return db.runTransaction(async (tx) => {
-    const [rating, target] = await Promise.all([
+    const [rating, target, rater] = await Promise.all([
       tx.get(ratingRef),
       tx.get(targetRef),
+      tx.get(raterRef),
     ]);
 
     if (!target.exists) {
       throw new HttpsError("not-found", "Анкета не найдена");
+    }
+
+    if (!rater.exists) {
+      throw new HttpsError("failed-precondition", "Сначала заполни свою анкету");
+    }
+
+    if (ageGroup(target.data().age) !== ageGroup(rater.data().age)) {
+      throw new HttpsError("permission-denied", "Анкета недоступна");
     }
 
     const old = rating.exists
@@ -1241,6 +1310,31 @@ exports.goJoinEvent = onCall(
 
 exports.goLeaveEvent = onCall(OPTS, safe(eventHandlers.goLeaveEvent));
 exports.goDeleteEvent = onCall(OPTS, safe(eventHandlers.goDeleteEvent));
+exports.goCheckInEvent = onCall(OPTS, safe(eventHandlers.goCheckInEvent));
+
+// ---------- Пуши в Telegram ----------
+exports.goSetPush = onCall(OPTS, safe(pushHandlers.goSetPush));
+
+exports.sendNotificationPush = onDocumentCreated(
+  {
+    document: "notifications/{notificationId}",
+    database: DB_ID,
+    region: FIRESTORE_REGION,
+    secrets: [botToken],
+    maxInstances: 20,
+  },
+  async (event) => {
+    await pushHandlers.handleNotification(event.data && event.data.data());
+  }
+);
+
+// ---------- Хочу гулять ----------
+exports.goSetWalk = onCall(OPTS, safe(walkHandlers.goSetWalk));
+exports.goGetWalkers = onCall(OPTS, safe(walkHandlers.goGetWalkers));
+exports.goRespondWalk = onCall(OPTS, safe(walkHandlers.goRespondWalk));
+
+// ---------- GO-ПАСПОРТ ----------
+exports.goGetPassport = onCall(OPTS, safe(passportHandlers.goGetPassport));
 
 exports.goGetEventGroup = onCall(OPTS, safe(eventHandlers.goGetEventGroup));
 exports.goGetEventMembers = onCall(OPTS, safe(eventHandlers.goGetEventMembers));
@@ -1312,9 +1406,12 @@ exports.goGetUserProfile = onCall(OPTS, safe(async (request) => {
     .limit(30)
     .get();
 
+  const passport = await passportHandlers.summaryFor(targetUid);
+
   return {
     profile: pub(targetUid, { ...data, tgUsername: currentUsername }, matched),
     matched,
+    passport,
     posts: postsSnap.docs.map((doc) => ({
       id: doc.id,
       photoUrl: doc.data().photoUrl || "",
@@ -1421,6 +1518,7 @@ exports.goCreateClub = onCall(OPTS, safe(async (request) => {
     createdBy: uid,
     isActive: true,
     isBuiltin: false,
+    ageGroup: ageGroup(profileSnap.data().age),
     memberCount: 1,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
@@ -1462,10 +1560,26 @@ exports.goToggleClub = onCall(OPTS, safe(async (request) => {
   const clubRef = db.collection("clubs").doc(clubId);
   const memberRef = clubRef.collection("members").doc(uid);
 
-  const clubSnap = await clubRef.get();
+  const [clubSnap, myProfileSnap] = await Promise.all([
+    clubRef.get(),
+    db.collection("profiles").doc(uid).get(),
+  ]);
+
   const builtin = BUILTIN_CLUBS.find(
     (club) => club.id === clubId
   );
+
+  if (!myProfileSnap.exists) {
+    throw new HttpsError("failed-precondition", "Сначала заполни свою анкету");
+  }
+
+  if (
+    clubSnap.exists &&
+    typeof clubSnap.data().ageGroup === "number" &&
+    clubSnap.data().ageGroup !== ageGroup(myProfileSnap.data().age)
+  ) {
+    throw new HttpsError("permission-denied", "Сообщество недоступно");
+  }
 
   if (
     (!clubSnap.exists && !builtin) ||
