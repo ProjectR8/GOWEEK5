@@ -27,6 +27,12 @@ const MEMBERS_MAX = 200;
 
 const padSeq = (n) => String(n).padStart(10, "0");
 
+// Виды событий. meetup — обычная встреча (как раньше), gather — GO-СБОР
+// (поиск компании), drop — GO-ДРОП (ограниченные места, открывается в заданное время).
+const EVENT_KINDS = ["meetup", "gather", "drop"];
+const DROP_MAX_AHEAD_MS = 90 * 24 * 3600 * 1000;
+const CHECKIN_MAX = 50;
+
 function createEventHandlers({
   db,
   FieldValue,
@@ -88,6 +94,15 @@ function createEventHandlers({
     };
   }
 
+  const kindOf = (event) =>
+    EVENT_KINDS.includes(event.kind) ? event.kind : "meetup";
+
+  const dropAtOf = (event) => {
+    const value = Number(event.dropAt);
+
+    return Number.isFinite(value) && value > 0 ? value : null;
+  };
+
   // Участники из денормализованного поля; у старых событий — из подколлекции.
   async function readParticipantUids(tx, eventRef, data) {
     if (Array.isArray(data.participantUids)) {
@@ -137,6 +152,9 @@ function createEventHandlers({
         participantCount: Number(event.participantCount || 0),
         capacity: Number(event.capacity || 30),
         ...pointOf(event),
+        kind: kindOf(event),
+        dropAt: dropAtOf(event),
+        myTicket: Number(event.tickets?.[uid]) || null,
         joined,
         status: event.status || "published",
       };
@@ -157,6 +175,8 @@ function createEventHandlers({
       participantCount: Number(event.participantCount || 0),
       capacity: Number(event.capacity || 30),
       ...pointOf(event),
+      kind: kindOf(event),
+      dropAt: dropAtOf(event),
       status: event.status || "published",
     };
   }
@@ -197,6 +217,10 @@ function createEventHandlers({
       snap.docs.map((doc) => [doc.id, toMillis(doc.data().joinedAt)])
     );
 
+    const attendedUids = new Set(
+      snap.docs.filter((doc) => doc.data().attended === true).map((doc) => doc.id)
+    );
+
     const uids = [...joinedAtByUid.keys()];
 
     if (event.createdBy && !joinedAtByUid.has(event.createdBy)) {
@@ -219,6 +243,7 @@ function createEventHandlers({
         photoUrl: data.photoUrl || "",
         role: memberUid === event.createdBy ? "organizer" : "member",
         joinedAt: joinedAtByUid.get(memberUid) ?? null,
+        attended: attendedUids.has(memberUid),
       };
     });
 
@@ -298,6 +323,32 @@ function createEventHandlers({
 
     const point = parsePoint(data);
 
+    const kind = data.kind === undefined || data.kind === null || data.kind === ""
+      ? "meetup"
+      : String(data.kind);
+
+    if (!EVENT_KINDS.includes(kind)) {
+      throw new HttpsError("invalid-argument", "Некорректный тип события");
+    }
+
+    // GO-ДРОП: время открытия записи обязательно и не дальше 90 дней вперёд.
+    let dropAt = null;
+
+    if (kind === "drop") {
+      dropAt = Math.round(Number(data.dropAt));
+
+      if (
+        !Number.isFinite(dropAt) ||
+        dropAt < now() - 60 * 1000 ||
+        dropAt > now() + DROP_MAX_AHEAD_MS
+      ) {
+        throw new HttpsError(
+          "invalid-argument",
+          "Укажи время открытия дропа (не позже чем через 90 дней)"
+        );
+      }
+    }
+
     const creator = await db.collection("profiles").doc(uid).get();
 
     const city = creator.exists
@@ -318,6 +369,10 @@ function createEventHandlers({
       city,
       capacity,
       ...(point || {}),
+      kind,
+      ...(kind === "drop"
+        ? { dropAt, ticketSeq: 1, tickets: { [uid]: 1 } }
+        : {}),
       createdBy: uid,
       participantCount: 1,
       participantUids: [uid],
@@ -332,7 +387,7 @@ function createEventHandlers({
 
     await batch.commit();
 
-    return { success: true, eventId: eventRef.id };
+    return { success: true, eventId: eventRef.id, kind };
   }
 
   // ---------- вступление ----------
@@ -376,7 +431,21 @@ function createEventHandlers({
           tx.set(participantRef, { joinedAt: FieldValue.serverTimestamp() });
         }
 
-        return { joined: false, count: merged.length };
+        return {
+          joined: false,
+          count: merged.length,
+          ticket: Number(event.tickets?.[uid]) || null,
+        };
+      }
+
+      // GO-ДРОП: запись открывается строго в назначенное время.
+      const openAt = dropAtOf(event);
+
+      if (kindOf(event) === "drop" && openAt && now() < openAt) {
+        throw new HttpsError(
+          "failed-precondition",
+          "Дроп ещё не открыт"
+        );
       }
 
       if (!meSnap.exists) {
@@ -412,20 +481,34 @@ function createEventHandlers({
 
       const next = [...uids, uid];
 
-      tx.set(participantRef, { joinedAt: FieldValue.serverTimestamp() });
+      // Номер билета выдаётся по порядку и не переиспользуется после выхода.
+      const isDrop = kindOf(event) === "drop";
+      const ticket = isDrop ? Number(event.ticketSeq || 0) + 1 : null;
+
+      tx.set(participantRef, {
+        joinedAt: FieldValue.serverTimestamp(),
+        ...(isDrop ? { ticketNo: ticket } : {}),
+      });
 
       tx.update(eventRef, {
         participantUids: next,
         participantCount: next.length,
+        ...(isDrop
+          ? {
+              ticketSeq: ticket,
+              tickets: { ...(event.tickets || {}), [uid]: ticket },
+            }
+          : {}),
       });
 
-      return { joined: true, count: next.length };
+      return { joined: true, count: next.length, ticket };
     });
 
     return {
       success: true,
       joined: result.joined,
       participantCount: result.count,
+      ticket: result.ticket ?? null,
     };
   }
 
@@ -465,9 +548,13 @@ function createEventHandlers({
 
       tx.delete(participantRef);
 
+      const nextTickets = { ...(event.tickets || {}) };
+      delete nextTickets[uid];
+
       tx.update(eventRef, {
         participantUids: next,
         participantCount: next.length,
+        ...(event.tickets ? { tickets: nextTickets } : {}),
       });
 
       return { left: true, count: next.length };
@@ -549,6 +636,141 @@ function createEventHandlers({
     await eventRef.update({ cleanedAt: FieldValue.serverTimestamp() });
 
     return { success: true };
+  }
+
+  // ---------- отметка пришедших (штампы GO-ПАСПОРТА) ----------
+  // Штамп выдаёт только организатор и только участнику, который реально записан.
+  // Один штамп на событие: повторная отметка ничего не дублирует.
+  async function goCheckInEvent(request) {
+    const uid = requireUser(request);
+    const eventId = eventIdOf(request);
+
+    const rawUids = Array.isArray(request.data?.uids) ? request.data.uids : [];
+
+    const uids = [
+      ...new Set(
+        rawUids
+          .filter((value) => typeof value === "string")
+          .map((value) => value.trim())
+          .filter((value) => value.startsWith("tg_") && value !== uid)
+      ),
+    ].slice(0, CHECKIN_MAX);
+
+    if (!uids.length) {
+      throw new HttpsError("invalid-argument", "Выбери хотя бы одного участника");
+    }
+
+    const eventRef = eventsCol().doc(eventId);
+
+    const result = await db.runTransaction(async (tx) => {
+      const eventSnap = await tx.get(eventRef);
+
+      if (!eventSnap.exists || eventSnap.data().status !== "published") {
+        throw new HttpsError("not-found", "Событие не найдено");
+      }
+
+      const event = eventSnap.data();
+
+      if (event.createdBy !== uid) {
+        throw new HttpsError(
+          "permission-denied",
+          "Отметить пришедших может только организатор"
+        );
+      }
+
+      // Отмечать можно начиная со дня до события: заранее штампы не раздаём.
+      if (/^\d{4}-\d{2}-\d{2}$/.test(event.date || "")) {
+        const tomorrow = new Date(now() + 24 * 3600 * 1000)
+          .toISOString()
+          .slice(0, 10);
+
+        if (event.date > tomorrow) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Отметить пришедших можно в день события"
+          );
+        }
+      }
+
+      const guestRefs = uids.map((memberUid) =>
+        eventRef.collection("participants").doc(memberUid)
+      );
+
+      const stampRefs = uids.map((memberUid) =>
+        db.collection("profiles").doc(memberUid).collection("stamps").doc(eventId)
+      );
+
+      const hostStampRef = db
+        .collection("profiles")
+        .doc(uid)
+        .collection("stamps")
+        .doc(eventId);
+
+      const [guestSnaps, stampSnaps, hostStampSnap] = await Promise.all([
+        Promise.all(guestRefs.map((ref) => tx.get(ref))),
+        Promise.all(stampRefs.map((ref) => tx.get(ref))),
+        tx.get(hostStampRef),
+      ]);
+
+      const stampBase = {
+        eventId,
+        title: cleanString(event.title, 70),
+        kind: kindOf(event),
+        category: cleanString(event.category, 30),
+        date: cleanString(event.date, 20),
+      };
+
+      const stamped = [];
+      const attended = [];
+
+      uids.forEach((memberUid, index) => {
+        if (!guestSnaps[index].exists) return;
+
+        attended.push(memberUid);
+
+        tx.set(
+          guestRefs[index],
+          { attended: true, attendedAt: FieldValue.serverTimestamp() },
+          { merge: true }
+        );
+
+        if (stampSnaps[index].exists) return;
+
+        tx.set(stampRefs[index], {
+          ...stampBase,
+          role: "guest",
+          createdAt: FieldValue.serverTimestamp(),
+        });
+
+        tx.set(db.collection("notifications").doc(), {
+          recipientUid: memberUid,
+          type: "stamp",
+          title: "Новый штамп в паспорте",
+          text: `Ты был на «${stampBase.title}». Штамп добавлен в GO-ПАСПОРТ`,
+          read: false,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+
+        stamped.push(memberUid);
+      });
+
+      // Организатор получает штамп, когда на его событии есть хотя бы один гость.
+      let hostStamped = false;
+
+      if (attended.length && !hostStampSnap.exists) {
+        tx.set(hostStampRef, {
+          ...stampBase,
+          role: "host",
+          createdAt: FieldValue.serverTimestamp(),
+        });
+
+        hostStamped = true;
+      }
+
+      return { attended, stamped, hostStamped };
+    });
+
+    return { success: true, ...result };
   }
 
   // ---------- группа ----------
@@ -740,6 +962,7 @@ function createEventHandlers({
     goJoinEvent,
     goLeaveEvent,
     goDeleteEvent,
+    goCheckInEvent,
     goGetEventGroup,
     goGetEventMembers,
     goGetEventMessages,
@@ -749,6 +972,7 @@ function createEventHandlers({
 
 module.exports = {
   createEventHandlers,
+  EVENT_KINDS,
   MSG_MAX_LENGTH,
   PAGE_MAX,
 };
