@@ -4,12 +4,13 @@ import {
   ChevronRight, Compass, MapPin, Plus, Search,
   Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell,
   X, Clock3, SlidersHorizontal, LayoutGrid, Trash2, Camera, Gamepad2, Palette, Cpu, ChevronLeft,
-  MessageCircle, LogOut, Ellipsis, Share2
+  MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset
 } from 'lucide-react';
 import { firebaseConfigured, storage } from './firebase';
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import './profile.css';
 import { authenticateTelegram } from './telegramAuth';
+import { APP_LINKS } from './links';
 import {
   goCreateEvent,
   goCreatePhotoPost,
@@ -20,15 +21,19 @@ import {
   goLeaveEvent,
   goDeleteEvent,
   goCreateClub,
+  goGetPassport,
   goGetPosts,
   goGetUserProfile,
   goJoinEvent,
   goMarkNotificationsRead,
   goSaveProfile,
+  goSetPush,
   goSwipe,
   goToggleClub,
   type ApiClub,
   type ApiMatch,
+  type ApiPassport,
+  type EventKind,
   type ApiNotification,
   type ApiPhotoPost,
   type ApiProfile,
@@ -37,6 +42,7 @@ import {
 
 const GroupScreen = lazy(() => import('./GroupScreen'));
 const MapScreen = lazy(() => import('./MapScreen'));
+const WalkScreen = lazy(() => import('./WalkScreen'));
 const LocationPicker = lazy(() =>
   import('./MapScreen').then((module) => ({ default: module.LocationPicker }))
 );
@@ -56,6 +62,7 @@ type TelegramWebApp = {
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
   openTelegramLink?: (url: string) => void;
+  openLink?: (url: string) => void;
   BackButton: {
     show: () => void;
     hide: () => void;
@@ -105,6 +112,9 @@ type EventItem = {
   createdBy?: string;
   lat?: number | null;
   lng?: number | null;
+  kind: EventKind;
+  dropAt: number | null;
+  myTicket: number | null;
 };
 
 type Club = {
@@ -159,19 +169,19 @@ const demoEvents: EventItem[] = [
   {
     id: 'demo-event-1', title: 'Вечер настолок', category: 'Встреча', date: 'Суббота',
     time: '16:00', place: 'Молодёжный центр', people: '4 из 12 участников',
-    participantCount: 4, capacity: 12, joined: false, color: 'lavender',
+    participantCount: 4, capacity: 12, joined: false, kind: 'meetup', dropAt: null, myTicket: null, color: 'lavender',
     description: 'Знакомимся, выбираем настольную игру и проводим вечер в хорошей компании. Новичкам тоже рады.',
   },
   {
     id: 'demo-event-2', title: 'Мини-хакатон', category: 'Технологии', date: 'Воскресенье',
     time: '14:00', place: 'Онлайн', people: '3 из 8 участников',
-    participantCount: 3, capacity: 8, joined: false, color: 'orange',
+    participantCount: 3, capacity: 8, joined: false, kind: 'meetup', dropAt: null, myTicket: null, color: 'orange',
     description: 'Небольшая командная сессия: идеи, прототипы и обмен опытом. Можно прийти просто посмотреть.',
   },
   {
     id: 'demo-event-3', title: 'Прогулка с фото', category: 'Творчество', date: 'Среда',
     time: '17:30', place: 'Городской парк', people: '5 из 10 участников',
-    participantCount: 5, capacity: 10, joined: false, color: 'mint',
+    participantCount: 5, capacity: 10, joined: false, kind: 'meetup', dropAt: null, myTicket: null, color: 'mint',
     description: 'Неспешная прогулка, фотографии на телефон и новые знакомства.',
   },
 ];
@@ -454,6 +464,9 @@ function toEvent(event: GoData['events'][number]): EventItem {
     description: event.description,
     lat: event.lat ?? null,
     lng: event.lng ?? null,
+    kind: event.kind || 'meetup',
+    dropAt: event.dropAt ?? null,
+    myTicket: event.myTicket ?? null,
   };
 }
 
@@ -467,6 +480,214 @@ function displayDate(value: string) {
   }
 
   return value;
+}
+
+const KIND_LABEL: Record<EventKind, string> = {
+  meetup: 'Встреча',
+  gather: 'GO-СБОР',
+  drop: 'GO-ДРОП',
+};
+
+function ticketLabel(ticket: number, capacity: number) {
+  return `№ ${String(ticket).padStart(3, '0')} / ${capacity}`;
+}
+
+function countdownLabel(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const two = (value: number) => String(value).padStart(2, '0');
+
+  return days > 0
+    ? `${days} д ${two(hours)}:${two(minutes)}:${two(seconds)}`
+    : `${two(hours)}:${two(minutes)}:${two(seconds)}`;
+}
+
+function KindBadge({ kind }: { kind: EventKind }) {
+  if (kind === 'meetup') return null;
+
+  return <i className={`kind-badge kind-${kind}`}>{KIND_LABEL[kind]}</i>;
+}
+
+// Кнопка записи на событие. Для GO-ДРОПа сама тикает раз в секунду до открытия.
+function JoinButton({
+  event,
+  onJoin,
+}: {
+  event: EventItem;
+  onJoin: (id: string) => void;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  const opensIn = event.kind === 'drop' && event.dropAt ? event.dropAt - now : 0;
+
+  useEffect(() => {
+    if (event.kind !== 'drop' || !event.dropAt || event.dropAt <= Date.now()) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+
+      if (event.dropAt && current >= event.dropAt) {
+        window.clearInterval(timer);
+      }
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [event.kind, event.dropAt]);
+
+  const full = event.participantCount >= event.capacity;
+  const closed = opensIn > 0;
+
+  return (
+    <button
+      className={`ep-cta${event.kind === 'drop' ? ' ep-cta-drop' : ''}`}
+      onClick={() => onJoin(event.id)}
+      disabled={full || closed}
+    >
+      {full
+        ? 'Мест больше нет'
+        : closed
+          ? `Дроп откроется через ${countdownLabel(opensIn)}`
+          : event.kind === 'drop'
+            ? 'Забрать место'
+            : event.kind === 'gather'
+              ? 'Я с вами'
+              : 'Присоединиться'}
+    </button>
+  );
+}
+
+// GO-ПАСПОРТ: уровень, штампы и достижения. Данные считает сервер.
+function PassportCard() {
+  const [passport, setPassport] = useState<ApiPassport | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    goGetPassport()
+      .then((result) => {
+        if (!cancelled) setPassport(result);
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setError(errorMessage(reason));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (error) {
+    return (
+      <section className="passport">
+        <div className="eyebrow">GO-ПАСПОРТ</div>
+        <p className="muted">Не удалось загрузить паспорт: {error}</p>
+      </section>
+    );
+  }
+
+  if (!passport) {
+    return (
+      <section className="passport">
+        <div className="eyebrow">GO-ПАСПОРТ</div>
+        <p className="muted">Загружаем…</p>
+      </section>
+    );
+  }
+
+  const span = passport.nextLevelXp
+    ? passport.nextLevelXp - passport.levelFromXp
+    : 0;
+
+  const percent = passport.nextLevelXp
+    ? Math.min(100, Math.round(((passport.xp - passport.levelFromXp) / span) * 100))
+    : 100;
+
+  const slots = Math.max(6, Math.ceil(passport.stamps.length / 3) * 3);
+
+  return (
+    <section className="passport">
+      <div className="passport-head">
+        <div>
+          <div className="eyebrow">GO-ПАСПОРТ</div>
+          <h2>
+            Уровень {passport.level}
+            <span>{passport.levelName}</span>
+          </h2>
+        </div>
+
+        <div className="passport-count">
+          <b>{passport.stampCount}</b>
+          <small>штампов</small>
+        </div>
+      </div>
+
+      <div className="passport-bar" aria-label={`Опыт ${passport.xp}`}>
+        <i style={{ width: `${percent}%` }} />
+      </div>
+
+      <small className="passport-next">
+        {passport.nextLevelXp
+          ? `До следующего уровня: ${passport.nextLevelXp - passport.xp} оч.`
+          : 'Максимальный уровень'}
+      </small>
+
+      <div className="stamp-grid">
+        {Array.from({ length: slots }).map((_, index) => {
+          const stamp = passport.stamps[index];
+
+          return stamp ? (
+            <div
+              className={`stamp stamp-${stamp.kind}`}
+              key={stamp.id}
+              style={{ ['--tilt' as string]: `${((index * 7) % 11) - 5}deg` }}
+              title={stamp.title}
+            >
+              <b>{stamp.title}</b>
+              <small>
+                {stamp.role === 'host' ? 'организатор' : displayDate(stamp.date)}
+              </small>
+            </div>
+          ) : (
+            <div className="stamp stamp-empty" key={`empty-${index}`}>
+              <small>пусто</small>
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="passport-note">
+        Штамп выдаёт организатор после настоящей встречи.
+      </p>
+
+      <div className="achievements">
+        {passport.achievements.map((item) => (
+          <div
+            className={`achievement${item.earned ? ' earned' : ''}`}
+            key={item.id}
+          >
+            <span className="achievement-icon">
+              <Award size={16} />
+            </span>
+
+            <span className="achievement-text">
+              <b>{item.title}</b>
+              <small>{item.text}</small>
+            </span>
+
+            <em>
+              {item.progress}/{item.target}
+            </em>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function errorMessage(error: unknown) {
@@ -769,6 +990,7 @@ function EventTile({
       <DateBadge date={event.date} />
 
       <div className="event-body">
+        <KindBadge kind={event.kind} />
         <h2>{event.title}</h2>
 
         <div className="hero-line">
@@ -782,7 +1004,7 @@ function EventTile({
         </div>
 
         <span className="hero-cta">
-          Участвовать
+          {event.kind === 'drop' ? 'Забрать место' : 'Участвовать'}
           <ArrowRight size={15} />
         </span>
       </div>
@@ -808,7 +1030,10 @@ function EventRow({
       </span>
 
       <span className="event-row-body">
-        <b>{event.title}</b>
+        <b>
+          {event.title}
+          <KindBadge kind={event.kind} />
+        </b>
 
         <small>
           <CalendarDays size={12} />
@@ -936,7 +1161,7 @@ export default function App() {
   const [kbOpen, setKbOpen] = useState(false);
   const [createStarted, setCreateStarted] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(false);
-  const [eventFilter, setEventFilter] = useState<'all' | 'you' | 'near' | 'today' | 'week'>('all');
+  const [eventFilter, setEventFilter] = useState<'all' | 'you' | 'near' | 'today' | 'week' | 'gather' | 'drop'>('all');
   const [onlyMyCity, setOnlyMyCity] = useState(false);
   const [cityOther, setCityOther] = useState(false);
   const [ageRange, setAgeRange] = useState<'any' | '1' | '2'>('any');
@@ -956,11 +1181,15 @@ export default function App() {
     time: '',
     place: '',
     capacity: '12',
+    kind: 'meetup' as EventKind,
+    dropAt: '',
     lat: null as number | null,
     lng: null as number | null,
   });
 
   const [mapOpen, setMapOpen] = useState(false);
+  const [walkOpen, setWalkOpen] = useState(false);
+  const [brandMenu, setBrandMenu] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const startX = useRef(0);
@@ -1014,9 +1243,11 @@ export default function App() {
         ? Boolean(event.forYou)
         : eventFilter === 'near'
           ? Boolean(event.nearby)
-          : eventFilter === 'today'
-            ? event.date === todayStr()
-            : withinDays(event.date, 7)
+          : eventFilter === 'gather' || eventFilter === 'drop'
+            ? event.kind === eventFilter
+            : eventFilter === 'today'
+              ? event.date === todayStr()
+              : withinDays(event.date, 7)
   );
 
   const passesFilters = (person: Person) => {
@@ -1687,6 +1918,11 @@ export default function App() {
       return;
     }
 
+    if (item.kind === 'drop' && item.dropAt && item.dropAt > Date.now()) {
+      setNotice('Дроп ещё не открыт');
+      return;
+    }
+
     // Оптимистичное обновление: интерфейс отвечает сразу, при ошибке откатываем.
     joinBusy.current.add(eventId);
 
@@ -1704,7 +1940,10 @@ export default function App() {
       setEvents((old) =>
         old.map((event) =>
           event.id === eventId
-            ? withJoin(event, true, Number.isFinite(result.participantCount) ? result.participantCount : event.participantCount)
+            ? {
+                ...withJoin(event, true, Number.isFinite(result.participantCount) ? result.participantCount : event.participantCount),
+                myTicket: result.ticket ?? event.myTicket,
+              }
             : event
         )
       );
@@ -1828,6 +2067,13 @@ export default function App() {
       return;
     }
 
+    const dropAtMs = eventForm.dropAt ? new Date(eventForm.dropAt).getTime() : NaN;
+
+    if (eventForm.kind === 'drop' && !Number.isFinite(dropAtMs)) {
+      setNotice('Укажи, когда откроется запись на дроп');
+      return;
+    }
+
     if (!firebaseConfigured || authStatus !== 'signed-in') {
       setNotice(
         'Для публикации события нужен вход через Telegram и Firebase'
@@ -1850,6 +2096,8 @@ export default function App() {
         time: eventForm.time,
         place: eventForm.place,
         capacity: Number(eventForm.capacity),
+        kind: eventForm.kind,
+        ...(eventForm.kind === 'drop' ? { dropAt: dropAtMs } : {}),
         ...(eventForm.lat !== null && eventForm.lng !== null
           ? { lat: eventForm.lat, lng: eventForm.lng }
           : {}),
@@ -1863,6 +2111,8 @@ export default function App() {
         time: '',
         place: '',
         capacity: '12',
+        kind: 'meetup',
+        dropAt: '',
         lat: null,
         lng: null,
       });
@@ -1872,7 +2122,11 @@ export default function App() {
 
       await refreshData();
 
-      setNotice('Событие опубликовано. Ты добавлен в участники.');
+      setNotice(
+        eventForm.kind === 'drop'
+          ? 'Дроп опубликован. Запись откроется в назначенное время.'
+          : 'Событие опубликовано. Ты добавлен в участники.'
+      );
       setTab('home');
     } catch (error) {
       setNotice(
@@ -1919,6 +2173,20 @@ export default function App() {
     ) {
       setNotice('Укажи дату и публичное место встречи');
       return;
+    }
+
+    if (eventStep === 3 && eventForm.kind === 'drop') {
+      const opens = eventForm.dropAt ? new Date(eventForm.dropAt).getTime() : NaN;
+
+      if (!Number.isFinite(opens)) {
+        setNotice('Укажи, когда откроется запись на дроп');
+        return;
+      }
+
+      if (opens < Date.now() - 60000) {
+        setNotice('Время открытия дропа уже прошло');
+        return;
+      }
     }
 
     setEventStep((step) => Math.min(4, step + 1));
@@ -2021,9 +2289,9 @@ export default function App() {
       !profileForm.name.trim() ||
       !Number.isInteger(age) ||
       age < 13 ||
-      age > 17
+      age > 99
     ) {
-      setNotice('Укажи имя и возраст от 13 до 17 лет');
+      setNotice('Укажи имя и возраст от 13 лет');
       return;
     }
 
@@ -2304,6 +2572,60 @@ export default function App() {
     }
   };
 
+  // Открывает ссылку из меню: t.me — внутри Telegram, остальное — как внешняя ссылка.
+  const openAppLink = (url: string) => {
+    setBrandMenu(false);
+
+    if (!url.trim()) {
+      setNotice('Ссылка пока не настроена');
+      return;
+    }
+
+    const tg = window.Telegram?.WebApp;
+
+    if (/^https:\/\/t\.me\//i.test(url) && tg?.openTelegramLink) {
+      tg.openTelegramLink(url);
+    } else if (tg?.openLink) {
+      tg.openLink(url);
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const togglePush = async () => {
+    if (!profile) return;
+
+    const next = profile.pushEnabled === false;
+
+    try {
+      await goSetPush({ enabled: next });
+      setProfile({ ...profile, pushEnabled: next });
+
+      setNotice(
+        next
+          ? 'Пуши в Telegram включены. Если не приходят — запусти бота и нажми Start'
+          : 'Пуши в Telegram выключены'
+      );
+    } catch (error) {
+      setNotice(`Не удалось изменить: ${errorMessage(error)}`);
+    }
+  };
+
+  const openWalk = () => {
+    if (authStatus !== 'signed-in') {
+      setNotice('Сначала войди через Telegram');
+      return;
+    }
+
+    if (!profile) {
+      setNotice('Сначала заполни свою анкету в разделе «Профиль»');
+      setTab('profile');
+      return;
+    }
+
+    setWalkOpen(true);
+  };
+
   const matchedPeople = matches
     .map((match) => {
       // Сервер уже передал профиль напрямую из документа мэтча.
@@ -2349,6 +2671,8 @@ export default function App() {
 
   const eventFilters = [
     ['all', 'Все'],
+    ['gather', 'GO-СБОР'],
+    ['drop', 'GO-ДРОП'],
     ['near', 'Рядом'],
     ['you', 'Для тебя'],
     ['today', 'Сегодня'],
@@ -2431,8 +2755,9 @@ export default function App() {
       <header className="topbar">
         <button
           className="brand"
-          onClick={() => changeTab('home')}
-          aria-label="На главную"
+          onClick={() => setBrandMenu((open) => !open)}
+          aria-label="Меню GOWEEK"
+          aria-expanded={brandMenu}
         >
           <span className="brand-g">
             G<i />
@@ -2454,6 +2779,38 @@ export default function App() {
           )}
         </button>
       </header>
+
+      {brandMenu && (
+        <>
+          <button
+            className="brand-menu-backdrop"
+            aria-label="Закрыть меню"
+            onClick={() => setBrandMenu(false)}
+          />
+
+          <div className="brand-menu" role="menu">
+            <button role="menuitem" onClick={() => { setBrandMenu(false); changeTab('home'); }}>
+              <Compass size={17} />
+              Главная
+            </button>
+
+            <button role="menuitem" onClick={() => openAppLink(APP_LINKS.ads)}>
+              <Megaphone size={17} />
+              Купить рекламу
+            </button>
+
+            <button role="menuitem" onClick={() => openAppLink(APP_LINKS.channel)}>
+              <Send size={17} />
+              Наш канал
+            </button>
+
+            <button role="menuitem" onClick={() => openAppLink(APP_LINKS.admin)}>
+              <Headset size={17} />
+              Связь с админом
+            </button>
+          </div>
+        </>
+      )}
 
       {!firebaseConfigured && (
         <div className="setup-banner">
@@ -2517,6 +2874,19 @@ export default function App() {
                 )}
               </div>
             )}
+
+            <button className="walk-banner" onClick={openWalk}>
+              <span className="walk-banner-icon">
+                <Footprints size={22} />
+              </span>
+
+              <span>
+                <b>Хочу гулять</b>
+                <small>Узнай, кто ещё сегодня выходит из дома</small>
+              </span>
+
+              <ArrowRight size={18} />
+            </button>
 
             <div className="chip-row chip-scroll">
               {eventFilters.map(([id, label]) => (
@@ -3081,6 +3451,30 @@ export default function App() {
 
                       <h2>Как назовём встречу?</h2>
 
+                      <div className="chip-label">Формат</div>
+
+                      <div className="kind-picker">
+                        {(['meetup', 'gather', 'drop'] as const).map((kind) => (
+                          <button
+                            type="button"
+                            key={kind}
+                            className={`kind-option kind-${kind}${eventForm.kind === kind ? ' on' : ''}`}
+                            onClick={() =>
+                              setEventForm((old) => ({ ...old, kind }))
+                            }
+                          >
+                            <b>{KIND_LABEL[kind]}</b>
+                            <small>
+                              {kind === 'meetup'
+                                ? 'Обычное событие'
+                                : kind === 'gather'
+                                  ? 'Ищу компанию'
+                                  : 'Мест мало, запись по времени'}
+                            </small>
+                          </button>
+                        ))}
+                      </div>
+
                       <p>
                         Название должно коротко объяснять,
                         что вы собираетесь делать.
@@ -3108,7 +3502,11 @@ export default function App() {
                     <div className="wizard-step">
                       <div className="wizard-step-number">02</div>
 
-                      <h2>Сколько человек собираем?</h2>
+                      <h2>
+                        {eventForm.kind === 'drop'
+                          ? 'Сколько мест в дропе?'
+                          : 'Сколько человек собираем?'}
+                      </h2>
 
                       <p>
                         Ты автоматически попадёшь в список участников после публикации.
@@ -3203,6 +3601,22 @@ export default function App() {
                           maxLength={100}
                         />
                       </label>
+
+                      {eventForm.kind === 'drop' && (
+                        <label>
+                          Запись откроется
+                          <input
+                            type="datetime-local"
+                            value={eventForm.dropAt}
+                            onChange={(event) =>
+                              setEventForm((old) => ({
+                                ...old,
+                                dropAt: event.target.value,
+                              }))
+                            }
+                          />
+                        </label>
+                      )}
 
                       <button
                         type="button"
@@ -3586,6 +4000,17 @@ export default function App() {
                   </button>
                 </div>
 
+                {authStatus === 'signed-in' && <PassportCard />}
+
+                <button
+                  className="ig-btn push-toggle"
+                  onClick={() => void togglePush()}
+                  aria-pressed={profile.pushEnabled !== false}
+                >
+                  <Bell size={15} />
+                  Пуши в Telegram: {profile.pushEnabled === false ? 'выключены' : 'включены'}
+                </button>
+
                 <div className="ig-tab">
                   <LayoutGrid size={20} />
                 </div>
@@ -3668,11 +4093,11 @@ export default function App() {
                   </label>
 
                   <label>
-                    Возраст (13–17)
+                    Возраст (от 13)
                     <input
                       type="number"
                       min="13"
-                      max="17"
+                      max="99"
                       value={profileForm.age}
                       onChange={(event) =>
                         setProfileForm((old) => ({
@@ -3861,6 +4286,17 @@ export default function App() {
         </Suspense>
       )}
 
+      {walkOpen && (
+        <Suspense fallback={<div className="fs-screen walk-screen" />}>
+          <WalkScreen
+            myCity={profile?.city}
+            onClose={() => setWalkOpen(false)}
+            onNotice={setNotice}
+            onOpenChat={openTelegramChat}
+          />
+        </Suspense>
+      )}
+
       {mapOpen && (
         <Suspense
           fallback={
@@ -4031,7 +4467,10 @@ export default function App() {
           </div>
 
           <div className="ep-body">
-            <div className="eyebrow">{detailEvent.category}</div>
+            <div className="eyebrow">
+              {detailEvent.category}
+              <KindBadge kind={detailEvent.kind} />
+            </div>
 
             <h1>{detailEvent.title}</h1>
 
@@ -4054,18 +4493,21 @@ export default function App() {
 
             <p className="ep-desc">{detailEvent.description}</p>
 
+            {detailEvent.kind === 'drop' && detailEvent.joined && detailEvent.myTicket && (
+              <div className="ticket">
+                <Ticket size={18} />
+                <span>
+                  <small>Твой билет</small>
+                  <b>{ticketLabel(detailEvent.myTicket, detailEvent.capacity)}</b>
+                </span>
+              </div>
+            )}
+
             {!detailEvent.joined && (
-              <button
-                className="ep-cta"
-                onClick={() => void joinEvent(detailEvent.id)}
-                disabled={
-                  detailEvent.participantCount >= detailEvent.capacity
-                }
-              >
-                {detailEvent.participantCount >= detailEvent.capacity
-                  ? 'Мест больше нет'
-                  : 'Присоединиться'}
-              </button>
+              <JoinButton
+                event={detailEvent}
+                onJoin={(id) => void joinEvent(id)}
+              />
             )}
 
             {detailEvent.joined &&
