@@ -12,6 +12,7 @@ export type ApiProfile = {
   username?: string;
   showUsername?: boolean;
   tgSync?: boolean;
+  pushEnabled?: boolean;
   ratingAvg?: number;
   ratingCount?: number;
   popularity?: number;
@@ -56,6 +57,8 @@ export type ApiPhotoPost = {
   createdAt: number | null;
 };
 
+export type EventKind = 'meetup' | 'gather' | 'drop';
+
 export type ApiEvent = {
   id: string;
   title: string;
@@ -71,6 +74,10 @@ export type ApiEvent = {
   // Точка на карте; у старых событий её нет.
   lat?: number | null;
   lng?: number | null;
+  // GO-СБОР / GO-ДРОП: у старых событий kind = 'meetup'.
+  kind?: EventKind;
+  dropAt?: number | null;
+  myTicket?: number | null;
   joined: boolean;
   status: string;
 };
@@ -83,6 +90,7 @@ export type ApiGroupMember = {
   photoUrl: string;
   role: GroupRole;
   joinedAt: number | null;
+  attended?: boolean;
 };
 
 export type ApiGroupMessage = {
@@ -265,10 +273,13 @@ export const goCreateEvent = call<
     capacity?: number;
     lat?: number;
     lng?: number;
+    kind?: EventKind;
+    dropAt?: number;
   },
   {
     success: boolean;
     eventId: string;
+    kind?: EventKind;
   }
 >('goCreateEvent');
 
@@ -280,6 +291,7 @@ export const goJoinEvent = call<
     success: boolean;
     joined: boolean;
     participantCount: number;
+    ticket?: number | null;
   }
 >('goJoinEvent');
 
@@ -302,6 +314,19 @@ export const goDeleteEvent = call<
     success: boolean;
   }
 >('goDeleteEvent');
+
+export const goCheckInEvent = call<
+  {
+    eventId: string;
+    uids: string[];
+  },
+  {
+    success: boolean;
+    attended: string[];
+    stamped: string[];
+    hostStamped: boolean;
+  }
+>('goCheckInEvent');
 
 export const goToggleClub = call<
   {
@@ -428,5 +453,85 @@ export const goGetUserProfile = call<
     profile: ApiProfile;
     matched: boolean;
     posts: ApiPhotoPost[];
+    passport?: ApiPassportSummary;
   }
 >('goGetUserProfile');
+
+// ---------- GO-ПАСПОРТ ----------
+
+export type ApiPassportSummary = {
+  level: number;
+  levelName: string;
+  stampCount: number;
+};
+
+export type ApiStamp = {
+  id: string;
+  eventId: string;
+  title: string;
+  kind: EventKind;
+  category: string;
+  date: string;
+  role: 'host' | 'guest';
+  createdAt: number | null;
+};
+
+export type ApiAchievement = {
+  id: string;
+  title: string;
+  text: string;
+  progress: number;
+  target: number;
+  earned: boolean;
+};
+
+export type ApiPassport = {
+  stamps: ApiStamp[];
+  xp: number;
+  stampCount: number;
+  level: number;
+  levelName: string;
+  levelFromXp: number;
+  nextLevelXp: number | null;
+  achievements: ApiAchievement[];
+};
+
+export const goGetPassport = () =>
+  call<Record<string, never>, ApiPassport>('goGetPassport')({});
+
+// ---------- Хочу гулять ----------
+
+export type ApiWalker = {
+  uid: string;
+  name: string;
+  age: number;
+  city: string;
+  photoUrl: string;
+  note: string;
+  until: number;
+  matched: boolean;
+  username: string;
+};
+
+export type ApiWalkState = {
+  me: { on: boolean; walkUntil: number; note: string };
+  walkers: ApiWalker[];
+};
+
+export const goSetWalk = call<
+  { on: boolean; hours?: number; note?: string },
+  { success: boolean; on: boolean; walkUntil: number }
+>('goSetWalk');
+
+export const goGetWalkers = () =>
+  call<Record<string, never>, ApiWalkState>('goGetWalkers')({});
+
+export const goRespondWalk = call<
+  { targetUid: string },
+  { success: boolean; matched: boolean; created: boolean }
+>('goRespondWalk');
+
+export const goSetPush = call<
+  { enabled: boolean },
+  { success: boolean; enabled: boolean }
+>('goSetPush');
