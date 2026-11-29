@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   errorCode,
+  goCheckInEvent,
   goGetEventGroup,
   goGetEventMembers,
   goGetEventMessages,
@@ -207,6 +208,10 @@ export default function GroupScreen({
   const [tab, setTab] = useState<'chat' | 'members'>('chat');
   const [draft, setDraft] = useState('');
   const [unseen, setUnseen] = useState(0);
+  // GO-ПАСПОРТ: кому организатор уже поставил штамп в этой сессии.
+  const [attendedUids, setAttendedUids] = useState<string[]>([]);
+  const [checkBusy, setCheckBusy] = useState(false);
+  const [checkNote, setCheckNote] = useState('');
 
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -250,6 +255,34 @@ export default function GroupScreen({
       membersInFlight.current = false;
     }
   }, [eventId, isGlobal]);
+
+  const checkIn = async (uids: string[]) => {
+    if (checkBusy || uids.length === 0) return;
+
+    setCheckBusy(true);
+    setCheckNote('');
+
+    try {
+      const result = await goCheckInEvent({ eventId, uids });
+
+      setAttendedUids((old) => [...new Set([...old, ...result.attended])]);
+
+      setCheckNote(
+        result.stamped.length > 0
+          ? `Штампов выдано: ${result.stamped.length}`
+          : 'Все выбранные уже отмечены'
+      );
+    } catch (error) {
+      const raw =
+        error && typeof error === 'object' && 'message' in error
+          ? String((error as { message?: unknown }).message)
+          : '';
+
+      setCheckNote(raw && raw !== 'internal' ? raw : 'Не удалось отметить. Попробуй ещё раз');
+    } finally {
+      setCheckBusy(false);
+    }
+  };
 
   // Первичная загрузка: участники и последняя страница истории.
   useEffect(() => {
@@ -829,6 +862,37 @@ export default function GroupScreen({
               Участники · {total} из {event.capacity}
             </h3>
 
+            {role === 'organizer' && !isGlobal && (
+              <div className="checkin-bar">
+                <small>
+                  В день события отметь тех, кто пришёл: им выдадут штамп в GO-ПАСПОРТ.
+                </small>
+
+                <button
+                  type="button"
+                  className="ghost checkin-all"
+                  disabled={checkBusy}
+                  onClick={() =>
+                    void checkIn(
+                      members
+                        .filter(
+                          (member) =>
+                            member.role !== 'organizer' &&
+                            !member.attended &&
+                            !attendedUids.includes(member.uid)
+                        )
+                        .map((member) => member.uid)
+                    )
+                  }
+                >
+                  <Check size={15} />
+                  Отметить всех
+                </button>
+
+                {checkNote && <small className="checkin-note">{checkNote}</small>}
+              </div>
+            )}
+
             <div className="member-list">
               {members.map((member) => (
                 <div
@@ -862,6 +926,29 @@ export default function GroupScreen({
                   </span>
 
                   {member.role === 'organizer' && <OrganizerBadge />}
+
+                  {role === 'organizer' &&
+                    !isGlobal &&
+                    member.role !== 'organizer' &&
+                    (member.attended || attendedUids.includes(member.uid) ? (
+                      <span className="member-stamped">
+                        <Check size={13} />
+                        был(а)
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="member-checkin"
+                        disabled={checkBusy}
+                        onClick={(clickEvent) => {
+                          clickEvent.stopPropagation();
+                          void checkIn([member.uid]);
+                        }}
+                        onKeyDown={(keyEvent) => keyEvent.stopPropagation()}
+                      >
+                        Отметить
+                      </button>
+                    ))}
                 </div>
               ))}
             </div>
