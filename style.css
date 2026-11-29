@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
 
 /* =====================================================================
    GOWEEK — Purple Liquid Glass design system
@@ -11,7 +11,7 @@
 /* ---------- 1. TOKENS ---------- */
 
 :root {
-  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Golos Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -1876,7 +1876,8 @@ button.mini-person:active { transform: scale(.985); }
 /* ---------- 15. REFERENCE REDESIGN ---------- */
 
 :root {
-  --serif: 'Playfair Display', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --serif: 'Unbounded', 'Golos Text', -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --bg: #07030f;
   --bg-2: #0e0720;
   --radius: 24px;
@@ -2150,3 +2151,128 @@ body::before { background: radial-gradient(46% 30% at 100% 6%, rgba(139, 92, 246
 .picker-actions { flex: 0 0 auto; display: flex; gap: 10px; padding: 10px 14px calc(12px + var(--sab)); border-top: 1px solid var(--border); background: rgba(10, 6, 19, .92); }
 .picker-actions .primary { flex: 1; }
 .map-pick-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+
+
+/* ---------- 16. TYPOGRAPHY POLISH + GO-СБОР / GO-ДРОП / GO-ПАСПОРТ ---------- */
+
+/* Широкий Unbounded крупнее читается тяжелее, поэтому размеры заголовков уменьшены. */
+.event-tile.hero h2 { font-size: 21px; line-height: 1.15; letter-spacing: -.4px; font-weight: 600; }
+.ep-body h1 { font-size: 24px; line-height: 1.15; letter-spacing: -.5px; font-weight: 600; }
+.group-title b { font-size: 15px; font-weight: 600; letter-spacing: -.2px; }
+.intro-content h1 { font-size: 32px; line-height: 1.08; letter-spacing: -.8px; font-weight: 600; }
+.map-card h3 { font-size: 15px; font-weight: 600; }
+.page-title { font-family: var(--serif); font-weight: 600; letter-spacing: -1px; font-size: clamp(26px, 7.4vw, 34px); line-height: 1.12; }
+.section-heading h2 { font-family: var(--serif); font-weight: 600; letter-spacing: -.3px; }
+.eyebrow { font-family: var(--mono); font-weight: 700; letter-spacing: .9px; font-size: 10px; }
+.chip-label, .wizard-hint { font-family: var(--mono); font-weight: 500; }
+.wizard-heading span, .hero-line { font-variant-numeric: tabular-nums; }
+
+/* Бейдж типа события */
+.kind-badge { display: inline-flex; align-items: center; margin-left: 8px; padding: 3px 8px; border-radius: 999px; font-style: normal; font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .6px; line-height: 1.2; vertical-align: middle; }
+.kind-gather { color: #052e22; background: #6ee7b7; }
+.kind-drop { color: #2a1700; background: #fbbf24; }
+.event-body .kind-badge { margin: 0 0 8px; width: fit-content; }
+.event-row-body b { display: flex; align-items: center; min-width: 0; }
+
+/* Выбор формата события в мастере создания */
+.kind-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 14px; }
+.kind-option { display: grid; gap: 4px; align-content: start; min-height: 74px; padding: 10px; text-align: left; border: 1px solid var(--border); border-radius: 16px; background: rgba(196, 181, 253, .06); color: var(--text); }
+.kind-option b { font-family: var(--mono); font-size: 11px; letter-spacing: .3px; }
+.kind-option small { color: var(--muted); font-size: 10px; line-height: 1.3; }
+.kind-option.on { border-color: var(--lavender); background: rgba(196, 181, 253, .16); box-shadow: 0 0 0 1px var(--lavender) inset; }
+.kind-option.kind-drop.on { border-color: #fbbf24; box-shadow: 0 0 0 1px #fbbf24 inset; background: rgba(251, 191, 36, .12); }
+.kind-option.kind-gather.on { border-color: #6ee7b7; box-shadow: 0 0 0 1px #6ee7b7 inset; background: rgba(110, 231, 183, .1); }
+
+/* Билет GO-ДРОПа и кнопка с отсчётом */
+.ticket { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 12px 16px; border: 1px dashed rgba(251, 191, 36, .6); border-radius: 18px; background: rgba(251, 191, 36, .08); color: #fbbf24; }
+.ticket span { display: grid; gap: 2px; }
+.ticket small { color: var(--muted); font-size: 11px; }
+.ticket b { font-family: var(--mono); font-size: 18px; letter-spacing: .5px; color: #fff; font-variant-numeric: tabular-nums; }
+.ep-cta-drop { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 12px 30px rgba(245, 158, 11, .35), inset 0 1px 0 rgba(255, 255, 255, .3); color: #1c1100; font-variant-numeric: tabular-nums; }
+.ep-cta-drop:disabled { background: rgba(251, 191, 36, .14); border-color: rgba(251, 191, 36, .4); color: #fbbf24; opacity: 1; }
+
+/* GO-ПАСПОРТ */
+.passport { margin: 6px 0 18px; padding: 16px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--glass); box-shadow: var(--glass-hi); }
+.passport-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.passport-head h2 { display: grid; gap: 4px; margin: 6px 0 0; font-family: var(--serif); font-size: 20px; font-weight: 600; letter-spacing: -.4px; }
+.passport-head h2 span { color: var(--lavender); font-family: 'Golos Text', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0; }
+.passport-count { display: grid; justify-items: end; }
+.passport-count b { font-family: var(--serif); font-size: 28px; line-height: 1; }
+.passport-count small { color: var(--muted); font-size: 11px; }
+.passport-bar { height: 6px; margin: 14px 0 6px; overflow: hidden; border-radius: 999px; background: rgba(196, 181, 253, .16); }
+.passport-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent-grad); transition: width .5s var(--ease); }
+.passport-next { display: block; color: var(--muted); font-size: 11px; }
+.stamp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 8px; }
+.stamp { display: grid; place-content: center; gap: 3px; aspect-ratio: 1 / 1; padding: 10px; text-align: center; border-radius: 50%; border: 2px solid var(--lavender); color: var(--lavender); box-shadow: inset 0 0 0 4px var(--bg-2), inset 0 0 0 5.5px currentColor; transform: rotate(var(--tilt, 0deg)); overflow: hidden; }
+.stamp b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-family: var(--mono); font-size: 9px; line-height: 1.2; letter-spacing: .2px; text-transform: uppercase; }
+.stamp small { font-family: var(--mono); font-size: 8px; letter-spacing: .4px; opacity: .8; }
+.stamp-gather { color: #6ee7b7; border-color: #6ee7b7; }
+.stamp-drop { color: #fbbf24; border-color: #fbbf24; }
+.stamp-empty { border: 1.5px dashed rgba(196, 181, 253, .3); box-shadow: none; color: rgba(196, 181, 253, .4); transform: none; }
+.passport-note { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.achievements { display: grid; gap: 8px; }
+.achievement { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 16px; background: rgba(196, 181, 253, .05); opacity: .62; }
+.achievement.earned { opacity: 1; border-color: rgba(196, 181, 253, .45); background: rgba(196, 181, 253, .12); }
+.achievement-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 11px; background: rgba(196, 181, 253, .16); color: var(--lavender); }
+.achievement.earned .achievement-icon { background: var(--accent-grad); color: #fff; }
+.achievement-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.achievement-text b { font-size: 13px; }
+.achievement-text small { color: var(--muted); font-size: 11px; }
+.achievement em { font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+/* Отметка пришедших у организатора */
+.checkin-bar { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px; border: 1px dashed var(--border-strong); border-radius: 16px; background: rgba(196, 181, 253, .06); }
+.checkin-bar small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.checkin-bar .checkin-note { color: var(--lavender); font-weight: 700; }
+.checkin-all { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.member-checkin { min-height: 36px; padding: 0 14px; border: 1px solid var(--lavender); border-radius: 999px; background: transparent; color: var(--lavender); font-size: 12px; font-weight: 800; }
+.member-checkin:disabled { opacity: .5; }
+.member-stamped { display: inline-flex; align-items: center; gap: 4px; color: #6ee7b7; font-family: var(--mono); font-size: 11px; font-weight: 700; }
+
+
+/* ---------- 17. ХОЧУ ГУЛЯТЬ + меню логотипа ---------- */
+
+.walk-banner { display: flex; align-items: center; gap: 14px; width: 100%; margin: 4px 0 16px; padding: 14px 16px; text-align: left; border: 1px solid var(--border-strong); border-radius: var(--radius); background: linear-gradient(135deg, rgba(139, 92, 246, .28), rgba(217, 70, 239, .16)); box-shadow: var(--glass-hi); color: var(--text); }
+.walk-banner > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.walk-banner b { font-family: var(--serif); font-size: 15px; font-weight: 600; letter-spacing: -.2px; }
+.walk-banner small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.walk-banner:active { transform: scale(.98); }
+.walk-banner-icon { display: grid; place-items: center; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 15px; background: var(--accent-grad); color: #fff; box-shadow: var(--accent-shadow); }
+
+.walk-screen { padding: calc(12px + var(--sat)) 18px 32px; }
+.walk-top { display: flex; align-items: center; gap: 12px; }
+.walk-body { display: grid; gap: 14px; padding-bottom: 24px; }
+.walk-body .page-title { margin: 8px 0 0; }
+.walk-body .muted { margin: 0; }
+.walk-me { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--glass); box-shadow: var(--glass-hi); }
+.walk-me.on { grid-template-columns: auto 1fr auto; align-items: center; border-color: rgba(110, 231, 183, .55); background: rgba(110, 231, 183, .08); }
+.walk-me.on b { display: block; font-size: 14px; }
+.walk-me.on small { color: var(--muted); font-size: 12px; }
+.walk-me .primary.full { margin-top: 0; }
+.walk-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; }
+.walk-pulse { width: 12px; height: 12px; border-radius: 50%; background: #6ee7b7; box-shadow: 0 0 0 0 rgba(110, 231, 183, .6); animation: walk-pulse 1.8s ease-out infinite; }
+@keyframes walk-pulse { to { box-shadow: 0 0 0 12px rgba(110, 231, 183, 0); } }
+.lite .walk-pulse { animation: none; }
+.walk-list-head { display: grid; gap: 10px; margin-top: 6px; }
+.walk-list-head h2 { margin: 0; font-family: var(--serif); font-size: 16px; font-weight: 600; }
+.walk-list { display: grid; gap: 10px; }
+.walker-card { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 20px; background: var(--glass); box-shadow: var(--glass-hi); }
+.walker-info { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.walker-info b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.walker-info small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.walker-info em { font-style: normal; color: var(--lavender); font-size: 12px; line-height: 1.35; }
+.walker-btn { min-height: 44px; padding: 0 14px; flex: 0 0 auto; border: 0; border-radius: 999px; background: var(--accent-grad); color: #fff; font-size: 13px; font-weight: 800; box-shadow: var(--accent-shadow); }
+.walker-btn:disabled { opacity: .45; box-shadow: none; }
+.walker-btn-open { display: inline-flex; align-items: center; gap: 6px; background: rgba(110, 231, 183, .16); color: #6ee7b7; box-shadow: none; border: 1px solid rgba(110, 231, 183, .5); }
+.walker-done { color: #6ee7b7; font-family: var(--mono); font-size: 11px; font-weight: 700; }
+.walk-hint { font-size: 12px; }
+
+.brand-menu-backdrop { position: fixed; inset: 0; z-index: 80; border: 0; background: rgba(5, 2, 12, .45); }
+.brand-menu { position: fixed; top: calc(52px + var(--sat)); left: 14px; z-index: 81; display: grid; min-width: 230px; padding: 6px; border: 1px solid var(--border-strong); border-radius: 20px; background: rgba(18, 10, 36, .96); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 24px 60px rgba(0, 0, 0, .55); animation: brand-menu-in .18s var(--ease); transform-origin: top left; }
+.brand-menu button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: transparent; color: var(--text); font-size: 14px; font-weight: 700; text-align: left; }
+.brand-menu button svg { color: var(--lavender); }
+.brand-menu button:active { background: rgba(196, 181, 253, .12); }
+@keyframes brand-menu-in { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
+
+.push-toggle { width: 100%; min-height: 44px; margin: 0 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.push-toggle[aria-pressed="false"] { opacity: .7; }
