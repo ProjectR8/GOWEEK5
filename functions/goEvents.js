@@ -19,6 +19,15 @@
  * Доступ к группе проверяется на сервере при КАЖДОМ запросе.
  */
 
+const { primeView } = require("./goPrime");
+
+// В списках участников нужен только значок, без баннера и прочего оформления.
+const primeBadge = (data) => {
+  const view = primeView(data);
+
+  return { active: view.active, founderNo: view.founderNo, frame: view.frame };
+};
+
 const MSG_MAX_LENGTH = 500;
 const PAGE_DEFAULT = 30;
 const PAGE_MAX = 50;
@@ -241,6 +250,8 @@ function createEventHandlers({
         uid: memberUid,
         name: data.name || "Участник GO",
         photoUrl: data.photoUrl || "",
+        // Значок GO-PRIME / FOUNDING MEMBER: считается на сервере по сроку подписки.
+        prime: primeBadge(data),
         role: memberUid === event.createdBy ? "organizer" : "member",
         joinedAt: joinedAtByUid.get(memberUid) ?? null,
         attended: attendedUids.has(memberUid),
