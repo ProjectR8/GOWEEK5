@@ -554,6 +554,7 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
             <section className="prime-section">
               <h2 className="prime-h2">Рамка и украшения</h2>
 
+              <p className="studio-label">Рамка</p>
               <div className="studio-chips">
                 {frameIds.map((id) => (
                   <button
@@ -568,6 +569,7 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
                 ))}
               </div>
 
+              <p className="studio-label">Украшения</p>
               <div className="studio-chips">
                 {decorIds.map((id) => (
                   <button
