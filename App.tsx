@@ -4,11 +4,12 @@ import {
   ChevronRight, Compass, MapPin, Plus, Search,
   Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell,
   X, Clock3, SlidersHorizontal, LayoutGrid, Trash2, Camera, Gamepad2, Palette, Cpu, ChevronLeft,
-  MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset
+  MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp
 } from 'lucide-react';
 import { firebaseConfigured, storage } from './firebase';
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import './profile.css';
+import './prime.css';
 import { authenticateTelegram } from './telegramAuth';
 import { APP_LINKS } from './links';
 import {
@@ -30,6 +31,11 @@ import {
   goSetPush,
   goSwipe,
   goToggleClub,
+  goClaimFounder,
+  goGetSaved,
+  goSavePrimeFilters,
+  goToggleSaved,
+  goTrackImpressions,
   type ApiClub,
   type ApiMatch,
   type ApiPassport,
@@ -38,11 +44,27 @@ import {
   type ApiPhotoPost,
   type ApiProfile,
   type GoData,
+  type PrimeFilters,
+  type PrimeView,
 } from './goApi';
+import { NameLine, PrimeBadge, ProfileBanner, frameClass } from './PrimeKit';
+import PrimeDiscovery from './PrimeDiscovery';
+import SavedSheet from './SavedSheet';
+import {
+  DEFAULT_LIMITS,
+  emptyFilters,
+  filtersActive,
+  founderLabel,
+  passesDiscovery,
+  withSpotlight,
+} from './primeConfig';
 
 const GroupScreen = lazy(() => import('./GroupScreen'));
 const MapScreen = lazy(() => import('./MapScreen'));
 const WalkScreen = lazy(() => import('./WalkScreen'));
+const PrimeScreen = lazy(() => import('./PrimeScreen'));
+const PrimeStudio = lazy(() => import('./PrimeStudio'));
+const PrimeInsights = lazy(() => import('./PrimeInsights'));
 const LocationPicker = lazy(() =>
   import('./MapScreen').then((module) => ({ default: module.LocationPicker }))
 );
@@ -91,6 +113,9 @@ type Person = {
   activity: string;
   photoUrl?: string;
   username?: string;
+  prime?: PrimeView;
+  walking?: boolean;
+  fresh?: boolean;
 };
 
 type EventItem = {
@@ -382,6 +407,9 @@ function toPerson(profile: ApiProfile): Person {
     activity: 'Открыт к совместным активностям',
     photoUrl: profile.photoUrl || '',
     username: profile.username || '',
+    prime: profile.prime,
+    walking: profile.walking === true,
+    fresh: profile.fresh === true,
   };
 }
 
@@ -1191,6 +1219,15 @@ export default function App() {
   const [walkOpen, setWalkOpen] = useState(false);
   const [brandMenu, setBrandMenu] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [primeScreen, setPrimeScreen] = useState<'' | 'page' | 'studio' | 'insights'>('');
+  const [filters, setFilters] = useState<PrimeFilters>(emptyFilters);
+  const [filtersSaving, setFiltersSaving] = useState(false);
+  const [swipeCount, setSwipeCount] = useState(0);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [savedPeople, setSavedPeople] = useState<ApiProfile[]>([]);
+  const [savedUids, setSavedUids] = useState<string[]>([]);
+  const [savedLimit, setSavedLimit] = useState<number | null>(null);
+  const [savedLoading, setSavedLoading] = useState(false);
 
   const startX = useRef(0);
   const loadedRef = useRef(false);
@@ -1202,6 +1239,11 @@ export default function App() {
   const moved = useRef(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const postInputRef = useRef<HTMLInputElement>(null);
+  const founderTried = useRef(false);
+  const filtersLoadedRef = useRef(false);
+  const savedLoadedRef = useRef(false);
+  const impressionBuf = useRef<string[]>([]);
+  const impressionSeen = useRef(new Set<string>());
 
   const rankedPeople = [...people]
     .map((person) => ({
@@ -1270,7 +1312,37 @@ export default function App() {
     return true;
   };
 
-  const swipePeople = rankedPeople.filter(passesFilters);
+  const isPrime = Boolean(profile?.prime?.active);
+
+  // Самые частые интересы среди загруженных анкет — варианты для расширенного поиска.
+  const discoveryOptions = (() => {
+    const counts = new Map<string, number>();
+
+    for (const person of allPeople) {
+      for (const interest of person.interests) {
+        const key = interest.trim();
+
+        if (key) counts.set(key, (counts.get(key) || 0) + 1);
+      }
+    }
+
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 14)
+      .map(([interest]) => interest);
+  })();
+  const primeFiltersOn = isPrime && filtersActive(filters);
+
+  // Spotlight занимает каждый пятый показ, остальные анкеты идут в прежнем порядке.
+  const swipePeople = withSpotlight(
+    rankedPeople.filter(
+      (person) =>
+        passesFilters(person) &&
+        (!primeFiltersOn ||
+          passesDiscovery(filters, person, scorePerson(profile, person).percent))
+    ),
+    swipeCount
+  );
 
   const currentPerson = swipePeople.find((person) => {
     const search = peopleQuery.trim().toLowerCase();
@@ -1431,6 +1503,16 @@ export default function App() {
       const publicPeople = data.people.map(toPerson);
 
       setProfile(data.profile);
+
+      if (data.profile?.primeFilters && !filtersLoadedRef.current) {
+        filtersLoadedRef.current = true;
+        setFilters({ ...emptyFilters, ...data.profile.primeFilters });
+      }
+
+      if (data.profile && !data.profile.prime?.founderNo) {
+        void tryClaimFounder();
+      }
+
       setAllPeople(publicPeople);
 
       setPeople(
@@ -1637,6 +1719,129 @@ export default function App() {
     };
   }, [authStatus, initialLoaded]);
 
+  // Первые 100 участников получают место Основателя. Номер выдаёт только сервер.
+  const tryClaimFounder = async () => {
+    if (founderTried.current) return;
+
+    founderTried.current = true;
+
+    try {
+      if (localStorage.getItem('go_founder_full') === '1') return;
+    } catch {
+      // Хранилище недоступно — просто спросим сервер.
+    }
+
+    try {
+      const result = await goClaimFounder();
+
+      if (result.granted) {
+        setNotice(
+          `Ты — FOUNDING MEMBER №${founderLabel(result.number || 0)}. 12 месяцев GO-PRIME уже включены`
+        );
+
+        await refreshData();
+      } else if (result.reason === 'full') {
+        try {
+          localStorage.setItem('go_founder_full', '1');
+        } catch {
+          // не критично
+        }
+      }
+    } catch {
+      // Не критично: попробуем при следующем запуске.
+      founderTried.current = false;
+    }
+  };
+
+  const loadSaved = async () => {
+    setSavedLoading(true);
+
+    try {
+      const result = await goGetSaved();
+
+      setSavedPeople(result.people);
+      setSavedUids(result.uids);
+      setSavedLimit(result.limit);
+      savedLoadedRef.current = true;
+    } catch (error) {
+      setNotice(`Не удалось загрузить закладки: ${errorMessage(error)}`);
+    } finally {
+      setSavedLoading(false);
+    }
+  };
+
+  const openSaved = () => {
+    setSavedOpen(true);
+    void loadSaved();
+  };
+
+  const toggleSaved = async (uid: string) => {
+    try {
+      const result = await goToggleSaved({ targetUid: uid });
+
+      setSavedUids((old) =>
+        result.saved ? [...old.filter((id) => id !== uid), uid] : old.filter((id) => id !== uid)
+      );
+
+      setSavedPeople((old) => (result.saved ? old : old.filter((item) => item.uid !== uid)));
+      setSavedLimit(result.limit);
+      setNotice(result.saved ? 'Анкета сохранена' : 'Убрано из сохранённых');
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  };
+
+  const saveFilters = async () => {
+    setFiltersSaving(true);
+
+    try {
+      const result = await goSavePrimeFilters(filters);
+
+      setFilters({ ...emptyFilters, ...result.filters });
+      setNotice('Настройки поиска сохранены');
+    } catch (error) {
+      setNotice(errorMessage(error));
+    } finally {
+      setFiltersSaving(false);
+    }
+  };
+
+  const flushImpressions = () => {
+    const uids = impressionBuf.current.splice(0, 20);
+
+    if (!uids.length || authStatus !== 'signed-in') return;
+
+    goTrackImpressions({ uids }).catch(() => undefined);
+  };
+
+  // Показы анкет для статистики: пачками, один раз за сессию на человека.
+  useEffect(() => {
+    if (tab !== 'people' || !currentPerson) return;
+
+    const uid = currentPerson.uid;
+
+    if (!uid.startsWith('tg_') || impressionSeen.current.has(uid)) return;
+
+    impressionSeen.current.add(uid);
+    impressionBuf.current.push(uid);
+
+    if (impressionBuf.current.length >= 8) flushImpressions();
+  }, [tab, currentPerson?.uid]);
+
+  useEffect(() => {
+    if (tab !== 'people') flushImpressions();
+  }, [tab]);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flushImpressions();
+    };
+
+    document.addEventListener('visibilitychange', onHide);
+
+    return () => document.removeEventListener('visibilitychange', onHide);
+  });
+
   // Telegram back button.
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
@@ -1660,6 +1865,10 @@ export default function App() {
         setDetail(null);
       } else if (mapOpen) {
         setMapOpen(false);
+      } else if (primeScreen) {
+        setPrimeScreen('');
+      } else if (savedOpen) {
+        setSavedOpen(false);
       } else if (notificationsOpen) {
         setNotificationsOpen(false);
       } else if (viewPost) {
@@ -1682,6 +1891,8 @@ export default function App() {
       globalChatOpen ||
       mapOpen ||
       pickerOpen ||
+      primeScreen ||
+      savedOpen ||
       detail ||
       notificationsOpen ||
       viewPost ||
@@ -1696,7 +1907,7 @@ export default function App() {
     tg.BackButton.onClick(handleBack);
 
     return () => tg.BackButton.offClick(handleBack);
-  }, [detail, notificationsOpen, viewPost, eventsOpen, createStarted, tab, groupId, globalChatOpen, mapOpen, pickerOpen, confirm, confirmBusy]);
+  }, [detail, notificationsOpen, viewPost, eventsOpen, createStarted, tab, groupId, globalChatOpen, mapOpen, pickerOpen, confirm, confirmBusy, primeScreen, savedOpen]);
 
   const changeTab = (next: Tab) => {
     setTab(next);
@@ -1767,6 +1978,8 @@ export default function App() {
         targetUid: person.uid,
         direction,
       });
+
+      setSwipeCount((count) => count + 1);
 
       setPeople((old) =>
         old.filter((item) => item.uid !== person.uid)
@@ -2497,6 +2710,8 @@ export default function App() {
       uid,
     });
 
+    if (!savedLoadedRef.current && authStatus === 'signed-in') void loadSaved();
+
     setPersonPosts({
       uid,
       posts: [],
@@ -2792,6 +3007,11 @@ export default function App() {
             <button role="menuitem" onClick={() => { setBrandMenu(false); changeTab('home'); }}>
               <Compass size={17} />
               Главная
+            </button>
+
+            <button role="menuitem" onClick={() => { setBrandMenu(false); setPrimeScreen('page'); }}>
+              <Sparkles size={17} />
+              GO-PRIME
             </button>
 
             <button role="menuitem" onClick={() => openAppLink(APP_LINKS.ads)}>
@@ -3124,6 +3344,16 @@ export default function App() {
                     </button>
                   ))}
                 </div>
+
+                <PrimeDiscovery
+                  active={isPrime}
+                  filters={filters}
+                  options={discoveryOptions}
+                  saving={filtersSaving}
+                  onChange={setFilters}
+                  onSave={() => void saveFilters()}
+                  onOpenPrime={() => setPrimeScreen('page')}
+                />
               </>
             )}
 
@@ -3145,7 +3375,7 @@ export default function App() {
                       key={person.uid}
                     >
                       <span
-                        className={`mini-avatar ${person.color}`}
+                        className={`mini-avatar ${person.color}${frameClass(person.prime)}`}
                         onClick={() => openPerson(person.uid)}
                         role="button"
                         tabIndex={0}
@@ -3163,7 +3393,9 @@ export default function App() {
                         role="button"
                         tabIndex={0}
                       >
-                        <b>{person.name}, {person.age}</b>
+                        <b>
+                          <NameLine name={person.name} age={person.age} prime={person.prime} compact />
+                        </b>
                         <small>
                           {person.username
                             ? `@${person.username}`
@@ -3210,7 +3442,8 @@ export default function App() {
                   </div>
 
                   <div
-                    className="person-card"
+                    className={`person-card${currentPerson.prime?.active ? ' prime-card' : ''}${frameClass(currentPerson.prime)}`}
+                    data-ptheme={currentPerson.prime?.theme}
                     key={currentPerson.uid}
                     ref={cardRef}
                     onPointerDown={onPointerDown}
@@ -3259,6 +3492,13 @@ export default function App() {
                             : 'GO'}
                         </span>
 
+                        {currentPerson.prime?.spotlight && (
+                          <span className="spotlight-tag">
+                            <Sparkles size={11} />
+                            Продвигается
+                          </span>
+                        )}
+
                         {Boolean(profile?.city) &&
                           norm(profile?.city || '') === norm(currentPerson.city) && (
                             <span className="person-near">
@@ -3272,6 +3512,7 @@ export default function App() {
                         <h2>
                           {currentPerson.name}
                           <span>, {currentPerson.age}</span>
+                          <PrimeBadge prime={currentPerson.prime} compact />
                         </h2>
 
                         <div className="person-meta">
@@ -3893,7 +4134,7 @@ export default function App() {
         )}
 
         {tab === 'profile' && (
-          <section className="screen ig-profile">
+          <section className="screen ig-profile" data-ptheme={profile?.prime?.theme}>
             <input
               ref={avatarInputRef}
               className="visually-hidden-input"
@@ -3916,9 +4157,15 @@ export default function App() {
 
             {profile && !profileEditing ? (
               <>
+                {profile.prime?.banner && (
+                  <div className="prime-banner-slot">
+                    <ProfileBanner banner={profile.prime.banner} decor={profile.prime.decor} />
+                  </div>
+                )}
+
                 <div className="ig-head">
                   <button
-                    className="ig-avatar-ring"
+                    className={`ig-avatar-ring${frameClass(profile.prime)}`}
                     onClick={() => avatarInputRef.current?.click()}
                     disabled={photoBusy}
                     aria-label="Сменить фото профиля"
@@ -3956,7 +4203,7 @@ export default function App() {
 
                 <div className="ig-bio">
                   <h1>
-                    {profile.name}, {profile.age}
+                    <NameLine name={profile.name} age={profile.age} prime={profile.prime} />
                   </h1>
 
                   {profile.city && (
@@ -3992,12 +4239,56 @@ export default function App() {
 
                   <button
                     className="ig-btn ig-btn-accent"
-                    onClick={() => postInputRef.current?.click()}
+                    onClick={() => {
+                      const limit = isPrime
+                        ? DEFAULT_LIMITS.prime.photos
+                        : DEFAULT_LIMITS.free.photos;
+
+                      if (limit !== null && photoPosts.length >= limit) {
+                        setNotice(
+                          isPrime
+                            ? `В анкете может быть до ${limit} фото`
+                            : `В анкете может быть до ${limit} фото. В GO-PRIME — до ${DEFAULT_LIMITS.prime.photos}`
+                        );
+                        return;
+                      }
+
+                      postInputRef.current?.click();
+                    }}
                     disabled={photoBusy}
                   >
                     <Plus size={15} />
                     {photoBusy ? 'Загрузка…' : 'Фото'}
                   </button>
+                </div>
+
+                <div className="prime-hub">
+                  <div className="prime-hub-row">
+                    <button
+                      className="ig-btn ig-btn-accent"
+                      onClick={() => setPrimeScreen('page')}
+                    >
+                      <Sparkles size={15} />
+                      {isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}
+                    </button>
+
+                    <button className="ig-btn" onClick={openSaved}>
+                      <Bookmark size={15} />
+                      Сохранённые
+                    </button>
+                  </div>
+
+                  <div className="prime-hub-row">
+                    <button className="ig-btn" onClick={() => setPrimeScreen('studio')}>
+                      <Palette size={15} />
+                      Оформление
+                    </button>
+
+                    <button className="ig-btn" onClick={() => setPrimeScreen('insights')}>
+                      <TrendingUp size={15} />
+                      Статистика
+                    </button>
+                  </div>
                 </div>
 
                 {authStatus === 'signed-in' && <PassportCard />}
@@ -4701,7 +4992,12 @@ export default function App() {
       )}
 
       {detail?.type === 'person' && detailPerson && (
-        <div className="fs-screen person-screen" role="dialog" aria-modal="true">
+        <div
+          className="fs-screen person-screen"
+          role="dialog"
+          aria-modal="true"
+          data-ptheme={detailPerson.prime?.theme}
+        >
           <button
             className="fs-back"
             onClick={() => setDetail(null)}
@@ -4745,12 +5041,27 @@ export default function App() {
             </div>
 
             <div className="fs-card">
+              {detailPerson.prime?.banner && (
+                <div className="prime-banner-slot">
+                  <ProfileBanner
+                    banner={detailPerson.prime.banner}
+                    decor={detailPerson.prime.decor}
+                  />
+                </div>
+              )}
+
               <div className="eyebrow">Анкета участника</div>
 
               <h1 className="fs-name">
                 {detailPerson.name}
                 <span>, {detailPerson.age}</span>
               </h1>
+
+              {(detailPerson.prime?.active || detailPerson.prime?.founderNo) && (
+                <div className="fs-meta">
+                  <PrimeBadge prime={detailPerson.prime} />
+                </div>
+              )}
 
               <div className="fs-meta">
                 <span className="online-pill">
@@ -4828,6 +5139,24 @@ export default function App() {
           </div>
 
           <div className="fs-actions">
+            {detailPerson.uid.startsWith('tg_') && (
+              <button
+                className={`ghost${savedUids.includes(detailPerson.uid) ? ' bookmark-on' : ''}`}
+                onClick={() => void toggleSaved(detailPerson.uid)}
+                aria-label={
+                  savedUids.includes(detailPerson.uid)
+                    ? 'Убрать из сохранённых'
+                    : 'Сохранить анкету'
+                }
+                aria-pressed={savedUids.includes(detailPerson.uid)}
+              >
+                <Bookmark
+                  size={18}
+                  fill={savedUids.includes(detailPerson.uid) ? 'currentColor' : 'none'}
+                />
+              </button>
+            )}
+
             {detailIsMatched ? (
               detailPerson.username ? (
                 <button
@@ -5004,6 +5333,56 @@ export default function App() {
             </div>
           </section>
         </div>
+      )}
+
+      {savedOpen && (
+        <SavedSheet
+          people={savedPeople}
+          count={savedUids.length}
+          limit={savedLimit}
+          loading={savedLoading}
+          onClose={() => setSavedOpen(false)}
+          onOpen={(uid) => {
+            setSavedOpen(false);
+            openPerson(uid);
+          }}
+          onRemove={(uid) => void toggleSaved(uid)}
+        />
+      )}
+
+      {primeScreen === 'page' && (
+        <Suspense fallback={<div className="fs-screen prime-page" />}>
+          <PrimeScreen
+            me={profile}
+            onClose={() => setPrimeScreen('')}
+            onOpenStudio={() => setPrimeScreen('studio')}
+            onChanged={() => void refreshData()}
+            onNotice={setNotice}
+          />
+        </Suspense>
+      )}
+
+      {primeScreen === 'studio' && profile && (
+        <Suspense fallback={<div className="fs-screen prime-page" />}>
+          <PrimeStudio
+            me={profile}
+            onClose={() => setPrimeScreen('')}
+            onOpenPrime={() => setPrimeScreen('page')}
+            onSaved={() => void refreshData()}
+            onNotice={setNotice}
+          />
+        </Suspense>
+      )}
+
+      {primeScreen === 'insights' && (
+        <Suspense fallback={<div className="fs-screen prime-page" />}>
+          <PrimeInsights
+            onClose={() => setPrimeScreen('')}
+            onOpenPrime={() => setPrimeScreen('page')}
+            onNotice={setNotice}
+            onChanged={() => void refreshData()}
+          />
+        </Suspense>
       )}
 
       {notificationsOpen && (
