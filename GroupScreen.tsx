@@ -28,6 +28,7 @@ import {
   type GroupRole,
 } from './goApi';
 import Mascot from './Mascot';
+import { PrimeBadge, frameClass } from './PrimeKit';
 
 type ChatMessage = ApiGroupMessage & {
   status?: 'sending' | 'failed';
@@ -141,17 +142,19 @@ function Avatar({
   name,
   photoUrl,
   size = 34,
+  frame,
   onOpen,
 }: {
   uid: string;
   name: string;
   photoUrl: string;
   size?: number;
+  frame?: string;
   onOpen?: () => void;
 }) {
   const face = (
     <span
-      className={`g-avatar ${colorOf(uid)}`}
+      className={`g-avatar ${colorOf(uid)}${frameClass(frame ? { frame } : null)}`}
       style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
       {photoUrl ? (
@@ -918,10 +921,12 @@ export default function GroupScreen({
                     name={member.name}
                     photoUrl={member.photoUrl}
                     size={40}
+                    frame={member.prime?.frame}
                   />
 
                   <span className="member-name">
                     {member.name}
+                    <PrimeBadge prime={member.prime} compact />
                     {member.uid === me.uid && <small>это ты</small>}
                   </span>
 
