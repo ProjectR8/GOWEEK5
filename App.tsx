@@ -4267,7 +4267,7 @@ export default function App() {
                   </button>
 
                   <button
-                    className="ig-btn ig-btn-accent"
+                    className="ig-btn"
                     onClick={() => {
                       const limit = isPrime
                         ? DEFAULT_LIMITS.prime.photos
@@ -4292,29 +4292,31 @@ export default function App() {
                 </div>
 
                 <div className="prime-hub">
-                  <div className="prime-hub-row">
-                    <button
-                      className="ig-btn ig-btn-accent"
-                      onClick={() => setPrimeScreen('page')}
-                    >
-                      <Sparkles size={15} />
-                      {isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}
-                    </button>
+                  <button
+                    className="ig-btn ig-btn-accent prime-feature"
+                    onClick={() => setPrimeScreen('page')}
+                  >
+                    <Sparkles size={20} />
+                    <span className="prime-feature-text">
+                      <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
+                      <small>{isPrime ? 'Твой статус и привилегии' : 'Расширенные возможности'}</small>
+                    </span>
+                    <ChevronRight size={18} />
+                  </button>
 
+                  <div className="prime-hub-row prime-tools">
                     <button className="ig-btn" onClick={openSaved}>
-                      <Bookmark size={15} />
+                      <Bookmark size={18} />
                       Сохранённые
                     </button>
-                  </div>
 
-                  <div className="prime-hub-row">
                     <button className="ig-btn" onClick={() => setPrimeScreen('studio')}>
-                      <Palette size={15} />
+                      <Palette size={18} />
                       Оформление
                     </button>
 
                     <button className="ig-btn" onClick={() => setPrimeScreen('insights')}>
-                      <TrendingUp size={15} />
+                      <TrendingUp size={18} />
                       Статистика
                     </button>
                   </div>
