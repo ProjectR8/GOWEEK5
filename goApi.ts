@@ -1,6 +1,23 @@
 import { getApp } from 'firebase/app';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 
+// GO-PRIME: вид оформления профиля, который считает сервер.
+export type PrimeBanner = {
+  type: 'preset' | 'custom';
+  preset: string;
+  url: string;
+};
+
+export type PrimeView = {
+  active: boolean;
+  founderNo: number;
+  theme: string;
+  frame: string;
+  decor: string;
+  banner: PrimeBanner | null;
+  spotlight: boolean;
+};
+
 export type ApiProfile = {
   uid: string;
   name: string;
@@ -17,6 +34,10 @@ export type ApiProfile = {
   ratingCount?: number;
   popularity?: number;
   swipesTotal?: number;
+  prime?: PrimeView;
+  primeFilters?: PrimeFilters | null;
+  walking?: boolean;
+  fresh?: boolean;
 };
 
 export type ApiLiked = ApiProfile & {
@@ -91,6 +112,7 @@ export type ApiGroupMember = {
   role: GroupRole;
   joinedAt: number | null;
   attended?: boolean;
+  prime?: { active: boolean; founderNo: number; frame: string };
 };
 
 export type ApiGroupMessage = {
@@ -535,3 +557,205 @@ export const goSetPush = call<
   { enabled: boolean },
   { success: boolean; enabled: boolean }
 >('goSetPush');
+
+
+// ---------- GO-PRIME ----------
+
+export type PrimeLimits = {
+  photos: number | null;
+  savedProfiles: number | null;
+  themes: number | null;
+  customBanner: boolean;
+  advancedFilters: boolean;
+  insights: boolean;
+  spotlightPerWeek: number;
+};
+
+export type PrimePlan = {
+  id: string;
+  days: number;
+  stars: number;
+  title: string;
+};
+
+export type PrimeCollection = {
+  id: string;
+  title: string;
+  access: 'free' | 'prime' | 'founder';
+  themes: string[];
+  frames: string[];
+  banners: string[];
+  decor: string[];
+};
+
+export type PrimeStyleSelection = {
+  theme: string;
+  frame: string;
+  decor: string;
+  bannerType: 'none' | 'preset' | 'custom';
+  bannerPreset: string;
+  bannerUrl: string;
+};
+
+export type PrimeFilters = {
+  interests: string[];
+  mode: 'any' | 'all';
+  minMatch: number;
+  walking: boolean;
+  fresh: boolean;
+  hasPhoto: boolean;
+};
+
+export type ApiSpotlightInfo = {
+  perWeek: number;
+  used: number;
+  activeUntil: number;
+  nextAvailableAt: number;
+  durationMinutes: number;
+};
+
+export type ApiPrimeState = {
+  nowMs: number;
+  tier: 'free' | 'prime';
+  subscription: {
+    status: 'none' | 'active' | 'expired' | 'cancelled';
+    plan: string;
+    source: string;
+    startedAtMs: number;
+    endsAtMs: number;
+    daysLeft: number;
+  };
+  limits: PrimeLimits;
+  allLimits: { free: PrimeLimits; prime: PrimeLimits };
+  plans: PrimePlan[];
+  paymentsEnabled: boolean;
+  usage: { photos: number; saved: number; spotlight: ApiSpotlightInfo };
+  founder: {
+    number: number;
+    max: number;
+    taken: number;
+    spotsLeft: number;
+    freeDays: number;
+    claimable: boolean;
+  };
+  style: PrimeStyleSelection;
+  filters: PrimeFilters | null;
+  collections: PrimeCollection[];
+  view: PrimeView;
+};
+
+export type ApiInsightsRow = {
+  day: string;
+  impressions: number;
+  opens: number;
+  likes: number;
+  matches: number;
+};
+
+export type ApiInsights = {
+  days: 7 | 30;
+  series: ApiInsightsRow[];
+  totals: Omit<ApiInsightsRow, 'day'>;
+  previousTotals: Omit<ApiInsightsRow, 'day'>;
+  note: string;
+};
+
+export type ApiPollOption = { id: string; text: string; votes: number | null };
+
+export type ApiPoll = {
+  id: string;
+  title: string;
+  description: string;
+  options: ApiPollOption[];
+  voted: string;
+  endsAtMs: number;
+};
+
+export const goGetPrimeState = () =>
+  call<Record<string, never>, ApiPrimeState>('goGetPrimeState')({});
+
+export const goClaimFounder = () =>
+  call<
+    Record<string, never>,
+    {
+      success: boolean;
+      granted: boolean;
+      already?: boolean;
+      reason?: string;
+      number?: number;
+      max: number;
+    }
+  >('goClaimFounder')({});
+
+export const goSetPrimeStyle = call<
+  {
+    theme?: string;
+    frame?: string;
+    decor?: string;
+    bannerType?: 'none' | 'preset';
+    bannerPreset?: string;
+  },
+  { success: boolean; view: PrimeView }
+>('goSetPrimeStyle');
+
+export const goSetBanner = call<
+  { url: string },
+  { success: boolean; view: PrimeView }
+>('goSetBanner');
+
+export const goSavePrimeFilters = call<
+  PrimeFilters,
+  { success: boolean; filters: PrimeFilters }
+>('goSavePrimeFilters');
+
+export const goActivateSpotlight = () =>
+  call<Record<string, never>, { success: boolean; untilMs: number }>(
+    'goActivateSpotlight'
+  )({});
+
+export const goTrackImpressions = call<
+  { uids: string[] },
+  { success: boolean; counted: number }
+>('goTrackImpressions');
+
+export const goGetInsights = call<{ days: 7 | 30 }, ApiInsights>(
+  'goGetInsights'
+);
+
+export const goToggleSaved = call<
+  { targetUid: string },
+  { success: boolean; saved: boolean; count: number; limit: number | null }
+>('goToggleSaved');
+
+export const goGetSaved = () =>
+  call<
+    Record<string, never>,
+    { people: ApiProfile[]; uids: string[]; limit: number | null }
+  >('goGetSaved')({});
+
+export const goGetPolls = () =>
+  call<Record<string, never>, { founder: boolean; polls: ApiPoll[] }>(
+    'goGetPolls'
+  )({});
+
+export const goVotePoll = call<
+  { pollId: string; optionId: string },
+  { success: boolean }
+>('goVotePoll');
+
+export const goCreatePrimeInvoice = call<
+  { plan: string },
+  { success: boolean; link: string }
+>('goCreatePrimeInvoice');
+
+// Подробности ошибки callable-функции (например, reason: 'prime_required').
+export const errorReason = (error: unknown) => {
+  const details =
+    error && typeof error === 'object' && 'details' in error
+      ? (error as { details?: unknown }).details
+      : null;
+
+  return details && typeof details === 'object' && 'reason' in details
+    ? String((details as { reason?: unknown }).reason || '')
+    : '';
+};
