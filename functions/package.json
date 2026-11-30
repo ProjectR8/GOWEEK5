@@ -10,6 +10,6 @@
     "firebase-functions": "^6.0.0"
   },
   "scripts": {
-    "test": "node --test test/goEvents.test.js test/goPassport.test.js test/goWalk.test.js test/goPush.test.js"
+    "test": "node --test test/goEvents.test.js test/goPassport.test.js test/goWalk.test.js test/goPush.test.js test/goPrime.test.js"
   }
 }
