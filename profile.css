@@ -152,3 +152,41 @@
 }
 
 .detail-backdrop:has(.ig-viewer) { align-items: center; padding: 16px; }
+
+/* ---------- Профиль: иерархия действий ----------
+   1) основные (ig-actions)  2) GO-PRIME (prime-feature)  3) инструменты (prime-tools)
+   Только раскладка, размеры и ритм — цвета, blur, тени не затронуты. */
+.ig-profile .ig-actions { gap: 10px; padding: 0 0 18px; }
+.ig-profile .ig-actions .ig-btn { flex: 1 1 0; min-width: 0; min-height: 48px; white-space: nowrap; }
+
+.ig-profile .prime-hub { display: grid; gap: 10px; margin: 0 0 20px; }
+
+.ig-profile .prime-feature {
+  flex: none;
+  width: 100%;
+  min-height: 64px;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 0 16px;
+  text-align: left;
+}
+.ig-profile .prime-feature > svg:first-child { flex: none; }
+.ig-profile .prime-feature-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ig-profile .prime-feature-text b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
+.ig-profile .prime-feature-text small { font-size: 12px; font-weight: 500; line-height: 1.3; opacity: .85; }
+.ig-profile .prime-feature > svg:last-child { flex: none; opacity: .8; }
+
+.ig-profile .prime-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ig-profile .prime-tools .ig-btn {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 62px;
+  padding: 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* вторичный тумблер уведомлений — тише основных кнопок */
+.ig-profile .push-toggle { min-height: 40px; margin: 0 0 18px; font-size: 13px; }
