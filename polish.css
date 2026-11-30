@@ -1,0 +1,391 @@
+/* =====================================================================
+   GOWEEK — POLISH LAYER (подключается последним, после style.css)
+   Цвета, жидкое стекло и концепция остаются. Меняется только «физика»:
+   единая шкала шрифтов, отступов и радиусов, спокойные веса и свечение.
+
+   Шкала
+   • радиусы:   pill 999 · карточка 22 · внутренний блок 16 · мелкий 12
+   • отступы:   4 · 8 · 12 · 16 · 20 · 24 (поля экрана — 20)
+   • шрифт:     Unbounded — только крупные заголовки, вес 500
+                Golos Text — всё остальное, веса 500 / 600 / 700 (800 убран)
+   ===================================================================== */
+
+:root {
+  /* поля и радиусы */
+  --gutter: 20px;
+  --radius: 22px;
+  --r-md: 16px;
+  --r-sm: 12px;
+  --r-xl: 28px;
+
+  /* глаза устают от чистого белого на тёмно-фиолетовом: чуть приглушаем */
+  --text: #f1edfb;
+  --text-2: #d3cce8;
+  --muted: #a9a1c4;
+  --faint: #857c9f;
+
+  /* стекло: чуть плотнее и ровнее, меньше «молочности» */
+  --glass: linear-gradient(155deg, rgba(196, 181, 253, .085), rgba(109, 63, 224, .045) 72%);
+  --border: rgba(221, 214, 254, .10);
+  --border-strong: rgba(221, 214, 254, .18);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .07);
+  --shadow-1: 0 6px 20px rgba(4, 1, 12, .28);
+  --shadow-2: 0 16px 40px rgba(4, 1, 12, .45);
+
+  /* свечение акцента — тише, магента чуть холоднее */
+  --magenta: #c653e0;
+  --accent-grad: linear-gradient(135deg, #9b78f7 0%, #7c4df0 60%, #6d3fe0 100%);
+  --accent-shadow: 0 6px 16px rgba(124, 77, 240, .26);
+  --grad-hot: linear-gradient(135deg, #8b5cf6 0%, #b152e0 100%);
+  --hot-shadow: 0 6px 18px rgba(177, 82, 224, .26);
+
+  --nav-h: 64px;
+}
+
+/* ---------- базовая типографика ---------- */
+
+body { font-size: 15px; line-height: 1.45; letter-spacing: -.003em; }
+
+.app-shell { padding-bottom: calc(var(--nav-h) + 44px + var(--sab)); }
+.main-content { padding: 8px var(--gutter) 24px; }
+.topbar { padding-left: var(--gutter); padding-right: var(--gutter); }
+
+/* тяжёлый вес 800 → 700, широкий Unbounded только там, где это заголовок экрана */
+.primary, .ghost, .ig-btn, .glass-btn, .text-button, .chip, .join-pill,
+.walker-btn, .prime-cta, .intro-cta, .ep-cta, .hero-cta,
+.ep-tabs button, .bottom-nav button { font-weight: 600; }
+
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: .08em;
+  color: rgba(196, 181, 253, .8);
+}
+
+.page-title {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(24px, 6.6vw, 30px);
+  line-height: 1.16;
+  letter-spacing: -.02em;
+  margin: 8px 0 8px;
+}
+
+.section { margin-top: 28px; }
+.section-heading { margin-bottom: 12px; }
+.section-heading h2 {
+  margin: 4px 0 0;
+  font-family: 'Golos Text', -apple-system, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+/* все «служебные» заголовки — обычный Golos, а не широкий Unbounded */
+.passport-head h2, .passport-count b, .walk-banner b, .walk-list-head h2,
+.group-title b, .map-card h3, .insight-tile b, .insight-readout b,
+.prime-h2, .prime-h1 {
+  font-family: 'Golos Text', -apple-system, sans-serif;
+  letter-spacing: -.015em;
+}
+
+.prime-h1 { font-size: 24px; font-weight: 700; }
+.prime-h2 { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
+.muted { font-size: 13.5px; line-height: 1.55; }
+
+/* hero и страница события: Unbounded оставляем, но легче и мельче */
+.event-tile.hero h2 { font-weight: 500; font-size: 26px; line-height: 1.14; letter-spacing: -.02em; }
+.ep-body h1 { font-weight: 500; font-size: 28px; line-height: 1.12; letter-spacing: -.02em; }
+.intro-content h1 { font-weight: 500; font-size: 40px; line-height: 1.06; letter-spacing: -.025em; }
+.prime-wordmark { font-weight: 600; letter-spacing: -.03em; }
+
+/* ---------- кнопки и чипы ---------- */
+
+.primary { min-height: 48px; border-radius: var(--r-md); font-size: 15px; }
+.ghost, .ig-btn { min-height: 44px; font-size: 14px; border-radius: var(--r-md); }
+.ig-btn svg, .primary svg, .ghost svg { flex: none; }
+
+.chip { padding: 9px 16px; font-size: 13px; font-weight: 500; }
+.chip.on {
+  background: var(--grad-hot);
+  box-shadow: var(--hot-shadow);
+  color: #fff;
+  font-weight: 600;
+}
+
+.ep-cta, .intro-cta, .hero-cta { background: var(--grad-hot); box-shadow: var(--hot-shadow); }
+.bottom-nav button.nav-create .nav-icon { background: var(--grad-hot); box-shadow: var(--hot-shadow); }
+.chat-send, .group-tabs button.on { background: var(--grad-hot); }
+
+/* ---------- карточки списков: ритм 12 / 12 / 22 ---------- */
+
+.people-preview { gap: 10px; }
+
+.mini-person,
+.event-row,
+.community-card,
+.walker-card {
+  padding: 12px;
+  gap: 14px;
+  border-radius: var(--radius);
+}
+
+.mini-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 17px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.mini-person b { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.mini-person small { font-size: 13px; line-height: 1.35; color: var(--muted); }
+.mini-person > span:nth-child(2) { gap: 4px; }
+
+/* главная причина «непропорционально»: кнопка занимала 38% ширины карточки */
+.mini-person .ig-btn-accent,
+.match-message {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 40px;
+  padding: 0 16px;
+  gap: 7px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* бейджи в имени: ровнее и тише */
+.name-line { gap: 4px 6px; }
+.pbadge {
+  height: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 1px 6px rgba(139, 92, 246, .22);
+}
+.pbadge-founder { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 1px 6px rgba(231, 190, 140, .2); }
+
+.event-row-art, .community-thumb { border-radius: 17px; }
+.event-row-body b { font-size: 15px; font-weight: 600; }
+.event-row-body small { font-size: 12.5px; }
+
+/* пустое состояние: по центру, а не квадратик слева */
+.section > .placeholder-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 24px auto 16px;
+  border-radius: 22px;
+  border: 1px solid var(--border-strong);
+  background: rgba(139, 92, 246, .14);
+  color: var(--lavender);
+}
+
+.section > .placeholder-icon ~ h2,
+.section > .placeholder-icon ~ .muted { text-align: center; }
+.section > .placeholder-icon ~ h2 { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
+.section > .placeholder-icon ~ .muted { max-width: 30ch; margin: 0 auto 20px; }
+.section > .placeholder-icon ~ .primary { display: flex; margin: 0 auto; }
+
+/* ---------- профиль ---------- */
+
+.ig-profile { padding-top: 0; }
+
+.prime-profile-banner, .prime-banner-slot { margin: 0 0 12px; border-radius: var(--radius); }
+
+.ig-head {
+  gap: 20px;
+  padding: 20px;
+  border-radius: var(--radius);
+}
+
+.ig-avatar-ring { width: 88px; height: 88px; }
+.ig-avatar-plus { width: 26px; height: 26px; }
+
+/* три показателя ровной сеткой вместо space-around */
+.ig-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  align-items: start;
+}
+.ig-stats > * { min-width: 0; display: grid; justify-items: center; gap: 2px; }
+.ig-stats b { font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.ig-stats span { font-size: 11.5px; font-weight: 500; color: var(--muted); line-height: 1.2; }
+
+.ig-bio { padding: 18px 2px 14px; }
+.ig-bio h1 { font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.ig-city { font-size: 13px; margin-bottom: 10px; }
+.ig-bio p { font-size: 14px; line-height: 1.55; }
+
+.ig-actions { gap: 10px; padding-bottom: 12px; }
+
+/* сетки кнопок профиля: одинаковая высота и вес */
+.prime-hub { gap: 10px; margin: 0 0 12px; }
+.prime-hub-row { gap: 10px; }
+.prime-hub-row .ig-btn { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+
+/* GO-паспорт */
+.passport { margin: 4px 0 16px; padding: 20px; border-radius: var(--radius); border-color: var(--border); }
+.passport-head h2 { gap: 2px; margin-top: 8px; font-size: 22px; font-weight: 700; }
+.passport-head h2 span { font-size: 14px; font-weight: 600; }
+.passport-count b { font-size: 30px; font-weight: 700; }
+.passport-count small { font-size: 12px; }
+.passport-bar { height: 6px; margin: 16px 0 8px; }
+.passport-next { font-size: 12.5px; }
+
+/* ---------- студия оформления ---------- */
+
+.prime-inner { padding: 68px var(--gutter) calc(32px + var(--sab)); }
+.studio-head { margin-bottom: 20px; }
+.studio-head .prime-muted { margin-top: 6px; font-size: 14px; }
+
+/* превью: аватар больше не режется, когда баннера нет */
+.prime-demo-card { border-radius: var(--radius); }
+.prime-demo-body { gap: 8px; padding: 20px; }
+.pbanner + .prime-demo-body { padding-top: 0; }
+.prime-demo-avatar { width: 64px; height: 64px; margin-top: 0; font-size: 24px; }
+.pbanner + .prime-demo-body .prime-demo-avatar { margin-top: -32px; }
+.prime-demo-body small { font-size: 13px; }
+
+.prime-section { margin-top: 28px; }
+
+.studio-label { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.studio-chips { gap: 8px; margin-bottom: 16px; }
+.studio-chips + .studio-label { margin-top: 4px; }
+
+.studio-swatches { gap: 10px; }
+.studio-swatch { gap: 8px; padding: 8px 8px 10px; border-radius: var(--r-md); font-size: 13px; }
+.studio-swatch i { height: 36px; border-radius: 10px; }
+.studio-banners { gap: 10px; }
+.studio-banner { border-radius: var(--r-md); padding: 10px 12px; font-weight: 600; }
+
+/* панель «Сохранить»: плотная подложка, ничего не просвечивает */
+.studio-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 24px calc(var(--gutter) * -1) 0;
+  padding: 24px var(--gutter) calc(14px + var(--sab));
+  background: linear-gradient(180deg, rgba(7, 3, 15, 0) 0%, rgba(7, 3, 15, .92) 38%, #07030f 100%);
+}
+
+.studio-save .prime-cta { margin-top: 0; min-height: 52px; border-radius: var(--r-md); font-weight: 600; }
+.prime-cta:disabled { background: #231a3d; border: 1px solid var(--border); color: var(--faint); }
+
+/* ---------- нижняя навигация ---------- */
+
+.bottom-nav {
+  bottom: calc(12px + var(--sab));
+  width: min(calc(100% - 32px), 440px);
+  padding: 6px;
+  border-radius: 26px;
+  background: linear-gradient(155deg, rgba(40, 27, 76, .78), rgba(18, 11, 36, .86));
+  box-shadow: var(--glass-hi), 0 12px 32px rgba(2, 0, 8, .5);
+}
+
+.bottom-nav button {
+  gap: 4px;
+  border-radius: 20px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .005em;
+}
+
+.bottom-nav button.active { background: rgba(139, 92, 246, .2); }
+
+/* все иконки в одну линию, подписи на одной высоте — «Создать» больше не проваливается */
+.nav-icon { height: 28px; width: 100%; }
+.bottom-nav button.nav-create .nav-icon { width: 44px; height: 28px; border-radius: 14px; }
+.bottom-nav button.active .nav-icon { transform: none; }
+
+.toast { bottom: calc(var(--nav-h) + 28px + var(--sab)); border-radius: var(--r-md); font-size: 13px; font-weight: 500; }
+
+/* ---------- сплэш ---------- */
+
+.splash {
+  gap: 0;
+  background:
+    radial-gradient(90% 55% at 50% 38%, rgba(124, 77, 240, .20), transparent 70%),
+    linear-gradient(180deg, #0d0720 0%, #07030f 70%);
+}
+
+.splash-orb {
+  width: 280px;
+  height: 280px;
+  margin-top: -40px;
+  filter: blur(24px);
+  background: radial-gradient(circle, rgba(167, 139, 250, .26), rgba(124, 77, 240, .12) 50%, transparent 72%);
+}
+
+/* логотип чуть выше геометрического центра — так он выглядит по центру */
+.splash-logo { gap: 0; margin-top: -8vh; }
+
+.splash-mark {
+  font-size: 88px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  filter: drop-shadow(0 6px 20px rgba(124, 77, 240, .4));
+}
+
+.splash-mark i { top: 8px; right: -12px; width: 13px; height: 13px; box-shadow: 0 0 10px rgba(167, 139, 250, .6); }
+
+.splash-name {
+  margin: 14px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: .32em;
+  padding-left: .32em; /* компенсирует трекинг, чтобы слово стояло ровно по центру */
+  color: var(--text);
+}
+
+.splash-tag {
+  margin-top: 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: .24em;
+  padding-left: .24em;
+  color: var(--faint);
+}
+
+.splash-dots { margin-top: 36px; gap: 7px; }
+.splash-dots i { width: 6px; height: 6px; }
+
+.splash-city {
+  height: 26vh;
+  max-height: 220px;
+  fill: none;
+  opacity: 1;
+  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 30%, transparent 100%);
+}
+
+.splash-error { margin-top: 28px; }
+
+/* ---------- мелочи ---------- */
+
+/* ничего мельче 10px */
+.stamp small { font-size: 10px; }
+.stamp b { font-size: 10px; }
+.kind-badge { font-size: 10px; }
+
+.date-badge b { font-weight: 700; }
+.chip-scroll { margin-left: calc(var(--gutter) * -1); margin-right: calc(var(--gutter) * -1); padding-left: var(--gutter); padding-right: var(--gutter); }
+.hero-track { margin: 0 calc(var(--gutter) * -1); padding-left: var(--gutter); padding-right: var(--gutter); }
+
+.event-tile.hero { border-radius: var(--r-xl); box-shadow: 0 16px 40px rgba(0, 0, 0, .4), var(--glass-hi); }
+
+@media (max-width: 359px) {
+  :root { --gutter: 16px; }
+  .ig-stats b { font-size: 19px; }
+  .mini-person .ig-btn-accent, .match-message { padding: 0 12px; }
+}
+
+@media (min-width: 560px) {
+  .splash-city { max-height: 260px; }
+}
