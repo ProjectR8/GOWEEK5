@@ -1,6 +1,7 @@
 const { onRequest, onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
-const { defineSecret } = require("firebase-functions/params");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { defineSecret, defineString } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
@@ -9,6 +10,7 @@ const { createChatHandlers } = require("./goChat");
 const { createPassportHandlers } = require("./goPassport");
 const { createWalkHandlers } = require("./goWalk");
 const { createPushHandlers } = require("./goPush");
+const { createPrimeHandlers, primeView } = require("./goPrime");
 
 admin.initializeApp();
 
@@ -188,6 +190,70 @@ const pub = (id, data, reveal) => ({
     reveal && data.showUsername !== false && data.tgUsername
       ? data.tgUsername
       : "",
+  // GO-PRIME: значок, оформление, Spotlight. Считается на сервере по сроку подписки.
+  prime: primeView(data),
+  // Активность по уже собираемым данным: «хочу гулять» и недавнее обновление анкеты.
+  walking: Number(data.walkUntil) > Date.now(),
+  fresh: (data.updatedAt?.toMillis?.() ?? 0) > Date.now() - 14 * 24 * 3600 * 1000,
+});
+
+// ---------- GO-PRIME ----------
+const primePayments = defineString("PRIME_PAYMENTS_ENABLED", { default: "false" });
+const primeWebhookSecret = defineString("PRIME_WEBHOOK_SECRET", { default: "" });
+
+async function telegramBotCall(method, body) {
+  const response = await fetch(
+    `https://api.telegram.org/bot${botToken.value().trim()}/${method}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }
+  );
+
+  const json = await response.json();
+
+  if (!json.ok) throw new Error(json.description || "Telegram API error");
+
+  return json.result;
+}
+
+const storageApi = {
+  async getMetadata(bucketName, objectPath) {
+    const [meta] = await admin.storage().bucket(bucketName).file(objectPath).getMetadata();
+
+    return { size: Number(meta.size), contentType: meta.contentType };
+  },
+  async remove(bucketName, objectPath) {
+    await admin.storage().bucket(bucketName).file(objectPath).delete({ ignoreNotFound: true });
+  },
+};
+
+const projectId = process.env.GCLOUD_PROJECT || "";
+
+const primeHandlers = createPrimeHandlers({
+  db,
+  FieldValue,
+  HttpsError,
+  requireUser,
+  cleanString,
+  ageGroup,
+  toPublic: pub,
+  isOwnProfileStorageUrl,
+  storageApi,
+  allowedBuckets: projectId
+    ? [`${projectId}.appspot.com`, `${projectId}.firebasestorage.app`]
+    : [],
+  telegram: {
+    createInvoiceLink: (body) => telegramBotCall("createInvoiceLink", body),
+    answerPreCheckoutQuery: (id, ok, errorMessage) =>
+      telegramBotCall("answerPreCheckoutQuery", {
+        pre_checkout_query_id: id,
+        ok,
+        ...(ok ? {} : { error_message: errorMessage || "Ошибка платежа" }),
+      }),
+  },
+  paymentsEnabled: () => primePayments.value() === "true",
 });
 
 function iconForClubCategory(category) {
@@ -613,6 +679,9 @@ exports.goGetData = onCall(OPTS, safe(async (request) => {
           showUsername: me.showUsername !== false,
           tgSync: me.tgSync === true,
           pushEnabled: me.pushEnabled !== false,
+          // Сохранённые фильтры поиска отдаются только при активной подписке.
+          primeFilters:
+            primeView(me).active && me.primeFilters ? me.primeFilters : null,
         }
       : null,
 
@@ -912,6 +981,9 @@ exports.goCreatePhotoPost = onCall(OPTS, safe(async (request) => {
     );
   }
 
+  // FREE — до 5 фото, GO-PRIME — до 10 (значения в primeConfig.js).
+  await primeHandlers.assertPhotoSlot(uid);
+
   const postRef = profileRef.collection("posts").doc();
 
   await postRef.set({
@@ -967,12 +1039,15 @@ exports.goGetPosts = onCall(OPTS, safe(async (request) => {
     throw new HttpsError("permission-denied", "Анкета недоступна");
   }
 
-  const snap = await db.collection("profiles")
-    .doc(targetUid)
-    .collection("posts")
-    .orderBy("createdAt", "desc")
-    .limit(30)
-    .get();
+  const [snap] = await Promise.all([
+    db.collection("profiles")
+      .doc(targetUid)
+      .collection("posts")
+      .orderBy("createdAt", "desc")
+      .limit(30)
+      .get(),
+    primeHandlers.trackOpen(uid, targetUid),
+  ]);
 
   return {
     posts: snap.docs.map((doc) => ({
@@ -1000,6 +1075,14 @@ exports.goDeleteProfile = onCall(OPTS, safe(async (request) => {
     stale.slice(i, i + 400).forEach((doc) => batch.delete(doc.ref));
     await batch.commit();
   }
+
+  // Баннер и статистика GO-PRIME. Подписка и номер Основателя сохраняются.
+  const ownProfileSnap = await db.collection("profiles").doc(uid).get();
+
+  await primeHandlers.cleanupForDeletedProfile(
+    uid,
+    ownProfileSnap.exists ? ownProfileSnap.data() : null
+  );
 
   // Анкета вместе с подколлекциями: публикации и штампы паспорта.
   await db.recursiveDelete(db.collection("profiles").doc(uid));
@@ -1106,6 +1189,18 @@ exports.goSwipe = onCall(
         direction === "right" &&
         incoming.exists &&
         incoming.data().direction === "right";
+
+      // Статистика для GO-PRIME Insights: новая симпатия и новое совпадение.
+      const newMatch = Boolean(isMutual && !existingMatch.exists);
+
+      primeHandlers.trackLikeInTx(tx, targetUid, {
+        like: direction === "right" && prev !== "right",
+        match: newMatch,
+      });
+
+      if (newMatch) {
+        primeHandlers.trackLikeInTx(tx, uid, { match: true });
+      }
 
       if (isMutual && !existingMatch.exists) {
         tx.set(matchRef, {
@@ -1362,6 +1457,78 @@ exports.goSendGlobalMessage = onCall(
 );
 
 
+// ---------- GO-PRIME ----------
+// Вся логика — в goPrime.js, лимиты и цены — в primeConfig.js.
+exports.goGetPrimeState = onCall(OPTS, safe(primeHandlers.goGetPrimeState));
+exports.goClaimFounder = onCall(OPTS, safe(primeHandlers.goClaimFounder));
+exports.goSetPrimeStyle = onCall(OPTS, safe(primeHandlers.goSetPrimeStyle));
+exports.goSetBanner = onCall(OPTS, safe(primeHandlers.goSetBanner));
+exports.goSavePrimeFilters = onCall(OPTS, safe(primeHandlers.goSavePrimeFilters));
+exports.goActivateSpotlight = onCall(OPTS, safe(primeHandlers.goActivateSpotlight));
+exports.goTrackImpressions = onCall(OPTS, safe(primeHandlers.goTrackImpressions));
+exports.goGetInsights = onCall(OPTS, safe(primeHandlers.goGetInsights));
+exports.goToggleSaved = onCall(OPTS, safe(primeHandlers.goToggleSaved));
+exports.goGetSaved = onCall(OPTS, safe(primeHandlers.goGetSaved));
+exports.goGetPolls = onCall(OPTS, safe(primeHandlers.goGetPolls));
+exports.goVotePoll = onCall(OPTS, safe(primeHandlers.goVotePoll));
+
+// Счёт на оплату Telegram Stars. Пока PRIME_PAYMENTS_ENABLED != "true" — возвращает ошибку.
+exports.goCreatePrimeInvoice = onCall(
+  { ...OPTS, secrets: [botToken] },
+  safe(primeHandlers.goCreatePrimeInvoice)
+);
+
+// Webhook Telegram для платежей (pre_checkout_query и successful_payment).
+// Подпись проверяется секретом из setWebhook(secret_token).
+exports.telegramPaymentsWebhook = onRequest(
+  { region: "europe-west1", secrets: [botToken], maxInstances: 5 },
+  async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    if (req.method !== "POST") {
+      return res.status(405).json({ error: "Method not allowed" });
+    }
+
+    const expected = primeWebhookSecret.value();
+    const supplied = String(req.get("x-telegram-bot-api-secret-token") || "");
+
+    const a = Buffer.from(supplied);
+    const b = Buffer.from(expected);
+
+    if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    try {
+      await primeHandlers.handleTelegramUpdate(req.body);
+
+      return res.status(200).json({ ok: true });
+    } catch (error) {
+      // 500 — Telegram повторит доставку; повтор безопасен (платёж применяется один раз).
+      console.error("Payments webhook error:", error);
+
+      return res.status(500).json({ ok: false });
+    }
+  }
+);
+
+// Ночная проверка: просроченные подписки получают статус expired.
+// Права и без неё проверяются по дате окончания, это лишь уборка и журнал.
+exports.goPrimeExpireSweep = onSchedule(
+  {
+    region: "europe-west1",
+    schedule: "every day 03:00",
+    timeZone: "Europe/Moscow",
+    maxInstances: 1,
+  },
+  async () => {
+    const result = await primeHandlers.sweepExpired();
+
+    console.log("GO-PRIME sweep:", JSON.stringify(result));
+  }
+);
+
+
 // ---------- Публичный профиль любого участника ----------
 // Нужен, чтобы открывать анкету из чатов и списков, даже если человека
 // нет среди первых 150 анкет, загруженных в приложение.
@@ -1399,12 +1566,15 @@ exports.goGetUserProfile = onCall(OPTS, safe(async (request) => {
   const currentUsername =
     (tgSnap.exists && tgSnap.data().username) || data.tgUsername || "";
 
-  const postsSnap = await db.collection("profiles")
-    .doc(targetUid)
-    .collection("posts")
-    .orderBy("createdAt", "desc")
-    .limit(30)
-    .get();
+  const [postsSnap] = await Promise.all([
+    db.collection("profiles")
+      .doc(targetUid)
+      .collection("posts")
+      .orderBy("createdAt", "desc")
+      .limit(30)
+      .get(),
+    primeHandlers.trackOpen(uid, targetUid),
+  ]);
 
   const passport = await passportHandlers.summaryFor(targetUid);
 
