@@ -907,6 +907,16 @@ function withJoin(event: EventItem, joined: boolean, count: number): EventItem {
   };
 }
 
+/* [x, ширина, высота] — два плана силуэта города, края скруглены и тают вниз */
+const SKY_BACK: Array<[number, number, number]> = [
+  [-6, 34, 70], [34, 26, 104], [66, 30, 84], [102, 24, 118], [132, 34, 92],
+  [172, 26, 76], [204, 32, 110], [242, 28, 88], [276, 34, 122], [316, 26, 80], [348, 48, 98],
+];
+const SKY_FRONT: Array<[number, number, number]> = [
+  [10, 30, 46], [46, 22, 66], [74, 34, 52], [114, 26, 74], [146, 30, 48],
+  [184, 24, 62], [214, 34, 50], [254, 22, 72], [282, 32, 56], [322, 28, 68], [356, 40, 44],
+];
+
 function Splash({
   error,
   onRetry,
@@ -920,11 +930,30 @@ function Splash({
 
       <svg
         className="splash-city"
-        viewBox="0 0 390 120"
+        viewBox="0 0 390 150"
         preserveAspectRatio="xMidYMax slice"
         aria-hidden="true"
       >
-        <path d="M0 120V84h18V62h14v22h12V48h16v36h10V70h18v14h14V36h12v48h16V58h20v26h12V74h16V52h14v32h12V66h18v18h14V40h14v44h16V60h18v24h12V72h20v48z" />
+        <defs>
+          <linearGradient id="skyBack" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#8b5cf6" stopOpacity=".16" />
+            <stop offset="1" stopColor="#8b5cf6" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="skyFront" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#a78bfa" stopOpacity=".26" />
+            <stop offset="1" stopColor="#6d3fe0" stopOpacity=".02" />
+          </linearGradient>
+        </defs>
+        <g fill="url(#skyBack)">
+          {SKY_BACK.map(([x, w, h]) => (
+            <rect key={x} x={x} y={150 - h} width={w} height={h} rx="3" />
+          ))}
+        </g>
+        <g fill="url(#skyFront)">
+          {SKY_FRONT.map(([x, w, h]) => (
+            <rect key={x} x={x} y={150 - h} width={w} height={h} rx="3" />
+          ))}
+        </g>
       </svg>
 
       <div className="splash-logo">
