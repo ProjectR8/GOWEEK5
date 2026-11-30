@@ -13,6 +13,26 @@ const FieldValue = {
   increment: (n) => ({ __inc: n }),
 };
 
+// Глубокое слияние для set(..., { merge: true }): поддерживает вложенные объекты и increment.
+const mergeDeep = (current, patch, now) => {
+  const out = { ...(current || {}) };
+
+  for (const [key, value] of Object.entries(patch)) {
+    if (value && value.__inc !== undefined) {
+      out[key] = Number(out[key] || 0) + value.__inc;
+    } else if (
+      value && typeof value === "object" && !Array.isArray(value) &&
+      !(value instanceof Ts) && value !== SERVER_TS
+    ) {
+      out[key] = mergeDeep(out[key] && typeof out[key] === "object" ? out[key] : {}, value, now);
+    } else {
+      out[key] = resolve(value, now);
+    }
+  }
+
+  return out;
+};
+
 const resolve = (value, now) => {
   if (value === SERVER_TS) return new Ts(now);
   if (Array.isArray(value)) return value.map((v) => resolve(v, now));
@@ -53,7 +73,10 @@ function createFakeDb() {
 
   const writeSet = (path, data, opts) => {
     const resolved = resolve(data, clock);
-    docs.set(path, opts && opts.merge ? { ...(docs.get(path) || {}), ...resolved } : resolved);
+    docs.set(
+      path,
+      opts && opts.merge ? mergeDeep(docs.get(path), data, clock) : resolved
+    );
     bump(path);
   };
   const writeUpdate = (path, data) => {
@@ -77,8 +100,8 @@ function createFakeDb() {
     return q.filters.every(([f, op, v]) => {
       const x = data[f];
       if (op === "==") return x === v;
-      if (op === ">") return x > v;
-      if (op === "<") return x < v;
+      if (op === ">") return typeof x === typeof v && x > v;
+      if (op === "<") return typeof x === typeof v && x < v;
       if (op === "array-contains") return Array.isArray(x) && x.includes(v);
       throw new Error(`op ${op}`);
     });
@@ -126,6 +149,15 @@ function createFakeDb() {
       id: path.split("/").pop(),
       collection: (name) => collectionRef(`${path}/${name}`),
       get: async () => snapOf(path),
+      create: async (data) => {
+        if (docs.has(path)) {
+          const e = new Error(`ALREADY_EXISTS: ${path}`);
+          e.code = 6;
+          throw e;
+        }
+        now();
+        writeSet(path, data);
+      },
       set: async (data, opts) => { now(); writeSet(path, data, opts); },
       update: async (data) => { now(); writeUpdate(path, data); },
       delete: async () => { now(); writeDelete(path); },
