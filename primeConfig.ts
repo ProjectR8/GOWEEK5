@@ -48,17 +48,17 @@ export type Swatch = { title: string; css: string };
 
 export const THEMES: Record<string, Swatch> = {
   default: { title: 'Стандарт', css: 'linear-gradient(135deg,#a78bfa,#6d3fe0)' },
-  aurora: { title: 'Аврора', css: 'linear-gradient(135deg,#5eead4,#7c4df0)' },
-  twilight: { title: 'Сумерки', css: 'linear-gradient(135deg,#f0abfc,#4338ca)' },
+  aurora: { title: 'Аврора', css: 'linear-gradient(135deg,#BBA1FF,#7c4df0)' },
+  twilight: { title: 'Сумерки', css: 'linear-gradient(135deg,#f0abfc,#5835B8)' },
   rose: { title: 'Розовый кварц', css: 'linear-gradient(135deg,#fbcfe8,#9d4edd)' },
-  midnight: { title: 'Полночь', css: 'linear-gradient(135deg,#60a5fa,#3b2a8f)' },
-  citrus: { title: 'Цитрин', css: 'linear-gradient(135deg,#fde68a,#9061f9)' },
+  midnight: { title: 'Полночь', css: 'linear-gradient(135deg,#9874F5,#3b2a8f)' },
+  citrus: { title: 'Цитрин', css: 'linear-gradient(135deg,#F8D8D4,#9061f9)' },
 };
 
 export const BANNERS: Record<string, Swatch> = {
   'b-aurora': {
     title: 'Аврора',
-    css: 'radial-gradient(70% 120% at 85% 0%,rgba(94,234,212,.55),transparent 60%),linear-gradient(120deg,#2a1470,#7c4df0)',
+    css: 'radial-gradient(70% 120% at 85% 0%,rgba(187, 161, 255,.55),transparent 60%),linear-gradient(120deg,#2a1470,#7c4df0)',
   },
   'b-orbit': {
     title: 'Орбита',
