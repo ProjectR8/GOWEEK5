@@ -299,3 +299,20 @@
 .pbanner + .prime-demo-body .prime-demo-avatar { margin-top: -32px; }
 /* кнопка сохранения в студии не сливается с контентом */
 .studio-save { padding-top: 14px; background: linear-gradient(180deg, rgba(18, 13, 52, 0), rgba(18, 13, 52, .95) 40%); }
+
+/* ---------- раскладка v2 ---------- */
+.ep-sticky {
+  position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 14px;
+  margin: 18px -18px 0; padding: 12px 18px calc(12px + var(--sab));
+  background: linear-gradient(180deg, rgba(17, 13, 51, 0), rgba(17, 13, 51, .94) 28%);
+}
+.ep-sticky-info { display: grid; gap: 1px; flex: none; min-width: 64px; }
+.ep-sticky-info b { font-size: 17px; font-weight: 750; letter-spacing: -.02em; }
+.ep-sticky-info small { color: var(--au-text-3); font-size: 12px; }
+.app-shell .ep-sticky .ep-cta { flex: 1; margin: 0; }
+.app-shell .walk-banner.compact { margin: 16px 0 0; padding: 9px 12px 9px 9px; }
+.app-shell .home-link.home-link-wide { width: 100%; margin-top: 10px; grid-template-columns: auto 1fr; }
+.app-shell .home-link.home-link-wide .home-link-icon { grid-row: 1 / 3; }
+.fs-screen.event-page { padding-bottom: 0; }
+.ep-body { padding-bottom: 0; }
+.ep-sticky { background: linear-gradient(180deg, rgba(17, 13, 51, 0), rgba(17, 13, 51, .97) 22%); padding-top: 22px; margin-top: 8px; }
