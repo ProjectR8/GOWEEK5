@@ -234,5 +234,8 @@
 .lite .g-icon, .lite .glass-search, .lite .bottom-nav, .lite .app-shell .chip, .lite .detail-sheet {
   background: linear-gradient(160deg, rgba(48, 36, 110, .86), rgba(24, 20, 62, .9));
 }
-@supports not ((}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .walk-banner, .passport, .community-card, .person-card, .g-icon, .glass-search, .bottom-nav, .detail-sheet {
+    background: linear-gradient(160deg, rgba(48, 36, 110, .9), rgba(24, 20, 62, .94));
+  }
 }
