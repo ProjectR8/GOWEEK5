@@ -160,7 +160,7 @@
 .app-shell .bottom-nav { background: linear-gradient(165deg, rgba(44, 33, 104, .9), rgba(24, 18, 62, .94)); }
 .app-shell .bottom-nav::after { content: none; }
 .app-shell .toast, .app-shell .brand-menu, .app-shell .confirm-dialog { background: rgba(28, 21, 70, .96); }
-.app-shell .topbar::before { content: none; }
+.app-shell .topbar::before { content: ''; position: absolute; inset: 0 0 -16px; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(18, 13, 52, .97) 0%, rgba(18, 13, 52, .9) 55%, rgba(18, 13, 52, 0) 100%); }
 
 /* поле поиска: без системного фона iOS */
 .app-shell .glass-search { background: rgba(255, 255, 255, .07); }
