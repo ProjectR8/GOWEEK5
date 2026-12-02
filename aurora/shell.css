@@ -27,15 +27,13 @@ button, input, textarea, select { font-family: var(--au-font); }
 .app-shell .topbar {
   display: flex; align-items: center; justify-content: space-between;
   height: calc(58px + var(--sat)); padding: var(--sat) var(--gutter) 0;
-  background: transparent; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
-}
+  background: transparent; border: 0; }
 .app-shell .brand { display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; border: 0; cursor: pointer; }
 .app-shell .brand-g {
   position: relative; display: inline-block;
   font-family: var(--au-font); font-size: 34px; font-weight: 800; letter-spacing: -.06em; line-height: 1;
   background: linear-gradient(160deg, #fff 10%, var(--au-glint) 45%, var(--au-lavender) 80%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 2px 14px rgba(152, 116, 245, .55));
 }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 .top-avatar {
@@ -62,9 +60,7 @@ button, input, textarea, select { font-family: var(--au-font); }
     radial-gradient(60% 120% at 100% 0%, rgba(242, 165, 160, .14), transparent 70%),
     linear-gradient(165deg, rgba(255, 255, 255, .15), rgba(187, 161, 255, .08) 50%, rgba(32, 22, 77, .42));
   box-shadow: var(--inner-hi), var(--inner-lo), var(--shadow-float), 0 0 0 .5px rgba(255, 255, 255, .06);
-  -webkit-backdrop-filter: var(--blur-l);
-  backdrop-filter: var(--blur-l);
-}
+  }
 .app-shell .bottom-nav button {
   position: relative; z-index: 4;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -79,7 +75,7 @@ button, input, textarea, select { font-family: var(--au-font); }
 .app-shell .bottom-nav .nav-icon { position: relative; display: grid; place-items: center; width: 34px; height: 28px; background: none; box-shadow: none; transition: transform .35s var(--ease-spring); }
 .app-shell .bottom-nav button.active { color: #fff; background: transparent; }
 .app-shell .bottom-nav button.active .nav-icon { transform: translateY(-1px) scale(1.06); }
-.app-shell .bottom-nav button.active .nav-icon svg { filter: drop-shadow(0 0 8px rgba(215, 197, 255, .9)); }
+.app-shell .bottom-nav button.active .nav-icon svg { }
 /* мягкое свечение активного раздела */
 .app-shell .bottom-nav button.active::before {
   content: ''; position: absolute; left: 50%; top: 50%;
@@ -103,10 +99,8 @@ button, input, textarea, select { font-family: var(--au-font); }
     linear-gradient(160deg, rgba(187, 161, 255, .62), rgba(88, 53, 184, .5));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -6px 14px rgba(88, 53, 184, .5),
     0 0 0 5px rgba(152, 116, 245, .12), 0 8px 22px rgba(88, 53, 184, .55), 0 0 26px rgba(152, 116, 245, .45);
-  -webkit-backdrop-filter: var(--blur-s);
-  backdrop-filter: var(--blur-s);
-}
-.app-shell .bottom-nav button.nav-create .nav-icon svg { width: 24px; height: 24px; stroke-width: 2.4; filter: drop-shadow(0 1px 6px rgba(32, 22, 77, .6)); }
+  }
+.app-shell .bottom-nav button.nav-create .nav-icon svg { width: 24px; height: 24px; stroke-width: 2.4; }
 .app-shell .bottom-nav button.nav-create.active .nav-icon { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -6px 14px rgba(88, 53, 184, .5), 0 0 0 5px rgba(215, 197, 255, .22), 0 8px 24px rgba(88, 53, 184, .6), 0 0 34px rgba(187, 161, 255, .7); transform: none; }
 
 /* ---------- верхнее меню бренда ---------- */
