@@ -1,0 +1,123 @@
+/* =====================================================================
+   SOFT AURORA — 4. SHELL (типографика, шапка, навигация, тосты)
+   ===================================================================== */
+
+body { font-family: var(--au-font); font-size: 15px; line-height: 1.45; letter-spacing: -.005em; color: var(--au-text); }
+button, input, textarea, select { font-family: var(--au-font); }
+
+.app-shell { padding-bottom: calc(var(--nav-h) + 40px + var(--sab)); }
+.app-shell h1, .app-shell h2, .app-shell h3, .app-shell b { font-family: var(--au-font); }
+
+.main-content { padding: 4px var(--gutter) 24px; }
+.main-content.is-swiping, .is-swiping { will-change: transform; }
+.eyebrow { font-family: var(--au-font); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: none; color: var(--au-glint); opacity: .85; }
+.muted { color: var(--au-text-3); font-size: 13.5px; }
+
+/* заголовки */
+.page-title { margin: 6px 0 4px; font-family: var(--au-font); font-size: 30px; font-weight: 750; letter-spacing: -.035em; line-height: 1.1; color: var(--au-text); }
+.page-title span { color: var(--au-lavender); }
+.screen-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 6px; }
+.screen-count { color: var(--au-text-3); font-size: 13px; font-weight: 500; }
+
+.section { margin-top: 24px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.section-heading h2, .au-head h2 { margin: 0; font-family: var(--au-font); font-size: 19px; font-weight: 700; letter-spacing: -.025em; color: var(--au-text); }
+
+/* ---------- шапка ---------- */
+.app-shell .topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  height: calc(58px + var(--sat)); padding: var(--sat) var(--gutter) 0;
+  background: transparent; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.app-shell .brand { display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; border: 0; cursor: pointer; }
+.app-shell .brand-g {
+  position: relative; display: inline-block;
+  font-family: var(--au-font); font-size: 34px; font-weight: 800; letter-spacing: -.06em; line-height: 1;
+  background: linear-gradient(160deg, #fff 10%, var(--au-glint) 45%, var(--au-lavender) 80%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 14px rgba(152, 116, 245, .55));
+}
+.top-actions { display: flex; align-items: center; gap: 10px; }
+.top-avatar {
+  position: relative; width: 40px; height: 40px; padding: 2px;
+  border: 1px solid var(--glass-line); border-radius: 50%;
+  background: var(--glass-crystal); box-shadow: var(--inner-hi), 0 6px 18px rgba(6, 4, 24, .38);
+  cursor: pointer;
+}
+.top-avatar img, .top-avatar span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; color: #fff; font-size: 13px; font-weight: 700; background: linear-gradient(150deg, var(--au-violet), var(--au-rose)); }
+.top-avatar::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+
+/* ---------- плавающая стеклянная навигация ---------- */
+.app-shell .bottom-nav {
+  position: fixed; z-index: 40;
+  left: 50%; right: auto; bottom: calc(10px + var(--sab));
+  width: min(calc(100% - 24px), 536px);
+  height: var(--nav-h);
+  transform: translateX(-50%);
+  display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  gap: 0; padding: 0 6px;
+  border-radius: 34px;
+  background:
+    radial-gradient(70% 160% at 50% 130%, rgba(152, 116, 245, .34), transparent 70%),
+    radial-gradient(60% 120% at 100% 0%, rgba(242, 165, 160, .14), transparent 70%),
+    linear-gradient(165deg, rgba(255, 255, 255, .15), rgba(187, 161, 255, .08) 50%, rgba(32, 22, 77, .42));
+  box-shadow: var(--inner-hi), var(--inner-lo), var(--shadow-float), 0 0 0 .5px rgba(255, 255, 255, .06);
+  -webkit-backdrop-filter: var(--blur-l);
+  backdrop-filter: var(--blur-l);
+}
+.app-shell .bottom-nav button {
+  position: relative; z-index: 4;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  height: 100%; min-height: 56px; padding: 0; margin: 0;
+  border: 0; border-radius: 26px; background: transparent; box-shadow: none;
+  color: var(--au-text-3);
+  font-size: 10px; font-weight: 600; letter-spacing: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .3s, transform .2s var(--ease);
+}
+.app-shell .bottom-nav button:active { transform: scale(.92); }
+.app-shell .bottom-nav .nav-icon { position: relative; display: grid; place-items: center; width: 34px; height: 28px; background: none; box-shadow: none; transition: transform .35s var(--ease-spring); }
+.app-shell .bottom-nav button.active { color: #fff; background: transparent; }
+.app-shell .bottom-nav button.active .nav-icon { transform: translateY(-1px) scale(1.06); }
+.app-shell .bottom-nav button.active .nav-icon svg { filter: drop-shadow(0 0 8px rgba(215, 197, 255, .9)); }
+/* мягкое свечение активного раздела */
+.app-shell .bottom-nav button.active::before {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 62px; height: 52px; margin: -27px 0 0 -31px;
+  border-radius: 22px; z-index: -1;
+  background: radial-gradient(closest-side, rgba(187, 161, 255, .42), rgba(152, 116, 245, .14) 70%, transparent);
+  animation: au-glow-in .45s var(--ease);
+}
+@keyframes au-glow-in { from { opacity: 0; transform: scale(.7); } }
+
+/* центральная кнопка — стеклянная сфера, а не таблетка */
+.app-shell .bottom-nav button.nav-create { overflow: visible; color: #fff; }
+.app-shell .bottom-nav button.nav-create span:last-child { display: none; }
+.app-shell .bottom-nav button.nav-create::before { content: none; }
+.app-shell .bottom-nav button.nav-create .nav-icon {
+  width: 54px; height: 54px; margin-top: -2px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .5);
+  background:
+    radial-gradient(70% 55% at 35% 18%, rgba(255, 255, 255, .62), transparent 62%),
+    radial-gradient(80% 80% at 70% 100%, rgba(229, 160, 212, .5), transparent 65%),
+    linear-gradient(160deg, rgba(187, 161, 255, .62), rgba(88, 53, 184, .5));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -6px 14px rgba(88, 53, 184, .5),
+    0 0 0 5px rgba(152, 116, 245, .12), 0 8px 22px rgba(88, 53, 184, .55), 0 0 26px rgba(152, 116, 245, .45);
+  -webkit-backdrop-filter: var(--blur-s);
+  backdrop-filter: var(--blur-s);
+}
+.app-shell .bottom-nav button.nav-create .nav-icon svg { width: 24px; height: 24px; stroke-width: 2.4; filter: drop-shadow(0 1px 6px rgba(32, 22, 77, .6)); }
+.app-shell .bottom-nav button.nav-create.active .nav-icon { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -6px 14px rgba(88, 53, 184, .5), 0 0 0 5px rgba(215, 197, 255, .22), 0 8px 24px rgba(88, 53, 184, .6), 0 0 34px rgba(187, 161, 255, .7); transform: none; }
+
+/* ---------- верхнее меню бренда ---------- */
+.brand-menu { border-radius: 22px; padding: 8px; }
+.brand-menu button { border-radius: 14px; color: var(--au-text); }
+
+/* ---------- тост ---------- */
+.app-shell .toast {
+  bottom: calc(var(--nav-h) + 24px + var(--sab));
+  border-radius: 999px; color: var(--au-text); font-size: 13.5px; font-weight: 600;
+}
+.app-shell .toast svg:first-child { color: var(--au-glint); }
+
+.setup-banner { margin: 0 var(--gutter); border-radius: 14px; background: rgba(242, 165, 160, .14); border: 1px solid rgba(242, 165, 160, .3); color: var(--au-peach); }
