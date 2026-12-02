@@ -1,0 +1,7 @@
+/* SOFT AURORA — дизайн-система GO 2.0. Порядок слоёв важен. */
+@import './tokens.css';
+@import './atmosphere.css';
+@import './glass.css';
+@import './shell.css';
+@import './screens.css';
+@import './overlays.css';
