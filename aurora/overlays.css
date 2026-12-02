@@ -217,15 +217,15 @@
 /* ---------- настройки: боковая панель слева направо ---------- */
 .detail-backdrop.settings-backdrop { display: block; padding: 0; background: rgba(6, 4, 24, .55); animation: au-fade .22s ease both; }
 .detail-sheet.settings-sheet {
-  position: fixed; top: 0; bottom: 0; left: 0; right: auto;
+  position: fixed; top: 0; bottom: 0; right: 0; left: auto;
   width: min(86vw, 380px); max-height: none; height: 100%; margin: 0;
   padding: calc(18px + var(--sat)) 16px calc(24px + var(--sab));
-  border: 0; border-right: 1px solid rgba(255, 255, 255, .08); border-radius: 0 28px 28px 0;
+  border: 0; border-left: 1px solid rgba(255, 255, 255, .08); border-radius: 28px 0 0 28px;
   background: linear-gradient(180deg, #1b1450, #110d33 70%);
-  box-shadow: 18px 0 50px rgba(6, 4, 24, .55);
+  box-shadow: -18px 0 50px rgba(6, 4, 24, .55);
   overflow-y: auto; animation: au-panel .34s var(--ease) both;
 }
-@keyframes au-panel { from { transform: translate3d(-100%, 0, 0); } to { transform: none; } }
+@keyframes au-panel { from { transform: translate3d(100%, 0, 0); } to { transform: none; } }
 .settings-sheet .detail-handle { display: none; }
 .settings-sheet .detail-close { position: absolute; top: calc(14px + var(--sat)); right: 14px; width: 40px; height: 40px; }
 .settings-sheet .detail-content { padding: 0; }
