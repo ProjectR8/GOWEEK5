@@ -28,6 +28,7 @@ import {
   type GroupRole,
 } from './goApi';
 import Mascot from './Mascot';
+import { plural, shortDay } from './format';
 import { PrimeBadge, frameClass } from './PrimeKit';
 
 type ChatMessage = ApiGroupMessage & {
@@ -575,6 +576,7 @@ export default function GroupScreen({
     // Сразу очищаем поле: второй тап/Enter уже видит пустой текст.
     draftRef.current = '';
     setDraft('');
+    if (inputRef.current) inputRef.current.style.height = 'auto';
 
     const optimistic: ChatMessage = {
       id: `local-${clientId}`,
@@ -649,7 +651,7 @@ export default function GroupScreen({
           <small>
             {isGlobal
               ? 'Все участники GO твоего возраста'
-              : `${total} участников${role === 'organizer' ? ' · ты организатор' : ''}`}
+              : `${total} ${plural(total, ['участник', 'участника', 'участников'])}${role === 'organizer' ? ' · ты организатор' : ''}`}
           </small>
         </div>
       </header>
@@ -845,7 +847,7 @@ export default function GroupScreen({
             <div className="detail-facts">
               <span>
                 <CalendarDays size={16} />
-                {event.date}
+                {shortDay(event.date)}
               </span>
               <span>
                 <Clock3 size={16} />
