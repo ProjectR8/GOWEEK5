@@ -590,8 +590,10 @@ function JoinButton({
 }
 
 // GO-ПАСПОРТ: уровень, штампы и достижения. Данные считает сервер.
+let passportCache: ApiPassport | null = null;
+
 function PassportCard() {
-  const [passport, setPassport] = useState<ApiPassport | null>(null);
+  const [passport, setPassport] = useState<ApiPassport | null>(passportCache);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -599,6 +601,7 @@ function PassportCard() {
 
     goGetPassport()
       .then((result) => {
+        passportCache = result;
         if (!cancelled) setPassport(result);
       })
       .catch((reason: unknown) => {
@@ -5400,7 +5403,7 @@ export default function App() {
       )}
 
       {settingsOpen && profile && (
-        <div className="detail-backdrop" onClick={() => setSettingsOpen(false)}>
+        <div className="detail-backdrop settings-backdrop" onClick={() => setSettingsOpen(false)}>
           <section
             className="detail-sheet settings-sheet"
             role="dialog"
