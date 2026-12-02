@@ -24,6 +24,7 @@ function AuroraBackgroundBase({ tab }: { tab: string }) {
 
       <svg
         className="aurora-svg"
+        style={{ opacity: 0.55 }}
         viewBox="0 0 390 844"
         preserveAspectRatio="xMidYMid slice"
         focusable="false"
