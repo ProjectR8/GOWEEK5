@@ -1,3 +1,4 @@
+import { plural } from './format';
 import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
   ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, LayoutGrid, Trash2, Camera, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home
@@ -635,7 +636,7 @@ function PassportCard() {
     ? passport.nextLevelXp - passport.levelFromXp
     : 0;
 
-  const percent = passport.nextLevelXp
+  const percent = passport.nextLevelXp && span > 0
     ? Math.min(100, Math.round(((passport.xp - passport.levelFromXp) / span) * 100))
     : 100;
 
@@ -1251,6 +1252,7 @@ export default function App() {
 
   const [mapOpen, setMapOpen] = useState(false);
   const [walkOpen, setWalkOpen] = useState(false);
+  const heroTrackRef = useRef<HTMLDivElement>(null);
   const [brandMenu, setBrandMenu] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [primeScreen, setPrimeScreen] = useState<'' | 'page' | 'studio' | 'insights'>('');
@@ -1673,13 +1675,16 @@ export default function App() {
         publicPeople.filter((person) => !swiped.includes(person.uid))
       );
 
-      setEvents(
-        (data.events || [])
-          .map(toEvent)
-          .sort((a, b) =>
-            `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)
-          )
-      );
+      // Пока идёт оптимистичное «Присоединиться/Выйти», не затираем событие чужим снимком.
+      if (joinBusy.current.size === 0) {
+        setEvents(
+          (data.events || [])
+            .map(toEvent)
+            .sort((a, b) =>
+              `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)
+            )
+        );
+      }
 
       setMatches(data.matches || []);
       setNotifications(data.notifications || []);
@@ -1907,6 +1912,8 @@ export default function App() {
         setGlobalChatOpen(false);
       } else if (groupId) {
         setGroupId(null);
+      } else if (walkOpen) {
+        setWalkOpen(false);
       } else if (detail && mapOpen) {
         // Событие открыто с карты: возвращаемся на карту.
         setDetail(null);
@@ -1939,6 +1946,7 @@ export default function App() {
       groupId ||
       globalChatOpen ||
       mapOpen ||
+      walkOpen ||
       pickerOpen ||
       primeScreen ||
       savedOpen ||
@@ -1957,7 +1965,12 @@ export default function App() {
     tg.BackButton.onClick(handleBack);
 
     return () => tg.BackButton.offClick(handleBack);
-  }, [detail, notificationsOpen, viewPost, eventsOpen, createStarted, tab, groupId, globalChatOpen, mapOpen, pickerOpen, confirm, confirmBusy, primeScreen, savedOpen, settingsOpen]);
+  }, [detail, notificationsOpen, viewPost, eventsOpen, createStarted, tab, groupId, globalChatOpen, mapOpen, pickerOpen, confirm, confirmBusy, primeScreen, savedOpen, settingsOpen, walkOpen]);
+
+  useEffect(() => {
+    setHeroIdx(0);
+    if (heroTrackRef.current) heroTrackRef.current.scrollLeft = 0;
+  }, [eventFilter]);
 
   const changeTab = (next: Tab, dir?: 'left' | 'right') => {
     const from = TAB_ORDER.indexOf(tab);
@@ -1986,8 +1999,7 @@ export default function App() {
       category,
     }));
 
-    setDetail(null);
-    setTab('create');
+    changeTab('create');
     setCreateStarted(true);
   };
 
@@ -3046,6 +3058,11 @@ export default function App() {
         </button>
 
         <div className="top-actions">
+          {authStatus === 'signed-in' && (
+            <GlassIconButton label="Карта" onClick={() => setMapOpen(true)}>
+              <MapPin size={22} />
+            </GlassIconButton>
+          )}
           <GlassIconButton
             label="Уведомления"
             dot={unreadCount > 0}
@@ -3054,19 +3071,6 @@ export default function App() {
             <Bell size={22} />
           </GlassIconButton>
 
-          {profile && (
-            <button
-              className="top-avatar"
-              aria-label="Профиль"
-              onClick={() => changeTab('profile')}
-            >
-              {profile.photoUrl ? (
-                <img src={profile.photoUrl} alt="" />
-              ) : (
-                <span>{initialsFor(profile.name)}</span>
-              )}
-            </button>
-          )}
         </div>
       </header>
 
@@ -3141,6 +3145,7 @@ export default function App() {
               <div className="hero-wrap">
                 <div
                   className="hero-track"
+                  ref={heroTrackRef}
                   onScroll={(event) => {
                     const el = event.currentTarget;
                     const index = Math.round(el.scrollLeft / el.clientWidth);
@@ -3169,19 +3174,6 @@ export default function App() {
                 )}
               </div>
             )}
-
-            <button className="walk-banner" onClick={openWalk}>
-              <span className="walk-banner-icon">
-                <Footprints size={22} />
-              </span>
-
-              <span>
-                <b>Хочу гулять</b>
-                <small>Узнай, кто ещё сегодня выходит из дома</small>
-              </span>
-
-              <ArrowRight size={18} />
-            </button>
 
             <div className="chip-row chip-scroll">
               {eventFilters.map(([id, label]) => (
@@ -3246,34 +3238,31 @@ export default function App() {
               </div>
             )}
 
-            {authStatus === 'signed-in' && (
-              <div className="home-links">
-                <button
-                  className="home-link"
-                  onClick={() => setMapOpen(true)}
-                >
-                  <span className="home-link-icon">
-                    <MapPin size={20} />
-                  </span>
+            <button className="walk-banner compact" onClick={openWalk}>
+              <span className="walk-banner-icon">
+                <Footprints size={22} />
+              </span>
 
-                  <b>Карта событий</b>
-                  <small>Что проходит рядом</small>
-                </button>
+              <span>
+                <b>Хочу гулять</b>
+                <small>Узнай, кто ещё сегодня выходит из дома</small>
+              </span>
 
-                {profile && (
-                  <button
-                    className="home-link"
-                    onClick={() => setGlobalChatOpen(true)}
-                  >
-                    <span className="home-link-icon">
-                      <MessageCircle size={20} />
-                    </span>
+              <ArrowRight size={18} />
+            </button>
 
-                    <b>Общий чат GO</b>
-                    <small>Все участники</small>
-                  </button>
-                )}
-              </div>
+            {authStatus === 'signed-in' && profile && (
+              <button
+                className="home-link home-link-wide"
+                onClick={() => setGlobalChatOpen(true)}
+              >
+                <span className="home-link-icon">
+                  <MessageCircle size={20} />
+                </span>
+
+                <b>Общий чат GO</b>
+                <small>Все участники</small>
+              </button>
             )}
 
             <section className="section">
@@ -4314,12 +4303,12 @@ export default function App() {
                 <div className="ig-stats">
                   <div>
                     <b>{matches.length}</b>
-                    <span>Совпадения</span>
+                    <span>{plural(matches.length, ['Совпадение', 'Совпадения', 'Совпадений'])}</span>
                   </div>
 
                   <div>
                     <b>{events.filter((event) => event.joined).length}</b>
-                    <span>События</span>
+                    <span>{plural(events.filter((event) => event.joined).length, ['Событие', 'События', 'Событий'])}</span>
                   </div>
 
                   <div>
@@ -4861,32 +4850,6 @@ export default function App() {
               </div>
             )}
 
-            {!detailEvent.joined && (
-              <JoinButton
-                event={detailEvent}
-                onJoin={(id) => void joinEvent(id)}
-              />
-            )}
-
-            {detailEvent.joined &&
-              !detailEvent.id.startsWith('demo-') && (
-                <button
-                  className="ep-cta"
-                  onClick={() => {
-                    if (joinBusy.current.has(detailEvent.id)) {
-                      setNotice('Подожди секунду — присоединяемся…');
-                      return;
-                    }
-
-                    setGroupId(detailEvent.id);
-                    setDetail(null);
-                  }}
-                >
-                  <MessageCircle size={18} />
-                  Открыть группу
-                </button>
-              )}
-
             <div className="ep-tabs" role="tablist">
               <button
                 role="tab"
@@ -4950,6 +4913,44 @@ export default function App() {
                     ? 'Полный список участников — в группе события.'
                     : 'Список участников откроется после вступления в событие.'}
                 </p>
+              </div>
+            )}
+
+            {(!detailEvent.joined || !detailEvent.id.startsWith('demo-')) && (
+              <div className="ep-sticky">
+                <div className="ep-sticky-info">
+                  <b>
+                    {detailEvent.participantCount} из {detailEvent.capacity}
+                  </b>
+                  <small>
+                    {detailEvent.joined ? 'ты в списке' : 'участников'}
+                  </small>
+                </div>
+                {!detailEvent.joined && (
+                  <JoinButton
+                    event={detailEvent}
+                    onJoin={(id) => void joinEvent(id)}
+                  />
+                )}
+
+                {detailEvent.joined &&
+                  !detailEvent.id.startsWith('demo-') && (
+                    <button
+                      className="ep-cta"
+                      onClick={() => {
+                        if (joinBusy.current.has(detailEvent.id)) {
+                          setNotice('Подожди секунду — присоединяемся…');
+                          return;
+                        }
+
+                        setGroupId(detailEvent.id);
+                        setDetail(null);
+                      }}
+                    >
+                      <MessageCircle size={18} />
+                      Открыть группу
+                    </button>
+                  )}
               </div>
             )}
           </div>
