@@ -22,28 +22,25 @@ body::before { content: none !important; }
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, #14103a 0%, var(--au-indigo) 40%, #120d33 72%, var(--au-base) 100%);
+    linear-gradient(180deg, #151040 0%, #100c30 45%, #0c0a26 100%);
 }
 
 .aurora-bloom {
   position: absolute;
   border-radius: 50%;
-  will-change: transform;
+  
 }
 .aurora-bloom-peach {
   right: -38vw; top: -4vh; width: 92vw; height: 92vw;
-  background: radial-gradient(closest-side, rgba(242, 165, 160, .85), rgba(229, 160, 212, .40) 46%, transparent 72%);
-  animation: au-float-a 38s ease-in-out infinite alternate;
+  background: radial-gradient(closest-side, rgba(242, 165, 160, .42), rgba(229, 160, 212, .18) 46%, transparent 72%);
 }
 .aurora-bloom-violet {
   left: -46vw; top: 18vh; width: 110vw; height: 110vw;
-  background: radial-gradient(closest-side, rgba(120, 78, 230, .75), rgba(88, 53, 184, .38) 50%, transparent 74%);
-  animation: au-float-b 46s ease-in-out infinite alternate;
+  background: radial-gradient(closest-side, rgba(110, 72, 220, .48), rgba(88, 53, 184, .24) 50%, transparent 74%);
 }
 .aurora-bloom-rose {
   right: -30vw; bottom: -18vh; width: 100vw; height: 100vw;
-  background: radial-gradient(closest-side, rgba(187, 161, 255, .40), rgba(229, 160, 212, .20) 50%, transparent 74%);
-  animation: au-float-c 52s ease-in-out infinite alternate;
+  background: radial-gradient(closest-side, rgba(187, 161, 255, .22), rgba(229, 160, 212, .10) 50%, transparent 74%);
 }
 
 .aurora-svg {
@@ -52,10 +49,7 @@ body::before { content: none !important; }
   width: 100%;
   height: 100%;
 }
-.au-layer { transform-box: fill-box; transform-origin: center; will-change: transform; }
-.au-layer-a { animation: au-wave-a 34s ease-in-out infinite alternate; }
-.au-layer-b { animation: au-wave-b 42s ease-in-out infinite alternate; }
-.au-layer-c { animation: au-wave-c 48s ease-in-out infinite alternate; }
+
 
 .aurora-vignette {
   position: absolute;
@@ -65,20 +59,7 @@ body::before { content: none !important; }
     radial-gradient(120% 40% at 50% -6%, rgba(9, 9, 27, .50), transparent 70%);
 }
 
-/* свет «перетекает» при смене раздела */
-.aurora-bg .aurora-svg,
-.aurora-bg .aurora-bloom { transition: transform 1.1s var(--ease), opacity 1.1s var(--ease); }
-.aurora-tab-people .aurora-svg { transform: translate3d(-5%, 4%, 0) scale(1.06); }
-.aurora-tab-create .aurora-svg { transform: translate3d(3%, -3%, 0) scale(1.1) rotate(2deg); }
-.aurora-tab-communities .aurora-svg { transform: translate3d(-3%, 8%, 0) scale(1.05) scaleX(-1); }
-.aurora-tab-profile .aurora-svg { transform: translate3d(4%, 2%, 0) scale(1.08); }
 
-@keyframes au-float-a { to { transform: translate3d(-9vw, 6vh, 0) scale(1.08); } }
-@keyframes au-float-b { to { transform: translate3d(12vw, -4vh, 0) scale(1.06); } }
-@keyframes au-float-c { to { transform: translate3d(-8vw, -7vh, 0) scale(1.1); } }
-@keyframes au-wave-a { to { transform: translate3d(16px, 22px, 0) rotate(1.6deg) scale(1.04); } }
-@keyframes au-wave-b { to { transform: translate3d(-20px, 14px, 0) rotate(-1.8deg) scale(1.05); } }
-@keyframes au-wave-c { to { transform: translate3d(14px, -18px, 0) rotate(1.2deg) scale(1.04); } }
 
 .lite .aurora-bloom, .lite .au-layer { animation: none; }
 .lite .aurora-svg { filter: none; }
