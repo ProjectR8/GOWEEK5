@@ -1,11 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Bell, CalendarDays, Check,
-  ChevronRight, Compass, MapPin, Plus, Search,
-  Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell,
-  X, Clock3, SlidersHorizontal, LayoutGrid, Trash2, Camera, Gamepad2, Palette, Cpu, ChevronLeft,
-  MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp,
-  Pencil, Heart, BadgeCheck, Home
+  ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, LayoutGrid, Trash2, Camera, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home
 } from 'lucide-react';
 import { AuroraBackground } from './aurora/AuroraBackground';
 import { GlassIconButton } from './aurora/ui';
