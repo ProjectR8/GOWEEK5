@@ -8,18 +8,18 @@
   --prime-2: #8b5cf6;
   --prime-3: #5b2fd1;
   --pearl: #f6efff;
-  --founder-1: #f7e3b5;
+  --founder-1: #F8D8D4;
   --founder-2: #d9a8ff;
   --pt-a: #c4b5fd;
   --pt-b: #7c4df0;
 }
 
 /* Темы профиля: меняют только два цвета акцента внутри карточки профиля */
-[data-ptheme='aurora'] { --pt-a: #5eead4; --pt-b: #7c4df0; }
-[data-ptheme='twilight'] { --pt-a: #f0abfc; --pt-b: #4338ca; }
+[data-ptheme='aurora'] { --pt-a: #BBA1FF; --pt-b: #7c4df0; }
+[data-ptheme='twilight'] { --pt-a: #f0abfc; --pt-b: #5835B8; }
 [data-ptheme='rose'] { --pt-a: #fbcfe8; --pt-b: #9d4edd; }
-[data-ptheme='midnight'] { --pt-a: #60a5fa; --pt-b: #3b2a8f; }
-[data-ptheme='citrus'] { --pt-a: #fde68a; --pt-b: #9061f9; }
+[data-ptheme='midnight'] { --pt-a: #9874F5; --pt-b: #3b2a8f; }
+[data-ptheme='citrus'] { --pt-a: #F8D8D4; --pt-b: #9061f9; }
 
 /* ---------- Значки ---------- */
 .prime-mark { flex: none; display: block; }
@@ -49,7 +49,7 @@
 .pbadge-prime { background: linear-gradient(135deg, var(--prime-1), #a78bfa 55%, #c4b5fd); }
 .pbadge-founder {
   background: linear-gradient(135deg, var(--founder-1), #e8c2ff 60%, var(--founder-2));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65), 0 2px 10px rgba(231, 190, 140, .3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65), 0 2px 10px rgba(242, 165, 160, .3);
 }
 
 .name-line { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
@@ -73,7 +73,7 @@
 }
 
 .pframe-founder::after {
-  background: conic-gradient(from 200deg, var(--founder-1), #e8c2ff, var(--founder-2), #fff3d6, var(--founder-1));
+  background: conic-gradient(from 200deg, var(--founder-1), #e8c2ff, var(--founder-2), #F8F5FF, var(--founder-1));
 }
 
 /* ---------- Баннер ---------- */
@@ -273,7 +273,7 @@
 .prime-status-head { display: flex; align-items: center; gap: 8px; }
 
 .prime-status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
-.prime-status-dot.on { background: var(--ok); box-shadow: 0 0 10px rgba(134, 227, 176, .7); }
+.prime-status-dot.on { background: var(--ok); box-shadow: 0 0 10px rgba(215, 197, 255, .7); }
 
 .prime-link-btn {
   display: inline-flex;
