@@ -69,13 +69,10 @@ function newMap(container: HTMLElement) {
   return map;
 }
 
-const pinIcon = (count: number, selected: boolean) =>
+const pinIcon = (count: number | null, selected: boolean) =>
   L.divIcon({
     className: 'map-pin-wrap',
-    html: `<span class="map-pin${selected ? ' sel' : ''}"><b>${Math.max(
-      0,
-      Math.round(count)
-    )}</b></span>`,
+    html: `<span class="map-pin${selected ? ' sel' : ''}"><b>${count === null ? '' : Math.max(0, Math.round(count))}</b></span>`,
     iconSize: [40, 48],
     iconAnchor: [20, 46],
   });
@@ -138,7 +135,13 @@ export default function MapScreen({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [geoError, setGeoError] = useState('');
 
-  const points = useMemo(() => events.filter(hasPoint), [events]);
+  // App пересоздаёт массив событий на каждый рендер; ключ не даёт пересобирать маркеры зря.
+  const pointsKey = events
+    .filter(hasPoint)
+    .map((e) => `${e.id}:${e.participantCount}:${e.lat}:${e.lng}`)
+    .join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const points = useMemo(() => events.filter(hasPoint), [pointsKey]);
   const withoutPoint = events.length - points.length;
   const selected = points.find((event) => event.id === selectedId) || null;
 
@@ -412,7 +415,7 @@ export function LocationPicker({
       markerRef.current.setLatLng([lat, lng]);
     } else {
       const marker = L.marker([lat, lng], {
-        icon: pinIcon(0, true),
+        icon: pinIcon(null, true),
         draggable: true,
       }).addTo(map);
 
