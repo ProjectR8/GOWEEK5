@@ -284,3 +284,18 @@
 .app-shell .wizard-back { border-radius: 999px; border: 1px solid var(--glass-line); background: var(--glass-frost); color: var(--au-text); }
 .app-shell .kind-picker button, .app-shell .ep-tabs button { border-radius: 18px; border: 1px solid var(--glass-line); background: var(--glass-frost); color: var(--au-text-2); }
 .app-shell .kind-picker button.on, .app-shell .ep-tabs button.on { color: #fff; border-color: rgba(255,255,255,.4); background: linear-gradient(150deg, rgba(187,161,255,.42), rgba(229,160,212,.26)); box-shadow: 0 0 18px rgba(152, 116, 245, .4); }
+
+/* --- правки вёрстки --- */
+/* иконка сообщества по центру плитки, а не в углу */
+.community-thumb .community-thumb-icon { width: auto; height: auto; border: 0; background: none; border-radius: 0; }
+/* кнопка на hero-карточке не перекрывает длинные строки */
+.event-tile.hero .hero-line { padding-right: 132px; }
+/* поле заметки в «Хочу гулять» */
+.walk-me input { width: 100%; min-height: 48px; padding: 0 16px; border-radius: 16px; }
+/* описание события в чате: отступ от списка фактов */
+.group-desc { margin-top: 14px; }
+/* предпросмотр оформления без баннера: аватар не обрезается */
+.prime-demo-avatar { margin-top: 16px; }
+.pbanner + .prime-demo-body .prime-demo-avatar { margin-top: -32px; }
+/* кнопка сохранения в студии не сливается с контентом */
+.studio-save { padding-top: 14px; background: linear-gradient(180deg, rgba(18, 13, 52, 0), rgba(18, 13, 52, .95) 40%); }
