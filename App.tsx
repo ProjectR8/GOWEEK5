@@ -4,8 +4,12 @@ import {
   ChevronRight, Compass, MapPin, Plus, Search,
   Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell,
   X, Clock3, SlidersHorizontal, LayoutGrid, Trash2, Camera, Gamepad2, Palette, Cpu, ChevronLeft,
-  MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp
+  MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp,
+  Pencil, Heart, BadgeCheck, Home
 } from 'lucide-react';
+import { AuroraBackground } from './aurora/AuroraBackground';
+import { GlassIconButton } from './aurora/ui';
+import { useTabSwipe } from './aurora/useTabSwipe';
 import { firebaseConfigured, storage } from './firebase';
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import './profile.css';
@@ -100,6 +104,7 @@ declare global {
 }
 
 type Tab = 'home' | 'people' | 'create' | 'communities' | 'profile';
+const TAB_ORDER: readonly Tab[] = ['home', 'people', 'create', 'communities', 'profile'];
 
 type Person = {
   uid: string;
@@ -251,10 +256,10 @@ const clubs: Club[] = [
 ];
 
 const nav = [
-  { id: 'home' as const, label: 'Главная', Icon: Compass },
+  { id: 'home' as const, label: 'Главная', Icon: Home },
   { id: 'people' as const, label: 'Люди', Icon: Search },
   { id: 'create' as const, label: 'Создать', Icon: Plus },
-  { id: 'communities' as const, label: 'Клубы', Icon: UsersRound },
+  { id: 'communities' as const, label: 'Сообщества', Icon: UsersRound },
   { id: 'profile' as const, label: 'Профиль', Icon: UserRound },
 ];
 
@@ -766,15 +771,15 @@ function artFor(category: string): {
 } {
   const value = norm(category);
 
-  if (value.includes('муз')) return { a: '#1a0b4d', b: '#8a3df0', glow: '#e0b3ff', kind: 'crowd' };
-  if (value.includes('спорт')) return { a: '#101a55', b: '#4a6cf0', glow: '#b6c8ff', kind: 'field' };
-  if (value.includes('игр')) return { a: '#1d0a52', b: '#9a3df0', glow: '#7df0ff', kind: 'grid' };
-  if (value.includes('тех')) return { a: '#0c1a52', b: '#5b4df0', glow: '#8fe6ff', kind: 'city' };
+  if (value.includes('муз')) return { a: '#1a1040', b: '#9874F5', glow: '#E5A0D4', kind: 'crowd' };
+  if (value.includes('спорт')) return { a: '#1c1348', b: '#7a5ae0', glow: '#F2A5A0', kind: 'field' };
+  if (value.includes('игр')) return { a: '#1d1052', b: '#a06cf0', glow: '#D7C5FF', kind: 'grid' };
+  if (value.includes('тех')) return { a: '#15123f', b: '#6a48d8', glow: '#BBA1FF', kind: 'city' };
   if (value.includes('твор') || value.includes('фото') || value.includes('арт')) {
-    return { a: '#340b52', b: '#c03dd0', glow: '#ffb3f0', kind: 'city' };
+    return { a: '#2a1452', b: '#c068c8', glow: '#F2A5A0', kind: 'city' };
   }
 
-  return { a: '#1f0b57', b: '#7c3df0', glow: '#d2b8ff', kind: 'crowd' };
+  return { a: '#1c1248', b: '#8a60ea', glow: '#E5A0D4', kind: 'crowd' };
 }
 
 function EventArt({ category }: { category: string }) {
@@ -1161,6 +1166,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | ''>('');
   const [swipeLock, setSwipeLock] = useState(false);
+  const [tabDir, setTabDir] = useState<'left' | 'right' | ''>('');
+  const mainRef = useRef<HTMLElement | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [notice, setNotice] = useState('');
   const [authStatus, setAuthStatus] = useState<TelegramAuthStatus>('checking');
@@ -1253,6 +1260,7 @@ export default function App() {
   const [filtersSaving, setFiltersSaving] = useState(false);
   const [swipeCount, setSwipeCount] = useState(0);
   const [savedOpen, setSavedOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [savedPeople, setSavedPeople] = useState<ApiProfile[]>([]);
   const [savedUids, setSavedUids] = useState<string[]>([]);
   const [savedLimit, setSavedLimit] = useState<number | null>(null);
@@ -1385,6 +1393,18 @@ export default function App() {
       ...person.interests,
     ].some((value) => value.toLowerCase().includes(search));
   });
+
+  const gallerySearch = peopleQuery.trim().toLowerCase();
+  const galleryPeople = swipePeople
+    .filter(
+      (person) =>
+        person.uid !== currentPerson?.uid &&
+        (!gallerySearch ||
+          [person.name, person.city, person.bio, ...person.interests].some(
+            (value) => value.toLowerCase().includes(gallerySearch)
+          ))
+    )
+    .slice(0, 12);
 
   const unreadCount = notifications.filter(
     (item) => !item.read
@@ -1896,6 +1916,8 @@ export default function App() {
         setMapOpen(false);
       } else if (primeScreen) {
         setPrimeScreen('');
+      } else if (settingsOpen) {
+        setSettingsOpen(false);
       } else if (savedOpen) {
         setSavedOpen(false);
       } else if (notificationsOpen) {
@@ -1922,6 +1944,7 @@ export default function App() {
       pickerOpen ||
       primeScreen ||
       savedOpen ||
+      settingsOpen ||
       detail ||
       notificationsOpen ||
       viewPost ||
@@ -1936,9 +1959,12 @@ export default function App() {
     tg.BackButton.onClick(handleBack);
 
     return () => tg.BackButton.offClick(handleBack);
-  }, [detail, notificationsOpen, viewPost, eventsOpen, createStarted, tab, groupId, globalChatOpen, mapOpen, pickerOpen, confirm, confirmBusy, primeScreen, savedOpen]);
+  }, [detail, notificationsOpen, viewPost, eventsOpen, createStarted, tab, groupId, globalChatOpen, mapOpen, pickerOpen, confirm, confirmBusy, primeScreen, savedOpen, settingsOpen]);
 
-  const changeTab = (next: Tab) => {
+  const changeTab = (next: Tab, dir?: 'left' | 'right') => {
+    const from = TAB_ORDER.indexOf(tab);
+    const to = TAB_ORDER.indexOf(next);
+    setTabDir(dir || (to === from ? '' : to > from ? 'left' : 'right'));
     setTab(next);
     setNotice('');
     setDetail(null);
@@ -2937,6 +2963,20 @@ export default function App() {
       authStatus === 'signed-in' ||
       (authStatus === 'error' && Boolean(bootError)));
 
+  const swipeEnabled =
+    !confirm && !groupId && !globalChatOpen && !mapOpen && !walkOpen &&
+    !pickerOpen && !primeScreen && !savedOpen && !settingsOpen && !detail &&
+    !notificationsOpen && !viewPost && !eventsOpen && !brandMenu &&
+    !createStarted && !profileEditing && !clubCreateOpen && !kbOpen;
+
+  useTabSwipe<Tab>({
+    order: TAB_ORDER,
+    current: tab,
+    enabled: swipeEnabled,
+    onChange: (next, dir) => changeTab(next, dir),
+    followRef: mainRef,
+  });
+
   if (showSplash) {
     return <Splash error={bootError} onRetry={retryBoot} />;
   }
@@ -2995,33 +3035,41 @@ export default function App() {
   ];
 
   return (
-    <div className={`app-shell${kbOpen ? ' kb-open' : ''}`}>
+    <div className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
+      <AuroraBackground tab={tab} />
       <header className="topbar">
         <button
           className="brand"
           onClick={() => setBrandMenu((open) => !open)}
-          aria-label="Меню GOWEEK"
+          aria-label="Меню GO"
           aria-expanded={brandMenu}
         >
-          <span className="brand-g">
-            G<i />
-          </span>
+          <span className="brand-g">GO</span>
         </button>
 
-        <button
-          className="icon-button top-action"
-          aria-label="Уведомления"
-          onClick={() => void openNotifications()}
-        >
-          <Bell size={19} />
+        <div className="top-actions">
+          <GlassIconButton
+            label="Уведомления"
+            dot={unreadCount > 0}
+            onClick={() => void openNotifications()}
+          >
+            <Bell size={22} />
+          </GlassIconButton>
 
-          {unreadCount > 0 && (
-            <span
-              className="notif-dot"
-              aria-label={`${unreadCount} непрочитанных`}
-            />
+          {profile && (
+            <button
+              className="top-avatar"
+              aria-label="Профиль"
+              onClick={() => changeTab('profile')}
+            >
+              {profile.photoUrl ? (
+                <img src={profile.photoUrl} alt="" />
+              ) : (
+                <span>{initialsFor(profile.name)}</span>
+              )}
+            </button>
           )}
-        </button>
+        </div>
       </header>
 
       {brandMenu && (
@@ -3068,7 +3116,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="main-content">
+      <main className="main-content" ref={mainRef} data-dir={tabDir}>
         {tab === 'home' && (
           <section className="screen screen-home">
             {authStatus === 'signed-in' && !dataLoading && !profile && (
@@ -3153,13 +3201,13 @@ export default function App() {
               listEvents.length > 0 && (
                 <section className="section">
                   <div className="section-heading">
-                    <h2>Ближайшие события</h2>
+                    <h2>Рядом с тобой</h2>
 
                     <button
                       className="text-button"
                       onClick={() => setEventsOpen(true)}
                     >
-                      Смотреть все
+                      Все
                       <ArrowRight size={14} />
                     </button>
                   </div>
@@ -3230,125 +3278,90 @@ export default function App() {
               </div>
             )}
 
-            <div className="quick-actions">
-              <button onClick={() => changeTab('people')}>
-                <Users size={19} />
-                <span>Найти людей</span>
-              </button>
-
-              <button onClick={startCreate}>
-                <Plus size={19} />
-                <span>Создать событие</span>
-              </button>
-
-              <button onClick={() => changeTab('communities')}>
-                <UsersRound size={19} />
-                <span>Клубы</span>
-              </button>
-            </div>
-
             <section className="section">
               <div className="section-heading">
-                <div>
-                  <div className="eyebrow">ПОДОБРАНО ДЛЯ ТЕБЯ</div>
-                  <h2>Люди для команды</h2>
-                </div>
+                <h2>Люди для тебя</h2>
 
                 <button
                   className="text-button"
                   onClick={() => changeTab('people')}
                 >
-                  Смотреть
-                  <ArrowUpRight size={14} />
+                  Все
+                  <ArrowRight size={14} />
                 </button>
               </div>
 
-              <div className="people-preview">
-                {rankedPeople.slice(0, 3).map((person) => {
+              <div className="portrait-rail rail">
+                {rankedPeople.slice(0, 8).map((person) => {
                   const match = scorePerson(profile, person);
 
                   return (
                     <button
-                      className="mini-person"
+                      className="portrait"
                       key={person.uid}
                       onClick={() => {
                         setTab('people');
                         openPerson(person.uid);
                       }}
                     >
-                      <span className={`mini-avatar ${person.color}`}>
+                      <span className={`portrait-photo ${person.color}`}>
                         {person.photoUrl ? (
                           <img src={person.photoUrl} alt="" loading="lazy" decoding="async" />
                         ) : (
-                          person.initials
+                          <b>{person.initials}</b>
                         )}
                       </span>
 
-                      <span>
+                      {match.percent > 0 && (
+                        <i className="portrait-pill">{match.percent}%</i>
+                      )}
+
+                      <span className="portrait-info">
                         <b>{person.name}, {person.age}</b>
                         <small>{matchLine(person)}</small>
                       </span>
-
-                      {match.percent > 0 && (
-                        <i className="match-pill">
-                          {match.percent}%
-                        </i>
-                      )}
-
-                      <ChevronRight size={17} />
                     </button>
                   );
                 })}
-
-                {rankedPeople.length === 0 && (
-                  <p className="muted">
-                    Новых анкет пока нет. Загляни позже.
-                  </p>
-                )}
               </div>
+
+              {rankedPeople.length === 0 && (
+                <p className="muted">
+                  Новых анкет пока нет. Загляни позже.
+                </p>
+              )}
             </section>
           </section>
         )}
 
         {tab === 'people' && (
           <section className="screen people-page">
-            <div className="eyebrow">
-              СОВПАДЕНИЕ ПО ИНТЕРЕСАМ
+            <div className="screen-head">
+              <h1 className="page-title">Люди</h1>
             </div>
 
-            <div className="title-row">
-              <div>
-                <h1 className="page-title">
-                  Твоя будущая<br />
-                  <span>команда.</span>
-                </h1>
+            <div className="search-row">
+              <label className="glass-search">
+                <Search size={18} />
+                <input
+                  value={peopleQuery}
+                  onChange={(event) => setPeopleQuery(event.target.value)}
+                  placeholder="Поиск…"
+                  aria-label="Поиск людей"
+                />
+              </label>
 
-                <p className="muted">
-                  Свайпай анкеты, чтобы найти компанию.
-                </p>
-              </div>
-
-              <button
-                className="filter-button"
-                aria-label="Фильтры"
+              <GlassIconButton
+                label="Фильтры"
+                className={showFilters || ageRange !== 'any' || onlyMyCity ? 'is-on' : ''}
                 onClick={() => setShowFilters((value) => !value)}
               >
                 <SlidersHorizontal size={19} />
-              </button>
+              </GlassIconButton>
             </div>
 
             {showFilters && (
               <>
-                <div className="community-search">
-                  <Search size={18} />
-
-                  <input
-                    value={peopleQuery}
-                    onChange={(event) => setPeopleQuery(event.target.value)}
-                    placeholder="Имя, город или интерес"
-                  />
-                </div>
-
                 <div className="chip-row filters-row">
                   <button
                     className={`chip ${onlyMyCity ? 'on' : ''}`}
@@ -3356,7 +3369,7 @@ export default function App() {
                     onClick={() => setOnlyMyCity((value) => !value)}
                   >
                     <MapPin size={12} />
-                    Рядом: мой город
+                    Мой город
                   </button>
 
                   {([
@@ -3602,7 +3615,7 @@ export default function App() {
                     aria-label="Найти компанию"
                     disabled={swipeLock}
                   >
-                    <Users size={20} />
+                    <Heart size={19} />
                     <span>Найти компанию</span>
                   </button>
                 </div>
@@ -3636,6 +3649,37 @@ export default function App() {
                   </button>
                 )}
               </div>
+            )}
+
+            {galleryPeople.length > 0 && (
+              <section className="section">
+                <div className="section-heading">
+                  <h2>Ещё анкеты</h2>
+                </div>
+
+                <div className="people-gallery">
+                  {galleryPeople.map((person) => (
+                    <button
+                      className="gallery-card"
+                      key={person.uid}
+                      onClick={() => openPerson(person.uid)}
+                    >
+                      <span className={`gallery-photo ${person.color}`}>
+                        {person.photoUrl ? (
+                          <img src={person.photoUrl} alt="" loading="lazy" decoding="async" />
+                        ) : (
+                          <b>{person.initials}</b>
+                        )}
+                      </span>
+
+                      <span className="gallery-info">
+                        <b>{person.name}, {person.age}</b>
+                        <small>{person.city}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
             )}
 
             <p className="safety-note">
@@ -3999,20 +4043,29 @@ export default function App() {
 
         {tab === 'communities' && (
           <section className="screen communities-page">
-            <h1 className="page-title">Клубы и сообщества</h1>
+            <div className="screen-head">
+              <h1 className="page-title">Сообщества</h1>
+              <span className="screen-count">{registeredUserCount} в GO</span>
+            </div>
 
-            <p className="muted small">
-              В GO уже {registeredUserCount} участников
-            </p>
+            <div className="search-row">
+              <label className="glass-search">
+                <Search size={18} />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Поиск…"
+                  aria-label="Поиск сообществ"
+                />
+              </label>
 
-            <div className="community-search">
-              <Search size={18} />
-
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Поиск сообществ"
-              />
+              <GlassIconButton
+                label={clubCreateOpen ? 'Скрыть форму' : 'Создать сообщество'}
+                className={clubCreateOpen ? 'is-on' : ''}
+                onClick={() => setClubCreateOpen((open) => !open)}
+              >
+                <Plus size={20} />
+              </GlassIconButton>
             </div>
 
             <div className="chip-row chip-scroll">
@@ -4026,16 +4079,6 @@ export default function App() {
                 </button>
               ))}
             </div>
-
-            <button
-              className="primary full community-add-button"
-              onClick={() => setClubCreateOpen((open) => !open)}
-            >
-              <Plus size={16} />
-              {clubCreateOpen
-                ? 'Скрыть форму'
-                : 'Создать сообщество'}
-            </button>
 
             {clubCreateOpen && (
               <div className="form-preview community-create-form">
@@ -4124,30 +4167,38 @@ export default function App() {
                   <span className="community-copy">
                     <b>{club.title}</b>
 
+                    {club.description && (
+                      <em className="community-desc">{club.description}</em>
+                    )}
+
                     <small>
-                      {Number(clubCounts[club.id] || 0)} участников
-                      {' · '}
+                      <Users size={12} />
+                      {Number(clubCounts[club.id] || 0)}
+                      <i aria-hidden="true">·</i>
+                      <CalendarDays size={12} />
                       {
                         upcomingEvents.filter(
                           (event) => eventInClub(event, club)
                         ).length
-                      } событий
+                      }
                     </small>
-
-                    <span className="community-actions">
-                      <button
-                        className={`join-pill${
-                          clubJoined.includes(club.id) ? ' on' : ''
-                        }`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void toggleClub(club.id);
-                        }}
-                      >
-                        {clubJoined.includes(club.id) ? 'Ты в клубе' : 'Вступить'}
-                      </button>
-                    </span>
                   </span>
+
+                  <GlassIconButton
+                    label={clubJoined.includes(club.id) ? 'Выйти из сообщества' : 'Вступить'}
+                    size="sm"
+                    className={clubJoined.includes(club.id) ? 'is-on' : ''}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void toggleClub(club.id);
+                    }}
+                  >
+                    {clubJoined.includes(club.id) ? (
+                      <Check size={17} />
+                    ) : (
+                      <Plus size={17} />
+                    )}
+                  </GlassIconButton>
 
                   <ChevronRight size={18} />
                 </div>
@@ -4192,41 +4243,42 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="ig-head">
-                  <button
-                    className={`ig-avatar-ring${frameClass(profile.prime)}`}
-                    onClick={() => avatarInputRef.current?.click()}
-                    disabled={photoBusy}
-                    aria-label="Сменить фото профиля"
+                <div className="profile-bar">
+                  <span />
+                  <GlassIconButton
+                    label="Настройки"
+                    onClick={() => setSettingsOpen(true)}
                   >
-                    <span className="ig-avatar">
-                      {profile.photoUrl ? (
-                        <img src={profile.photoUrl} alt="" />
-                      ) : (
-                        initialsFor(profile.name)
-                      )}
-                    </span>
+                    <Settings size={22} />
+                  </GlassIconButton>
+                </div>
 
-                    <span className="ig-avatar-plus">
-                      <Camera size={13} />
-                    </span>
-                  </button>
+                <div className="ig-head">
+                  <div className="ig-avatar-wrap">
+                    <button
+                      className={`ig-avatar-ring${frameClass(profile.prime)}`}
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={photoBusy}
+                      aria-label="Сменить фото профиля"
+                    >
+                      <span className="ig-avatar">
+                        {profile.photoUrl ? (
+                          <img src={profile.photoUrl} alt="" />
+                        ) : (
+                          initialsFor(profile.name)
+                        )}
+                      </span>
+                    </button>
 
-                  <div className="ig-stats">
-                    <div>
-                      <b>{photoPosts.length}</b>
-                      <span>публикации</span>
-                    </div>
-
-                    <div>
-                      <b>{matches.length}</b>
-                      <span>совпадения</span>
-                    </div>
-
-                    <div>
-                      <b>{events.filter((event) => event.joined).length}</b>
-                      <span>события</span>
-                    </div>
+                    <GlassIconButton
+                      label="Изменить анкету"
+                      size="sm"
+                      tone="crystal"
+                      className="ig-edit"
+                      onClick={() => setProfileEditing(true)}
+                    >
+                      <Pencil size={15} />
+                    </GlassIconButton>
                   </div>
                 </div>
 
@@ -4234,6 +4286,10 @@ export default function App() {
                   <h1>
                     <NameLine name={profile.name} age={profile.age} prime={profile.prime} />
                   </h1>
+
+                  {profile.username && (
+                    <div className="ig-handle">@{profile.username}</div>
+                  )}
 
                   {profile.city && (
                     <div className="ig-city">
@@ -4257,17 +4313,46 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="ig-actions">
-                  <button
-                    className="ig-btn"
-                    onClick={() => setProfileEditing(true)}
-                  >
-                    <Settings size={15} />
-                    Изменить анкету
-                  </button>
+                <div className="ig-stats">
+                  <div>
+                    <b>{matches.length}</b>
+                    <span>Совпадения</span>
+                  </div>
 
+                  <div>
+                    <b>{events.filter((event) => event.joined).length}</b>
+                    <span>События</span>
+                  </div>
+
+                  <div>
+                    <b>{photoPosts.length}</b>
+                    <span>Фото</span>
+                  </div>
+                </div>
+
+                <div className="prime-hub">
                   <button
-                    className="ig-btn"
+                    className="ig-btn ig-btn-accent prime-feature"
+                    onClick={() => setPrimeScreen('page')}
+                  >
+                    <Sparkles size={20} />
+                    <span className="prime-feature-text">
+                      <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
+                      <small>{isPrime ? 'Твой статус и привилегии' : 'Расширенные возможности'}</small>
+                    </span>
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
+
+                {authStatus === 'signed-in' && <PassportCard />}
+
+                <div className="ig-tab">
+                  <LayoutGrid size={20} />
+
+                  <GlassIconButton
+                    label={photoBusy ? 'Загрузка…' : 'Добавить фото'}
+                    size="sm"
+                    disabled={photoBusy}
                     onClick={() => {
                       const limit = isPrime
                         ? DEFAULT_LIMITS.prime.photos
@@ -4284,57 +4369,9 @@ export default function App() {
 
                       postInputRef.current?.click();
                     }}
-                    disabled={photoBusy}
                   >
-                    <Plus size={15} />
-                    {photoBusy ? 'Загрузка…' : 'Фото'}
-                  </button>
-                </div>
-
-                <div className="prime-hub">
-                  <button
-                    className="ig-btn ig-btn-accent prime-feature"
-                    onClick={() => setPrimeScreen('page')}
-                  >
-                    <Sparkles size={20} />
-                    <span className="prime-feature-text">
-                      <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
-                      <small>{isPrime ? 'Твой статус и привилегии' : 'Расширенные возможности'}</small>
-                    </span>
-                    <ChevronRight size={18} />
-                  </button>
-
-                  <div className="prime-hub-row prime-tools">
-                    <button className="ig-btn" onClick={openSaved}>
-                      <Bookmark size={18} />
-                      Сохранённые
-                    </button>
-
-                    <button className="ig-btn" onClick={() => setPrimeScreen('studio')}>
-                      <Palette size={18} />
-                      Оформление
-                    </button>
-
-                    <button className="ig-btn" onClick={() => setPrimeScreen('insights')}>
-                      <TrendingUp size={18} />
-                      Статистика
-                    </button>
-                  </div>
-                </div>
-
-                {authStatus === 'signed-in' && <PassportCard />}
-
-                <button
-                  className="ig-btn push-toggle"
-                  onClick={() => void togglePush()}
-                  aria-pressed={profile.pushEnabled !== false}
-                >
-                  <Bell size={15} />
-                  Пуши в Telegram: {profile.pushEnabled === false ? 'выключены' : 'включены'}
-                </button>
-
-                <div className="ig-tab">
-                  <LayoutGrid size={20} />
+                    <Plus size={17} />
+                  </GlassIconButton>
                 </div>
 
                 {photoPosts.length > 0 ? (
@@ -4552,6 +4589,7 @@ export default function App() {
       )}
 
       <nav className="bottom-nav" aria-label="Основная навигация">
+        <i className="nav-glow" aria-hidden="true" />
         {nav.map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -5361,6 +5399,89 @@ export default function App() {
                 <Trash2 size={17} />
                 Удалить
               </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {settingsOpen && profile && (
+        <div className="detail-backdrop" onClick={() => setSettingsOpen(false)}>
+          <section
+            className="detail-sheet settings-sheet"
+            role="dialog"
+            aria-label="Настройки"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="detail-handle" />
+
+            <button
+              className="detail-close"
+              onClick={() => setSettingsOpen(false)}
+              aria-label="Закрыть"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="detail-content">
+              <h1>Настройки</h1>
+
+              <div className="settings-list">
+                <button
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    setProfileEditing(true);
+                  }}
+                >
+                  <span className="settings-icon"><Pencil size={17} /></span>
+                  <b>Изменить анкету</b>
+                  <ChevronRight size={16} />
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    openSaved();
+                  }}
+                >
+                  <span className="settings-icon"><Bookmark size={17} /></span>
+                  <b>Сохранённые</b>
+                  <ChevronRight size={16} />
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    setPrimeScreen('studio');
+                  }}
+                >
+                  <span className="settings-icon"><Palette size={17} /></span>
+                  <b>Оформление</b>
+                  <ChevronRight size={16} />
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    setPrimeScreen('insights');
+                  }}
+                >
+                  <span className="settings-icon"><TrendingUp size={17} /></span>
+                  <b>Статистика</b>
+                  <ChevronRight size={16} />
+                </button>
+
+                <button
+                  className="push-toggle"
+                  onClick={() => void togglePush()}
+                  aria-pressed={profile.pushEnabled !== false}
+                >
+                  <span className="settings-icon"><Bell size={17} /></span>
+                  <b>Пуши в Telegram</b>
+                  <span className={`switch${profile.pushEnabled === false ? '' : ' on'}`} aria-hidden="true">
+                    <i />
+                  </span>
+                </button>
+              </div>
             </div>
           </section>
         </div>
