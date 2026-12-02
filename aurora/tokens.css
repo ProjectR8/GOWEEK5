@@ -1,0 +1,104 @@
+/* =====================================================================
+   SOFT AURORA — 1. TOKENS
+   Единственный источник цвета, радиусов, материалов и движения.
+   Старые переменные из style.css переназначены сюда, чтобы весь legacy-код
+   автоматически получал палитру Aurora (никакого зелёного/бирюзового/золота).
+   ===================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* палитра (строго из ТЗ) */
+  --au-base: #09091B;
+  --au-indigo: #11102A;
+  --au-deep: #20164D;
+  --au-violet: #5835B8;
+  --au-purple: #9874F5;
+  --au-lavender: #BBA1FF;
+  --au-glint: #D7C5FF;
+  --au-rose: #E5A0D4;
+  --au-peach: #F2A5A0;
+  --au-text: #F8F5FF;
+
+  --au-text-2: rgba(248, 245, 255, .80);
+  --au-text-3: rgba(248, 245, 255, .58);
+  --au-text-4: rgba(248, 245, 255, .40);
+
+  /* типографика: системный iOS-стек */
+  --au-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
+    'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+
+  /* форма */
+  --gutter: 18px;
+  --radius: 24px;
+  --r-xl: 30px;
+  --r-lg: 24px;
+  --r-md: 18px;
+  --r-sm: 12px;
+  --nav-h: 68px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .5, 1);
+
+  /* ---- материалы стекла ---- */
+  /* Frosted: панели, навигация, контролы */
+  --glass-frost:
+    linear-gradient(160deg, rgba(255, 255, 255, .13), rgba(187, 161, 255, .07) 46%, rgba(88, 53, 184, .10) 100%);
+  /* Aurora: главные карточки, лёгкие фиолетово-розово-персиковые отражения */
+  --glass-aurora:
+    radial-gradient(120% 90% at 100% 0%, rgba(242, 165, 160, .20), transparent 55%),
+    radial-gradient(110% 100% at 0% 100%, rgba(152, 116, 245, .26), transparent 60%),
+    linear-gradient(160deg, rgba(255, 255, 255, .14), rgba(187, 161, 255, .08) 50%, rgba(88, 53, 184, .14));
+  /* Dark: максимум читаемости */
+  --glass-dark:
+    linear-gradient(165deg, rgba(32, 22, 77, .72), rgba(17, 16, 42, .82));
+  /* Crystal: прозрачное, с выраженными краями */
+  --glass-crystal:
+    linear-gradient(150deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .05) 42%, rgba(215, 197, 255, .10));
+
+  --edge-light: rgba(255, 255, 255, .34);
+  --edge-dim: rgba(215, 197, 255, .12);
+  --glass-line: rgba(255, 255, 255, .16);
+
+  --shadow-glass: 0 10px 30px rgba(6, 4, 24, .42), 0 2px 8px rgba(6, 4, 24, .26);
+  --shadow-float: 0 18px 44px rgba(6, 4, 24, .55), 0 4px 14px rgba(6, 4, 24, .3);
+  --inner-hi: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .04);
+  --inner-lo: inset 0 -1px 0 rgba(152, 116, 245, .28);
+
+  --blur-s: blur(12px) saturate(1.5);
+  --blur-m: blur(20px) saturate(1.6);
+  --blur-l: blur(28px) saturate(1.7);
+
+  /* ---- переназначение legacy-токенов ---- */
+  --bg: var(--au-base);
+  --bg-2: var(--au-indigo);
+  --panel: var(--au-indigo);
+  --panel-light: var(--au-deep);
+  --text: var(--au-text);
+  --text-2: var(--au-text-2);
+  --muted: var(--au-text-3);
+  --faint: var(--au-text-4);
+  --violet: var(--au-purple);
+  --violet-deep: var(--au-violet);
+  --lavender: var(--au-lavender);
+  --lavender-2: var(--au-glint);
+  --magenta: var(--au-rose);
+  --ok: var(--au-glint);
+  --warn: var(--au-peach);
+  --danger: #FF8FA8;
+  --blue: var(--au-purple);
+  --blue-light: var(--au-lavender);
+
+  --border: rgba(255, 255, 255, .12);
+  --border-strong: rgba(255, 255, 255, .22);
+  --glass: var(--glass-frost);
+  --glass-solid: #1b1544;
+  --glass-hi: var(--inner-hi);
+  --shadow-1: var(--shadow-glass);
+  --shadow-2: var(--shadow-float);
+  --accent-grad: linear-gradient(135deg, rgba(187, 161, 255, .5), rgba(152, 116, 245, .38));
+  --accent-shadow: 0 6px 18px rgba(88, 53, 184, .4);
+  --grad-hot: linear-gradient(135deg, rgba(229, 160, 212, .5), rgba(152, 116, 245, .42));
+  --hot-shadow: 0 6px 18px rgba(152, 116, 245, .34);
+  --serif: var(--au-font);
+  --mono: var(--au-font);
+}
