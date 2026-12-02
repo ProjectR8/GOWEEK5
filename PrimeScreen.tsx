@@ -213,8 +213,8 @@ export default function PrimeScreen({ me, onClose, onOpenStudio, onChanged, onNo
   const status = state?.subscription.status || 'none';
 
   const rows: [string, boolean | string, boolean | string][] = [
-    ['Фотографии в анкете', String(limits.free.photos), String(limits.prime.photos)],
-    ['Сохранённые анкеты', String(limits.free.savedProfiles), String(limits.prime.savedProfiles)],
+    ['Фотографии в анкете', limitLabel(limits.free.photos), limitLabel(limits.prime.photos)],
+    ['Сохранённые анкеты', limitLabel(limits.free.savedProfiles), limitLabel(limits.prime.savedProfiles)],
     ['Темы профиля', String(limits.free.themes ?? 'Все'), limitLabel(limits.prime.themes).replace('Без ограничений', 'Все')],
     ['Свой баннер', limits.free.customBanner, limits.prime.customBanner],
     ['Расширенные фильтры', limits.free.advancedFilters, limits.prime.advancedFilters],
