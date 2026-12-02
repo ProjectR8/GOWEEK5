@@ -3,16 +3,14 @@
 .event-row-art .art, .event-row-art svg { width: 100%; height: 100%; }
 .app-shell .topbar { position: sticky; top: 0; z-index: 30; background: transparent; }
 .app-shell .bottom-nav button.active .nav-icon, .app-shell .bottom-nav button.active .nav-icon svg { color: #fff; }
-.event-tile.hero > .art { filter: saturate(1.15) contrast(1.05); }
 
 /* текст поверх фона: у оболочки должен быть собственный слой */
 .app-shell { position: relative; }
 .app-shell .topbar::before { content: ''; position: absolute; inset: 0 0 -14px; z-index: -1; pointer-events: none;
   background: linear-gradient(180deg, rgba(14,12,42,.55), transparent);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); }
 
-.app-shell .ig-head { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 4px 0 0; }
+.app-shell .ig-head { background: none; border: 0; box-shadow: none; padding: 4px 0 0; }
 .app-shell .ig-head::before, .app-shell .ig-head::after { content: none; }
 .event-tile.hero > .cover-shade { background:
   linear-gradient(180deg, rgba(17,16,42,.55) 0%, rgba(17,16,42,0) 34%),
@@ -30,7 +28,7 @@
 .ep-facts, .ep-row, .ep-tabs { border-color: rgba(255, 255, 255, .12) !important; }
 .ep-facts { border: 0 !important; background: none !important; }
 .app-shell .ep-tabs button { min-height: 38px; padding: 0 16px; border-radius: 999px; }
-.fs-back, .fs-share, .fs-more, .detail-close { border: 1px solid var(--glass-line); background: var(--glass-crystal); box-shadow: var(--inner-hi); -webkit-backdrop-filter: var(--blur-s); backdrop-filter: var(--blur-s); }
+.fs-back, .fs-share, .fs-more, .detail-close { border: 1px solid var(--glass-line); background: var(--glass-crystal); box-shadow: var(--inner-hi); }
 
 /* =====================================================================
    v2 — «легче и гармоничнее»: тонкие границы, стекло только там, где оно
@@ -60,18 +58,17 @@
   background: var(--soft-fill);
   border: 1px solid var(--glass-line);
   box-shadow: var(--soft-shadow);
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-}
+  }
 .app-shell .ig-stats { background: linear-gradient(160deg, rgba(187,161,255,.14), rgba(255,255,255,.04)); }
 .app-shell .person-card { border-color: rgba(255,255,255,.1); box-shadow: 0 22px 50px rgba(6,4,24,.5); }
 .event-tile.hero::before, .app-shell .event-row { border-color: rgba(255,255,255,.1); }
 .app-shell .event-tile.hero { border-color: rgba(255,255,255,.12); }
 .event-tile.hero::before { opacity: .35; }
 .ig-tile, .portrait-photo, .gallery-photo { border-color: rgba(255,255,255,.08); }
-.app-shell .chip { background: rgba(255,255,255,.07); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.app-shell .chip { background: rgba(255,255,255,.07); box-shadow: none; }
 .app-shell .chip.on { background: linear-gradient(150deg, rgba(187,161,255,.38), rgba(229,160,212,.22)); border-color: rgba(255,255,255,.22); box-shadow: 0 0 16px rgba(152,116,245,.3); }
 .app-shell .text-button { background: transparent; border-color: transparent; box-shadow: none; }
-.app-shell .ghost, .app-shell .ig-btn { background: rgba(255,255,255,.07); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.app-shell .ghost, .app-shell .ig-btn { background: rgba(255,255,255,.07); box-shadow: none; }
 .app-shell .primary, .app-shell .hero-cta { border-color: rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 22px rgba(88,53,184,.35); }
 
 /* верхние иконки — крупнее и мягче */
@@ -120,57 +117,123 @@
 .app-shell .bottom-nav button { transition: color .35s ease, transform .25s var(--ease); }
 .app-shell .bottom-nav button svg { transition: transform .4s var(--ease-spring), filter .4s, stroke-width .2s; }
 
-/* ---------- анимации ---------- */
-.screen { animation: none; }
-.screen > * { animation: au-rise .6s var(--ease) both; }
-.screen > *:nth-child(1) { animation-delay: .02s; } .screen > *:nth-child(2) { animation-delay: .07s; }
-.screen > *:nth-child(3) { animation-delay: .12s; } .screen > *:nth-child(4) { animation-delay: .17s; }
-.screen > *:nth-child(5) { animation-delay: .22s; } .screen > *:nth-child(6) { animation-delay: .27s; }
-.screen > *:nth-child(n+7) { animation-delay: .32s; }
-.main-content[data-dir='left'] .screen > * { animation-name: au-from-right; }
-.main-content[data-dir='right'] .screen > * { animation-name: au-from-left; }
-@keyframes au-rise { from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.985); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
-@keyframes au-from-right { from { opacity: 0; transform: translate3d(34px, 0, 0); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
-@keyframes au-from-left { from { opacity: 0; transform: translate3d(-34px, 0, 0); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
+/* ---------- анимации: только opacity/transform, без filter и бесконечных циклов ---------- */
+.screen { animation: au-fade-up .26s var(--ease) both; }
+.main-content[data-dir='left'] .screen { animation-name: au-from-right; }
+.main-content[data-dir='right'] .screen { animation-name: au-from-left; }
+@keyframes au-fade-up { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
+@keyframes au-from-right { from { opacity: 0; transform: translate3d(22px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes au-from-left { from { opacity: 0; transform: translate3d(-22px, 0, 0); } to { opacity: 1; transform: none; } }
 
-.event-list > *, .rail > *, .community-list > *, .people-gallery > *, .ig-grid > *, .settings-list > * { animation: au-rise .55s var(--ease) both; }
-.event-list > *:nth-child(2), .rail > *:nth-child(2), .community-list > *:nth-child(2), .people-gallery > *:nth-child(2), .ig-grid > *:nth-child(2) { animation-delay: .06s; }
-.event-list > *:nth-child(3), .rail > *:nth-child(3), .community-list > *:nth-child(3), .people-gallery > *:nth-child(3), .ig-grid > *:nth-child(3) { animation-delay: .12s; }
-.event-list > *:nth-child(4), .rail > *:nth-child(4), .community-list > *:nth-child(4), .people-gallery > *:nth-child(4), .ig-grid > *:nth-child(4) { animation-delay: .18s; }
-.event-list > *:nth-child(n+5), .rail > *:nth-child(n+5), .community-list > *:nth-child(n+5), .people-gallery > *:nth-child(n+5), .ig-grid > *:nth-child(n+5) { animation-delay: .24s; }
-
-.detail-backdrop { animation: au-fade .3s ease both; }
-.detail-sheet { animation: au-sheet .5s var(--ease) both; }
-.fs-screen { animation: au-fs .45s var(--ease) both; }
-.toast { animation: au-toast .5s var(--ease-spring) both; }
+.detail-backdrop { animation: au-fade .22s ease both; }
+.fs-screen { animation: au-fs .3s var(--ease) both; }
+.toast { animation: au-toast .35s var(--ease-spring) both; }
 @keyframes au-fade { from { opacity: 0; } }
-@keyframes au-sheet { from { transform: translate3d(0, 40px, 0); opacity: 0; } }
-@keyframes au-fs { from { opacity: 0; transform: scale(.98) translate3d(0, 14px, 0); } }
-@keyframes au-toast { from { opacity: 0; transform: translate3d(-50%, 16px, 0) scale(.92); } }
+@keyframes au-fs { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+@keyframes au-toast { from { opacity: 0; transform: translate3d(-50%, 12px, 0); } }
 
 .app-shell button, .app-shell .community-card, .app-shell .event-row, .app-shell .portrait, .app-shell .gallery-card, .app-shell .ig-tile {
-  transition: transform .3s var(--ease-spring), background .35s ease, border-color .35s ease, box-shadow .35s ease, color .3s ease, opacity .3s ease;
+  transition: transform .2s var(--ease), background-color .25s ease, border-color .25s ease, opacity .2s ease;
 }
-.app-shell .event-row:active, .app-shell .portrait:active, .app-shell .gallery-card:active, .app-shell .ig-tile:active, .app-shell .community-card:active { transform: scale(.96); }
-.ig-avatar-ring { animation: au-breathe 6s ease-in-out infinite; }
-@keyframes au-breathe { 50% { box-shadow: 0 0 0 7px rgba(152,116,245,.12), 0 16px 40px rgba(6,4,24,.55), 0 0 52px rgba(152,116,245,.5); } }
-.brand-g { animation: au-glowpulse 7s ease-in-out infinite; }
-@keyframes au-glowpulse { 50% { filter: drop-shadow(0 2px 20px rgba(229,160,212,.7)); } }
-.hero-track .event-tile > .art { transition: transform 1.2s var(--ease); }
-.hero-track .event-tile:active > .art { transform: scale(1.09); }
-
-/* плавная смена цвета фона между разделами */
-.aurora-bg .aurora-bloom-peach, .aurora-bg .aurora-bloom-violet, .aurora-bg .aurora-bloom-rose { transition: opacity 1.4s ease, transform 1.6s var(--ease); }
-.aurora-tab-people .aurora-bloom-peach, .aurora-tab-communities .aurora-bloom-violet { opacity: .7; }
-.aurora-tab-create .aurora-bloom-rose, .aurora-tab-profile .aurora-bloom-peach { opacity: .85; }
-.aurora-bg .aurora-svg { transition-duration: 1.6s; }
+.app-shell .event-row:active, .app-shell .portrait:active, .app-shell .gallery-card:active, .app-shell .ig-tile:active, .app-shell .community-card:active { transform: scale(.97); }
 
 @media (prefers-reduced-motion: reduce) {
-  .screen > *, .event-list > *, .rail > *, .community-list > *, .people-gallery > *, .ig-grid > *,
-  .detail-sheet, .detail-backdrop, .fs-screen, .toast, .ig-avatar-ring, .brand-g { animation: none !important; }
+  .screen, .detail-backdrop, .fs-screen, .toast, .detail-sheet, .settings-sheet { animation: none !important; }
 }
+
 
 .app-shell .prime-hub { margin-top: 22px !important; }
 .app-shell .ig-stats { margin-bottom: 0; }
-.aurora-base { background: linear-gradient(180deg, #1d1658 0%, #19134a 40%, #150f3c 72%, #0f0b2c 100%); }
-.aurora-bloom-violet { background: radial-gradient(closest-side, rgba(140, 96, 240, .85), rgba(88, 53, 184, .45) 52%, transparent 76%); }
+
+/* =====================================================================
+   v3 — производительность и спокойные цвета (iPhone / Telegram WebView)
+   backdrop-filter выключен везде: он тормозит прокрутку и в WebView рисует
+   чёрные квадраты внутри анимируемых родителей. Прозрачность держим заливкой.
+   ===================================================================== */
+.app-shell, .app-shell *, .detail-backdrop, .detail-backdrop * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.app-shell .g-icon, .top-avatar { -webkit-appearance: none; appearance: none; }
+.app-shell .g-icon { background: rgba(48, 36, 110, .62); border-color: rgba(255, 255, 255, .12); }
+.app-shell .g-icon.is-on { background: linear-gradient(150deg, rgba(152, 116, 245, .6), rgba(229, 160, 212, .34)); }
+.app-shell .bottom-nav { background: linear-gradient(165deg, rgba(44, 33, 104, .9), rgba(24, 18, 62, .94)); }
+.app-shell .bottom-nav::after { content: none; }
+.app-shell .toast, .app-shell .brand-menu, .app-shell .confirm-dialog { background: rgba(28, 21, 70, .96); }
+.app-shell .topbar::before { content: none; }
+
+/* поле поиска: без системного фона iOS */
+.app-shell .glass-search { background: rgba(255, 255, 255, .07); }
+.app-shell .glass-search input,
+.app-shell .glass-search input:focus {
+  -webkit-appearance: none; appearance: none;
+  background: none !important; background-color: transparent !important; background-image: none !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; color: var(--au-text);
+}
+.screen-head { padding-top: 14px; }
+
+/* приглушённый текст и чипы — без «кислоты» */
+.app-shell .chip { color: rgba(248, 245, 255, .78); background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .08); }
+.app-shell .chip.on { color: #fff; background: rgba(152, 116, 245, .34); border-color: rgba(187, 161, 255, .38); box-shadow: none; }
+.app-shell .primary, .app-shell .hero-cta, .app-shell .like {
+  background: linear-gradient(150deg, rgba(152, 116, 245, .62), rgba(110, 72, 220, .5));
+  border-color: rgba(255, 255, 255, .16); box-shadow: 0 6px 18px rgba(60, 36, 140, .35); text-shadow: none;
+}
+.app-shell .bottom-nav button.nav-create .nav-icon {
+  background: linear-gradient(150deg, rgba(152, 116, 245, .75), rgba(110, 72, 220, .6));
+  border-color: rgba(255, 255, 255, .2); box-shadow: 0 6px 16px rgba(60, 36, 140, .45);
+}
+.app-shell .ig-stats { background: rgba(255, 255, 255, .06); }
+.nav-glow::before { background: radial-gradient(closest-side, rgba(152, 116, 245, .28), transparent); }
+.ig-avatar-ring { animation: none; box-shadow: 0 0 0 4px rgba(152, 116, 245, .12), 0 12px 28px rgba(6, 4, 24, .5); }
+.brand-g { animation: none; filter: none; }
+
+/* профиль: имя строго по центру */
+.app-shell .ig-bio { display: flex; flex-direction: column; align-items: center; text-align: center; width: 100%; }
+.app-shell .ig-bio h1 { display: flex; justify-content: center; width: 100%; text-align: center; }
+.app-shell .ig-bio .name-line { display: inline-flex; justify-content: center; max-width: 100%; }
+.app-shell .ig-head { width: 100%; }
+
+/* ---------- страница события: воздух, мягкая шапка, спокойная кнопка ---------- */
+.ep-cover { height: 300px; }
+.ep-cover::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(15, 11, 44, .95)); }
+.ep-cover .date-badge { left: 20px; bottom: 20px; z-index: 3; }
+.ep-body { margin-top: 0; padding: 4px 20px 32px; display: grid; gap: 0; }
+.ep-body .eyebrow { margin: 2px 0 8px; color: var(--au-peach); }
+.ep-body h1 { margin: 0 0 16px; font-size: 28px; line-height: 1.12; letter-spacing: -.03em; font-weight: 750; }
+.ep-facts { gap: 12px; margin-bottom: 18px; color: var(--au-text-2); font-weight: 500; }
+.ep-facts svg, .ep-row svg { color: var(--au-lavender); }
+.ep-body > p { margin: 0 0 20px; color: var(--au-text-2); line-height: 1.5; }
+.app-shell .ep-cta {
+  min-height: 54px; margin: 4px 0 22px;
+  background: linear-gradient(150deg, rgba(152, 116, 245, .6), rgba(110, 72, 220, .46));
+  border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 8px 22px rgba(60, 36, 140, .4); color: #fff;
+}
+.ep-tabs { margin-bottom: 4px; gap: 8px; }
+.ep-panel, .ep-rows { margin-top: 6px; }
+.ep-row { padding: 12px 0; color: var(--au-text-2); }
+.date-badge { background: rgba(48, 36, 110, .7); border: 1px solid rgba(255, 255, 255, .14); }
+
+/* ---------- настройки: боковая панель слева направо ---------- */
+.detail-backdrop.settings-backdrop { display: block; padding: 0; background: rgba(6, 4, 24, .55); animation: au-fade .22s ease both; }
+.detail-sheet.settings-sheet {
+  position: fixed; top: 0; bottom: 0; left: 0; right: auto;
+  width: min(86vw, 380px); max-height: none; height: 100%; margin: 0;
+  padding: calc(18px + var(--sat)) 16px calc(24px + var(--sab));
+  border: 0; border-right: 1px solid rgba(255, 255, 255, .08); border-radius: 0 28px 28px 0;
+  background: linear-gradient(180deg, #1b1450, #110d33 70%);
+  box-shadow: 18px 0 50px rgba(6, 4, 24, .55);
+  overflow-y: auto; animation: au-panel .34s var(--ease) both;
+}
+@keyframes au-panel { from { transform: translate3d(-100%, 0, 0); } to { transform: none; } }
+.settings-sheet .detail-handle { display: none; }
+.settings-sheet .detail-close { position: absolute; top: calc(14px + var(--sat)); right: 14px; width: 40px; height: 40px; }
+.settings-sheet .detail-content { padding: 0; }
+.settings-sheet .detail-content h1 { margin: 6px 0 22px; padding-right: 48px; font-size: 26px; font-weight: 750; letter-spacing: -.03em; }
+.app-shell .settings-list { padding: 0; gap: 6px; background: none; border: 0; box-shadow: none; }
+.settings-list button { min-height: 58px; padding: 0 14px 0 12px; border-radius: 18px; background: rgba(255, 255, 255, .05); box-shadow: none !important; }
+.settings-list button:active { background: rgba(255, 255, 255, .1); }
+.settings-icon { width: 36px; height: 36px; border-radius: 12px; background: rgba(152, 116, 245, .3); border: 0; }
+.app-shell .ep-panel { background: none; border: 0; box-shadow: none; padding: 0; }
+.ep-panel::before, .ep-panel::after { content: none; }
+.ep-row + .ep-row { box-shadow: 0 -1px 0 rgba(255, 255, 255, .07); }
