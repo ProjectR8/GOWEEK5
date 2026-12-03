@@ -1,11 +1,12 @@
 import { plural } from './format';
-import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, LayoutGrid, Trash2, Camera, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home
+  ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home
 } from 'lucide-react';
 import { AuroraBackground } from './aurora/AuroraBackground';
 import { GlassIconButton } from './aurora/ui';
 import { useTabSwipe } from './aurora/useTabSwipe';
+import { useGestureNav } from './aurora/useGestureNav';
 import { firebaseConfigured, storage } from './firebase';
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import './profile.css';
@@ -47,7 +48,7 @@ import {
   type PrimeFilters,
   type PrimeView,
 } from './goApi';
-import { NameLine, PrimeBadge, ProfileBanner, frameClass } from './PrimeKit';
+import { NameLine, PrimeBadge, PrimeMark, ProfileBanner, frameClass } from './PrimeKit';
 import PrimeDiscovery from './PrimeDiscovery';
 import SavedSheet from './SavedSheet';
 import {
@@ -258,6 +259,12 @@ const nav = [
   { id: 'communities' as const, label: 'Сообщества', Icon: UsersRound },
   { id: 'profile' as const, label: 'Профиль', Icon: UserRound },
 ];
+
+type NoticeTone = 'ok' | 'error';
+
+// Тексты, которые сообщают о проблеме или о том, что действие сейчас недоступно.
+const ERROR_NOTICE =
+  /не удалось|ошибк|не настро|сначала|заполни|укажи|выбери|нужен вход|нужен файл|только внутри|не прошёл|не прошло|отменена|слишком|недоступн|ещё не|не подключена|уже прош|уже занят|уже использован|может быть до|не указан|открой go|нельзя|подожди/i;
 
 const emptyProfileForm: ProfileForm = {
   name: '', age: '', city: '', bio: '', interests: '',
@@ -596,6 +603,7 @@ let passportCache: ApiPassport | null = null;
 function PassportCard() {
   const [passport, setPassport] = useState<ApiPassport | null>(passportCache);
   const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -616,18 +624,19 @@ function PassportCard() {
 
   if (error) {
     return (
-      <section className="passport">
-        <div className="eyebrow">GO-ПАСПОРТ</div>
-        <p className="muted">Не удалось загрузить паспорт: {error}</p>
+      <section className="passport passport-mini">
+        <div className="passport-fail">
+          <span className="toast-mark" aria-hidden="true">!</span>
+          Паспорт не загрузился
+        </div>
       </section>
     );
   }
 
   if (!passport) {
     return (
-      <section className="passport">
-        <div className="eyebrow">GO-ПАСПОРТ</div>
-        <p className="muted">Загружаем…</p>
+      <section className="passport passport-mini" aria-busy="true">
+        <div className="passport-skeleton" />
       </section>
     );
   }
@@ -643,80 +652,82 @@ function PassportCard() {
   const slots = Math.max(6, Math.ceil(passport.stamps.length / 3) * 3);
 
   return (
-    <section className="passport">
-      <div className="passport-head">
-        <div>
-          <div className="eyebrow">GO-ПАСПОРТ</div>
-          <h2>
-            Уровень {passport.level}
-            <span>{passport.levelName}</span>
-          </h2>
-        </div>
+    <section className={`passport passport-mini${open ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="passport-toggle"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+      >
+        <span className="passport-title">
+          <b>Уровень {passport.level}</b>
+          <small>{passport.levelName}</small>
+        </span>
 
-        <div className="passport-count">
+        <span className="passport-count">
           <b>{passport.stampCount}</b>
-          <small>штампов</small>
-        </div>
-      </div>
+          <small>{plural(passport.stampCount, ['штамп', 'штампа', 'штампов'])}</small>
+        </span>
+
+        <ChevronRight size={18} className="passport-chevron" />
+      </button>
 
       <div className="passport-bar" aria-label={`Опыт ${passport.xp}`}>
         <i style={{ width: `${percent}%` }} />
       </div>
 
-      <small className="passport-next">
-        {passport.nextLevelXp
-          ? `До следующего уровня: ${passport.nextLevelXp - passport.xp} оч.`
-          : 'Максимальный уровень'}
-      </small>
+      <div className="passport-more" aria-hidden={!open}>
+        <div className="passport-more-inner">
+          <small className="passport-next">
+            {passport.nextLevelXp
+              ? `До следующего уровня: ${passport.nextLevelXp - passport.xp} оч.`
+              : 'Максимальный уровень'}
+          </small>
 
-      <div className="stamp-grid">
-        {Array.from({ length: slots }).map((_, index) => {
-          const stamp = passport.stamps[index];
+          <div className="stamp-grid">
+            {Array.from({ length: slots }).map((_, index) => {
+              const stamp = passport.stamps[index];
 
-          return stamp ? (
-            <div
-              className={`stamp stamp-${stamp.kind}`}
-              key={stamp.id}
-              style={{ ['--tilt' as string]: `${((index * 7) % 11) - 5}deg` }}
-              title={stamp.title}
-            >
-              <b>{stamp.title}</b>
-              <small>
-                {stamp.role === 'host' ? 'организатор' : displayDate(stamp.date)}
-              </small>
-            </div>
-          ) : (
-            <div className="stamp stamp-empty" key={`empty-${index}`}>
-              <small>пусто</small>
-            </div>
-          );
-        })}
-      </div>
-
-      <p className="passport-note">
-        Штамп выдаёт организатор после настоящей встречи.
-      </p>
-
-      <div className="achievements">
-        {passport.achievements.map((item) => (
-          <div
-            className={`achievement${item.earned ? ' earned' : ''}`}
-            key={item.id}
-          >
-            <span className="achievement-icon">
-              <Award size={16} />
-            </span>
-
-            <span className="achievement-text">
-              <b>{item.title}</b>
-              <small>{item.text}</small>
-            </span>
-
-            <em>
-              {item.progress}/{item.target}
-            </em>
+              return stamp ? (
+                <div
+                  className={`stamp stamp-${stamp.kind}`}
+                  key={stamp.id}
+                  style={{ ['--tilt' as string]: `${((index * 7) % 11) - 5}deg` }}
+                  title={stamp.title}
+                >
+                  <b>{stamp.title}</b>
+                  <small>
+                    {stamp.role === 'host' ? 'организатор' : displayDate(stamp.date)}
+                  </small>
+                </div>
+              ) : (
+                <div className="stamp stamp-empty" key={`empty-${index}`} />
+              );
+            })}
           </div>
-        ))}
+
+          <div className="achievements">
+            {passport.achievements.map((item) => (
+              <div
+                className={`achievement${item.earned ? ' earned' : ''}`}
+                key={item.id}
+              >
+                <span className="achievement-icon">
+                  <Award size={16} />
+                </span>
+
+                <span className="achievement-text">
+                  <b>{item.title}</b>
+                  <small>{item.text}</small>
+                </span>
+
+                <em>
+                  {item.progress}/{item.target}
+                </em>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -1168,7 +1179,15 @@ export default function App() {
   const [tabDir, setTabDir] = useState<'left' | 'right' | ''>('');
   const mainRef = useRef<HTMLElement | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNoticeText] = useState('');
+  const [noticeTone, setNoticeTone] = useState<NoticeTone>('ok');
+
+  // Тон уведомления: ошибки и «нельзя» — со знаком «!», успех — с галочкой.
+  // useCallback: функция передаётся в экраны как onNotice, ссылка должна быть стабильной.
+  const setNotice = useCallback((message: string, tone?: NoticeTone) => {
+    setNoticeText(message);
+    setNoticeTone(tone ?? (ERROR_NOTICE.test(message) ? 'error' : 'ok'));
+  }, []);
   const [authStatus, setAuthStatus] = useState<TelegramAuthStatus>('checking');
   const [dataLoading, setDataLoading] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -1839,7 +1858,7 @@ export default function App() {
       setSavedLimit(result.limit);
       setNotice(result.saved ? 'Анкета сохранена' : 'Убрано из сохранённых');
     } catch (error) {
-      setNotice(errorMessage(error));
+      setNotice(errorMessage(error), 'error');
     }
   };
 
@@ -1852,7 +1871,7 @@ export default function App() {
       setFilters({ ...emptyFilters, ...result.filters });
       setNotice('Настройки поиска сохранены');
     } catch (error) {
-      setNotice(errorMessage(error));
+      setNotice(errorMessage(error), 'error');
     } finally {
       setFiltersSaving(false);
     }
@@ -1894,69 +1913,80 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onHide);
   });
 
+  // Единый «назад»: кнопка Telegram и свайпы вызывают одну и ту же функцию.
+  const canGoBack = Boolean(
+    confirm || groupId || globalChatOpen || mapOpen || walkOpen || pickerOpen ||
+    primeScreen || savedOpen || settingsOpen || detail || notificationsOpen ||
+    viewPost || eventsOpen || brandMenu || clubCreateOpen ||
+    (profileEditing && profile) || tab !== 'home'
+  );
+
+  // Есть ли выход из состояния внутри вкладки (не слой): мастер, редактирование, форма клуба.
+  const inlineBack =
+    (tab === 'create' && createStarted) ||
+    (tab === 'profile' && profileEditing && Boolean(profile)) ||
+    (tab === 'communities' && clubCreateOpen);
+
+  const goBack = () => {
+    if (confirm) {
+      if (!confirmBusy) setConfirm(null);
+    } else if (brandMenu) {
+      setBrandMenu(false);
+    } else if (pickerOpen) {
+      setPickerOpen(false);
+    } else if (detail?.type === 'person' && (groupId || globalChatOpen)) {
+      // Анкета открыта поверх чата: сначала закрываем её.
+      setDetail(null);
+    } else if (globalChatOpen) {
+      setGlobalChatOpen(false);
+    } else if (groupId) {
+      setGroupId(null);
+    } else if (walkOpen) {
+      setWalkOpen(false);
+    } else if (detail && mapOpen) {
+      // Событие открыто с карты: возвращаемся на карту.
+      setDetail(null);
+    } else if (mapOpen) {
+      setMapOpen(false);
+    } else if (primeScreen) {
+      setPrimeScreen('');
+    } else if (settingsOpen) {
+      setSettingsOpen(false);
+    } else if (savedOpen) {
+      setSavedOpen(false);
+    } else if (notificationsOpen) {
+      setNotificationsOpen(false);
+    } else if (viewPost) {
+      setViewPost(null);
+    } else if (eventsOpen) {
+      setEventsOpen(false);
+    } else if (detail) {
+      setDetail(null);
+    } else if (tab === 'create' && createStarted) {
+      setCreateStarted(false);
+    } else if (clubCreateOpen) {
+      setClubCreateOpen(false);
+    } else if (profileEditing && profile) {
+      setProfileEditing(false);
+    } else if (tab !== 'home') {
+      setTab('home');
+      setTabDir('right');
+      setNotice('');
+    }
+  };
+
+  const backRef = useRef(goBack);
+  backRef.current = goBack;
+
   // Telegram back button.
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
 
     if (!tg) return;
 
-    const handleBack = () => {
-      if (confirm) {
-        if (!confirmBusy) setConfirm(null);
-      } else if (pickerOpen) {
-        setPickerOpen(false);
-      } else if (detail?.type === 'person' && (groupId || globalChatOpen)) {
-        // Анкета открыта поверх чата: сначала закрываем её.
-        setDetail(null);
-      } else if (globalChatOpen) {
-        setGlobalChatOpen(false);
-      } else if (groupId) {
-        setGroupId(null);
-      } else if (walkOpen) {
-        setWalkOpen(false);
-      } else if (detail && mapOpen) {
-        // Событие открыто с карты: возвращаемся на карту.
-        setDetail(null);
-      } else if (mapOpen) {
-        setMapOpen(false);
-      } else if (primeScreen) {
-        setPrimeScreen('');
-      } else if (settingsOpen) {
-        setSettingsOpen(false);
-      } else if (savedOpen) {
-        setSavedOpen(false);
-      } else if (notificationsOpen) {
-        setNotificationsOpen(false);
-      } else if (viewPost) {
-        setViewPost(null);
-      } else if (eventsOpen) {
-        setEventsOpen(false);
-      } else if (detail) {
-        setDetail(null);
-      } else if (tab === 'create' && createStarted) {
-        setCreateStarted(false);
-      } else if (tab !== 'home') {
-        setTab('home');
-        setNotice('');
-      }
-    };
+    const handleBack = () => backRef.current();
 
-    if (
-      confirm ||
-      groupId ||
-      globalChatOpen ||
-      mapOpen ||
-      walkOpen ||
-      pickerOpen ||
-      primeScreen ||
-      savedOpen ||
-      settingsOpen ||
-      detail ||
-      notificationsOpen ||
-      viewPost ||
-      eventsOpen ||
-      tab !== 'home'
-    ) {
+    if (canGoBack) {
       tg.BackButton.show();
     } else {
       tg.BackButton.hide();
@@ -1965,7 +1995,7 @@ export default function App() {
     tg.BackButton.onClick(handleBack);
 
     return () => tg.BackButton.offClick(handleBack);
-  }, [detail, notificationsOpen, viewPost, eventsOpen, createStarted, tab, groupId, globalChatOpen, mapOpen, pickerOpen, confirm, confirmBusy, primeScreen, savedOpen, settingsOpen, walkOpen]);
+  }, [canGoBack]);
 
   useEffect(() => {
     setHeroIdx(0);
@@ -2987,6 +3017,12 @@ export default function App() {
     followRef: mainRef,
   });
 
+  useGestureNav({
+    onBack: () => backRef.current(),
+    inlineBack,
+    followRef: mainRef,
+  });
+
   if (showSplash) {
     return <Splash error={bootError} onRetry={retryBoot} />;
   }
@@ -3712,7 +3748,6 @@ export default function App() {
                   onClick={() => setCreateStarted(true)}
                 >
                   Создать событие
-                  <ArrowRight size={16} />
                 </button>
 
                 <p className="safety-note">
@@ -4010,7 +4045,6 @@ export default function App() {
                       onClick={nextEventStep}
                     >
                       Далее
-                      <ArrowRight size={16} />
                     </button>
                   ) : (
                     <button
@@ -4019,7 +4053,6 @@ export default function App() {
                       disabled={dataLoading || photoBusy}
                     >
                       Опубликовать
-                      <ArrowRight size={16} />
                     </button>
                   )}
                 </div>
@@ -4127,7 +4160,6 @@ export default function App() {
                   {clubCreating
                     ? 'Создаём…'
                     : 'Опубликовать сообщество'}
-                  <Plus size={16} />
                 </button>
               </div>
             )}
@@ -4224,23 +4256,24 @@ export default function App() {
 
             {profile && !profileEditing ? (
               <>
-                {profile.prime?.banner && (
-                  <div className="prime-banner-slot">
+                <div className="pf-cover">
+                  {profile.prime?.banner ? (
                     <ProfileBanner banner={profile.prime.banner} decor={profile.prime.decor} />
-                  </div>
-                )}
+                  ) : (
+                    <div className={`pf-cover-default${profile.prime?.active ? ' themed' : ''}`} aria-hidden="true" />
+                  )}
 
-                <div className="profile-bar">
-                  <span />
                   <GlassIconButton
                     label="Настройки"
+                    size="sm"
+                    className="pf-settings"
                     onClick={() => setSettingsOpen(true)}
                   >
-                    <Settings size={22} />
+                    <Settings size={20} />
                   </GlassIconButton>
                 </div>
 
-                <div className="ig-head">
+                <div className="pf-main">
                   <div className="ig-avatar-wrap">
                     <button
                       className={`ig-avatar-ring${frameClass(profile.prime)}`}
@@ -4264,37 +4297,28 @@ export default function App() {
                       className="ig-edit"
                       onClick={() => setProfileEditing(true)}
                     >
-                      <Pencil size={15} />
+                      <Pencil size={14} />
                     </GlassIconButton>
                   </div>
-                </div>
 
-                <div className="ig-bio">
-                  <h1>
+                  <h1 className="pf-name">
                     <NameLine name={profile.name} age={profile.age} prime={profile.prime} />
                   </h1>
 
-                  {profile.username && (
-                    <div className="ig-handle">@{profile.username}</div>
-                  )}
-
-                  {profile.city && (
-                    <div className="ig-city">
-                      <MapPin size={13} />
-                      {profile.city}
+                  {(profile.username || profile.city) && (
+                    <div className="pf-meta">
+                      {profile.username && <span>@{profile.username}</span>}
+                      {profile.username && profile.city && <i aria-hidden="true" />}
+                      {profile.city && <span>{profile.city}</span>}
                     </div>
                   )}
 
-                  <p>
-                    {profile.bio || 'Добавь пару слов о себе.'}
-                  </p>
+                  {profile.bio && <p className="pf-bio">{profile.bio}</p>}
 
                   {(profile.interests || []).length > 0 && (
-                    <div className="tags">
-                      {profile.interests.map((interest) => (
-                        <span key={interest}>
-                          {interest}
-                        </span>
+                    <div className="tags pf-tags">
+                      {profile.interests.slice(0, 6).map((interest) => (
+                        <span key={interest}>{interest}</span>
                       ))}
                     </div>
                   )}
@@ -4317,24 +4341,19 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="prime-hub">
-                  <button
-                    className="ig-btn ig-btn-accent prime-feature"
-                    onClick={() => setPrimeScreen('page')}
-                  >
-                    <Sparkles size={20} />
-                    <span className="prime-feature-text">
-                      <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
-                      <small>{isPrime ? 'Твой статус и привилегии' : 'Расширенные возможности'}</small>
-                    </span>
-                    <ChevronRight size={18} />
-                  </button>
-                </div>
+                <button
+                  className="pf-prime"
+                  onClick={() => setPrimeScreen('page')}
+                >
+                  <PrimeMark size={16} />
+                  <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
+                  <ChevronRight size={18} />
+                </button>
 
                 {authStatus === 'signed-in' && <PassportCard />}
 
-                <div className="ig-tab">
-                  <LayoutGrid size={20} />
+                <div className="pf-posts-head">
+                  <b>Публикации</b>
 
                   <GlassIconButton
                     label={photoBusy ? 'Загрузка…' : 'Добавить фото'}
@@ -4379,33 +4398,19 @@ export default function App() {
                     ))}
                   </div>
                 ) : (
-                  <div className="ig-empty">
-                    <div className="ig-empty-icon">
-                      <Camera size={26} />
-                    </div>
-
-                    <b>Пока нет публикаций</b>
-
-                    <span>
-                      Поделись первым фото — оно появится здесь
-                    </span>
-
-                    <button
-                      className="primary"
-                      onClick={() => postInputRef.current?.click()}
-                    >
-                      Опубликовать фото
-                    </button>
-                  </div>
+                  <button
+                    className="pf-empty"
+                    onClick={() => postInputRef.current?.click()}
+                    disabled={photoBusy}
+                  >
+                    Добавить первое фото
+                  </button>
                 )}
               </>
             ) : (
               <>
-                <div className="eyebrow">ТВОЯ АНКЕТА</div>
-
-                <h1 className="page-title">
-                  {profile ? 'Изменить' : 'Расскажи'}<br />
-                  <span>о себе.</span>
+                <h1 className="page-title pf-form-title">
+                  {profile ? 'Анкета' : 'Расскажи о себе'}
                 </h1>
 
                 <div className="form-preview">
@@ -4416,10 +4421,9 @@ export default function App() {
                       onClick={() => avatarInputRef.current?.click()}
                       disabled={photoBusy}
                     >
-                      <Camera size={17} />
                       {photoBusy
-                        ? 'Загружаем фото...'
-                        : 'Изменить фото профиля'}
+                        ? 'Загружаем фото…'
+                        : 'Изменить фото'}
                     </button>
                   )}
 
@@ -4546,7 +4550,6 @@ export default function App() {
                     disabled={photoBusy}
                   >
                     Сохранить
-                    <Check size={16} />
                   </button>
 
                   {profile && (
@@ -4566,11 +4569,16 @@ export default function App() {
 
       {notice && (
         <button
-          className="toast"
+          className={`toast${noticeTone === 'error' ? ' toast-error' : ''}`}
           onClick={() => setNotice('')}
+          role={noticeTone === 'error' ? 'alert' : 'status'}
         >
-          <Check size={16} />
-          {notice}
+          {noticeTone === 'error' ? (
+            <span className="toast-mark" aria-hidden="true">!</span>
+          ) : (
+            <Check size={16} />
+          )}
+          <span className="toast-text">{notice}</span>
           <X size={15} />
         </button>
       )}
@@ -4614,7 +4622,7 @@ export default function App() {
             onClose={() => setGroupId(null)}
             onAccessLost={(message) => {
               setGroupId(null);
-              setNotice(message);
+              setNotice(message, 'error');
               void syncEvents();
             }}
             onLeave={() => setConfirm({ kind: 'leave', id: groupId })}
@@ -4701,7 +4709,7 @@ export default function App() {
             onClose={() => setGlobalChatOpen(false)}
             onAccessLost={(message) => {
               setGlobalChatOpen(false);
-              setNotice(message);
+              setNotice(message, 'error');
             }}
             onLeave={() => undefined}
             onDelete={() => undefined}
@@ -5042,15 +5050,12 @@ export default function App() {
                   {clubJoined.includes(detailClub.id)
                     ? 'Покинуть клуб'
                     : 'Вступить в клуб'}
-
-                  <ArrowRight size={17} />
                 </button>
 
                 <button
                   className="ig-btn club-create"
                   onClick={() => startEventInClub(detailClub)}
                 >
-                  <Plus size={15} />
                   Создать событие в клубе
                 </button>
               </div>
@@ -5117,8 +5122,6 @@ export default function App() {
                   />
                 </div>
               )}
-
-              <div className="eyebrow">Анкета участника</div>
 
               <h1 className="fs-name">
                 {detailPerson.name}
@@ -5256,7 +5259,6 @@ export default function App() {
                   disabled={swipeLock}
                 >
                   Предложить активность
-                  <Users size={17} />
                 </button>
               </>
             )}
@@ -5352,7 +5354,6 @@ export default function App() {
                 }}
               >
                 Создать событие
-                <Plus size={16} />
               </button>
             </div>
           </section>
