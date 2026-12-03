@@ -19,7 +19,7 @@ type Props = {
   onClose: () => void;
   onOpenPrime: () => void;
   onSaved: () => void;
-  onNotice: (text: string) => void;
+  onNotice: (text: string, tone?: 'ok' | 'error') => void;
 };
 
 type Draft = {
@@ -227,7 +227,7 @@ function BannerCropper({
 
   return (
     <div className="studio-crop">
-      <div className="studio-crop-frame" ref={wrapRef}>
+      <div className="studio-crop-frame" ref={wrapRef} data-no-back-swipe>
         {error ? (
           <p className="prime-muted studio-crop-error">{error}</p>
         ) : (
@@ -298,7 +298,7 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
 
       setTab(base.bannerType === 'custom' ? 'custom' : 'preset');
     } catch (error) {
-      onNotice(errText(error));
+      onNotice(errText(error), 'error');
     }
   }, [onNotice]);
 
