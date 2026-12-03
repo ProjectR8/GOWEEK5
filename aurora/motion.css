@@ -1,0 +1,119 @@
+/* =====================================================================
+   SOFT AURORA — 7. ДВИЖЕНИЕ
+   Единый язык анимаций: всё живёт на трёх длительностях и одной кривой.
+     быстро  .16s — нажатия, переключатели
+     обычно  .28s — появление листов, меню, уведомлений
+     плавно  .36s — полноэкранные страницы
+   Движение всегда по одной логике: страницы приезжают справа и уходят вправо
+   (так же работает свайп назад), шторки поднимаются снизу и уходят вниз,
+   меню и диалоги слегка вырастают из точки вызова.
+   Анимируем только opacity и transform.
+   ===================================================================== */
+
+:root {
+  --dur-fast: .16s;
+  --dur: .28s;
+  --dur-slow: .36s;
+}
+
+/* затемнение подложки управляется жестами (см. useGestureNav) */
+@property --dim { syntax: '<number>'; inherits: true; initial-value: 1; }
+
+@keyframes au-rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
+@keyframes au-sheet { from { opacity: .6; transform: translate3d(0, 48px, 0); } }
+@keyframes au-page { from { opacity: 0; transform: translate3d(28px, 0, 0); } }
+@keyframes au-pop { from { opacity: 0; transform: scale(.94); } }
+@keyframes au-toast-in { from { opacity: 0; transform: translate3d(-50%, 14px, 0); } }
+
+/* ---------- слои ----------
+   fill-mode backwards (а не both): после показа inline-transform жеста работает. */
+.detail-backdrop { animation: au-fade var(--dur) ease backwards; background: rgba(6, 3, 12, calc(.72 * var(--dim))); }
+.detail-backdrop.settings-backdrop { background: rgba(6, 4, 24, calc(.55 * var(--dim))); }
+.confirm-backdrop { animation: au-fade var(--dur) ease backwards; background: rgba(6, 3, 12, calc(.7 * var(--dim))); }
+.brand-menu-backdrop { animation: au-fade var(--dur) ease backwards; }
+
+.fs-screen, .group-screen { animation: au-page var(--dur-slow) var(--ease) backwards; }
+.detail-sheet { animation: au-sheet var(--dur) var(--ease) backwards; }
+.detail-sheet.settings-sheet { animation: au-page var(--dur) var(--ease) backwards; }
+.ig-viewer { animation: au-pop var(--dur) var(--ease) backwards; }
+.confirm-dialog { animation: au-pop var(--dur) var(--ease) backwards; }
+.brand-menu { animation: au-pop var(--dur-fast) var(--ease) backwards; transform-origin: top left; }
+.app-shell .toast { animation: au-toast-in var(--dur) var(--ease-spring) backwards; }
+
+/* ---------- ошибка / успех ---------- */
+.toast-text { flex: 1; min-width: 0; }
+
+.toast-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(255, 143, 168, .55);
+  border-radius: 50%;
+  background: rgba(255, 143, 168, .18);
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.app-shell .toast.toast-error { border-color: rgba(255, 143, 168, .38); }
+
+/* ---------- появление списков: мягкая «лесенка» ---------- */
+.event-list > *, .people-preview > *, .community-list > *, .settings-list > *,
+.chip-row > *, .ig-grid > *, .create-steps > *, .achievements > * {
+  animation: au-rise var(--dur) var(--ease) backwards;
+}
+
+.event-list > :nth-child(2), .people-preview > :nth-child(2), .community-list > :nth-child(2),
+.settings-list > :nth-child(2), .chip-row > :nth-child(2), .ig-grid > :nth-child(2),
+.create-steps > :nth-child(2), .achievements > :nth-child(2) { animation-delay: 40ms; }
+.event-list > :nth-child(3), .people-preview > :nth-child(3), .community-list > :nth-child(3),
+.settings-list > :nth-child(3), .chip-row > :nth-child(3), .ig-grid > :nth-child(3),
+.create-steps > :nth-child(3), .achievements > :nth-child(3) { animation-delay: 80ms; }
+.event-list > :nth-child(4), .people-preview > :nth-child(4), .community-list > :nth-child(4),
+.settings-list > :nth-child(4), .chip-row > :nth-child(4), .ig-grid > :nth-child(4),
+.create-steps > :nth-child(4), .achievements > :nth-child(4) { animation-delay: 120ms; }
+.event-list > :nth-child(n + 5), .people-preview > :nth-child(n + 5), .community-list > :nth-child(n + 5),
+.settings-list > :nth-child(n + 5), .chip-row > :nth-child(n + 5), .ig-grid > :nth-child(n + 5),
+.create-steps > :nth-child(n + 5), .achievements > :nth-child(n + 5) { animation-delay: 160ms; }
+
+/* блоки профиля и главной */
+.pf-cover, .pf-main, .ig-profile .ig-stats, .pf-prime, .passport-mini, .pf-posts-head,
+.onboard-card, .walk-banner, .home-link, .hero-wrap, .empty-card, .form-preview {
+  animation: au-rise var(--dur) var(--ease) backwards;
+}
+.pf-main { animation-delay: 40ms; }
+.ig-profile .ig-stats { animation-delay: 80ms; }
+.pf-prime { animation-delay: 120ms; }
+.passport-mini { animation-delay: 160ms; }
+.pf-posts-head { animation-delay: 200ms; }
+
+/* ---------- нажатия: у всего одинаковый отклик ---------- */
+.app-shell .primary, .app-shell .ghost, .app-shell .ig-btn, .app-shell .chip, .app-shell .text-button,
+.app-shell .mini-person, .app-shell .event-row, .app-shell .community-card, .app-shell .home-link,
+.app-shell .walk-banner, .app-shell .onboard-card, .app-shell .pf-prime, .app-shell .pf-empty,
+.app-shell .passport-toggle, .app-shell .settings-list button, .app-shell .brand-menu button,
+.app-shell .ig-tile, .app-shell .wizard-back, .app-shell .kind-picker button {
+  transition: transform var(--dur-fast) var(--ease), background-color var(--dur) ease,
+    border-color var(--dur) ease, opacity var(--dur) ease, box-shadow var(--dur) ease;
+}
+
+.app-shell .primary:active:not(:disabled), .app-shell .ghost:active:not(:disabled),
+.app-shell .ig-btn:active:not(:disabled), .app-shell .chip:active, .app-shell .text-button:active,
+.app-shell .mini-person:active, .app-shell .event-row:active, .app-shell .community-card:active,
+.app-shell .home-link:active, .app-shell .walk-banner:active, .app-shell .onboard-card:active,
+.app-shell .pf-prime:active, .app-shell .pf-empty:active, .app-shell .passport-toggle:active,
+.app-shell .ig-tile:active, .app-shell .wizard-back:active, .app-shell .kind-picker button:active {
+  transform: scale(.97);
+}
+
+.app-shell .brand:active { transform: scale(.94); transition: transform var(--dur-fast) var(--ease); }
+
+/* переключатель и отметки */
+.switch, .switch i { transition-duration: var(--dur); transition-timing-function: var(--ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+}
