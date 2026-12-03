@@ -26,7 +26,7 @@ type Props = {
   onClose: () => void;
   onOpenStudio: () => void;
   onChanged: () => void;
-  onNotice: (text: string) => void;
+  onNotice: (text: string, tone?: 'ok' | 'error') => void;
 };
 
 type TelegramInvoiceApp = {
@@ -160,7 +160,8 @@ export default function PrimeScreen({ me, onClose, onOpenStudio, onChanged, onNo
       onNotice(
         errorReason(error) === 'payments_disabled'
           ? 'Оплата GO-PRIME пока не подключена'
-          : errText(error)
+          : errText(error),
+        'error'
       );
     } finally {
       if (alive.current) {
@@ -187,7 +188,7 @@ export default function PrimeScreen({ me, onClose, onOpenStudio, onChanged, onNo
 
       await load();
     } catch (error) {
-      onNotice(errText(error));
+      onNotice(errText(error), 'error');
     } finally {
       setBusy(false);
     }
@@ -201,7 +202,7 @@ export default function PrimeScreen({ me, onClose, onOpenStudio, onChanged, onNo
 
       setPolls(result.polls);
     } catch (error) {
-      onNotice(errText(error));
+      onNotice(errText(error), 'error');
     }
   };
 
