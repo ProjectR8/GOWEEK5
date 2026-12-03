@@ -13,7 +13,7 @@ import { PrimeHint } from './PrimeKit';
 type Props = {
   onClose: () => void;
   onOpenPrime: () => void;
-  onNotice: (text: string) => void;
+  onNotice: (text: string, tone?: 'ok' | 'error') => void;
   onChanged: () => void;
 };
 
@@ -112,7 +112,8 @@ export default function PrimeInsights({ onClose, onOpenPrime, onNotice, onChange
           ? 'На этой неделе Spotlight уже использован'
           : code === 'already-exists'
             ? 'Spotlight уже работает'
-            : errText(e)
+            : errText(e),
+        'error'
       );
 
       await loadState();
