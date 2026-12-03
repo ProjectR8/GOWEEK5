@@ -103,14 +103,28 @@ button, input, textarea, select { font-family: var(--au-font); }
 .app-shell .bottom-nav button.nav-create .nav-icon svg { width: 24px; height: 24px; stroke-width: 2.4; }
 .app-shell .bottom-nav button.nav-create.active .nav-icon { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -6px 14px rgba(88, 53, 184, .5), 0 0 0 5px rgba(215, 197, 255, .22), 0 8px 24px rgba(88, 53, 184, .6), 0 0 34px rgba(187, 161, 255, .7); transform: none; }
 
-/* ---------- верхнее меню бренда ---------- */
-.brand-menu { border-radius: 22px; padding: 8px; }
-.brand-menu button { border-radius: 14px; color: var(--au-text); }
+/* ---------- верхнее меню бренда ----------
+   glass.css задаёт всем «стеклянным» блокам position: relative и перебивал fixed —
+   меню и тост вылезали в потоке страницы. Возвращаем fixed с большей специфичностью. */
+.app-shell .brand-menu {
+  position: fixed; top: calc(54px + var(--sat)); left: var(--gutter); z-index: 81;
+  width: min(264px, calc(100vw - 2 * var(--gutter))); min-width: 0; padding: 6px; border-radius: 22px;
+}
+.app-shell .brand-menu button {
+  width: 100%; min-height: 46px; padding: 0 12px; border-radius: 14px;
+  color: var(--au-text); font-size: 14.5px; font-weight: 600;
+}
+.app-shell .brand-menu button svg { flex: none; }
+.app-shell .brand-menu button:active { background: rgba(255, 255, 255, .08); }
+.app-shell .brand-menu button + button { box-shadow: 0 -1px 0 rgba(255, 255, 255, .06); }
+.app-shell .brand-menu-backdrop { z-index: 80; }
+.app-shell.kb-open .toast { bottom: 16px; }
 
 /* ---------- тост ---------- */
 .app-shell .toast {
-  bottom: calc(var(--nav-h) + 24px + var(--sab));
-  border-radius: 999px; color: var(--au-text); font-size: 13.5px; font-weight: 600;
+  position: fixed; z-index: 90; left: 50%; right: auto; bottom: calc(var(--nav-h) + 24px + var(--sab));
+  width: min(calc(100% - 2 * var(--gutter)), 480px); transform: translateX(-50%);
+  border-radius: 20px; color: var(--au-text); font-size: 13.5px; font-weight: 600; line-height: 1.35; text-align: left;
 }
 .app-shell .toast svg:first-child { color: var(--au-glint); }
 
