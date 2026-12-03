@@ -11,7 +11,7 @@ import {
 type Props = {
   myCity?: string;
   onClose: () => void;
-  onNotice: (text: string) => void;
+  onNotice: (text: string, tone?: 'ok' | 'error') => void;
   onOpenChat: (username: string) => void;
 };
 
@@ -88,7 +88,7 @@ export default function WalkScreen({ myCity, onClose, onNotice, onOpenChat }: Pr
           : 'Сигнал выключен'
       );
     } catch (error) {
-      onNotice(messageOf(error) || 'Не удалось изменить статус');
+      onNotice(messageOf(error) || 'Не удалось изменить статус', 'error');
     } finally {
       setBusy(false);
     }
@@ -105,7 +105,7 @@ export default function WalkScreen({ myCity, onClose, onNotice, onOpenChat }: Pr
 
       onNotice(`Вы на связи с ${walker.name}. Контакт — в разделе «Совпадения»`);
     } catch (error) {
-      onNotice(messageOf(error) || 'Не удалось откликнуться');
+      onNotice(messageOf(error) || 'Не удалось откликнуться', 'error');
       void load();
     } finally {
       setRespondingUid('');
