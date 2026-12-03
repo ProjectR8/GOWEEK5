@@ -5,3 +5,5 @@
 @import './shell.css';
 @import './screens.css';
 @import './overlays.css';
+@import './compact.css';
+@import './motion.css';
