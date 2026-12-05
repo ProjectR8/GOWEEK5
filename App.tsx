@@ -1,7 +1,7 @@
 import { plural } from './format';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home
+  ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home, ImagePlus
 } from 'lucide-react';
 import { AuroraBackground } from './aurora/AuroraBackground';
 import { GlassIconButton } from './aurora/ui';
@@ -23,6 +23,7 @@ import {
   goLeaveEvent,
   goDeleteEvent,
   goCreateClub,
+  goSetCover,
   goGetPassport,
   goGetPosts,
   goGetUserProfile,
@@ -48,7 +49,7 @@ import {
   type PrimeFilters,
   type PrimeView,
 } from './goApi';
-import { NameLine, PrimeBadge, PrimeMark, ProfileBanner, frameClass } from './PrimeKit';
+import { NameLine, PrimeBadge, PrimeMark, ProfileBanner, ProfileNameLine, frameClass } from './PrimeKit';
 import PrimeDiscovery from './PrimeDiscovery';
 import SavedSheet from './SavedSheet';
 import {
@@ -139,6 +140,7 @@ type EventItem = {
   createdBy?: string;
   lat?: number | null;
   lng?: number | null;
+  coverUrl?: string;
   kind: EventKind;
   dropAt: number | null;
   myTicket: number | null;
@@ -154,6 +156,7 @@ type Club = {
   perks: string[];
   category?: string;
   ownerUid?: string;
+  coverUrl?: string;
 };
 
 type Detail =
@@ -453,6 +456,7 @@ function toClub(club: ApiClub): Club {
     ],
     category,
     ownerUid: club.ownerUid || '',
+    coverUrl: club.coverUrl || '',
   };
 }
 
@@ -500,6 +504,7 @@ function toEvent(event: GoData['events'][number]): EventItem {
     description: event.description,
     lat: event.lat ?? null,
     lng: event.lng ?? null,
+    coverUrl: event.coverUrl || '',
     kind: event.kind || 'meetup',
     dropAt: event.dropAt ?? null,
     myTicket: event.myTicket ?? null,
@@ -770,7 +775,175 @@ async function prepareImage(file: File, max = 1280): Promise<Blob> {
   );
 }
 
-// У событий нет загруженных фото, поэтому обложка рисуется по категории.
+// Обложка: центральная обрезка 16:9. Именно этот кадр видно в превью,
+// в карточках и в шапке события, поэтому сюрпризов после публикации нет.
+async function prepareCover(file: File): Promise<Blob> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Нужен файл-картинка');
+  }
+
+  if (file.size > 25 * 1024 * 1024) {
+    throw new Error('Файл слишком большой, выбери до 25 МБ');
+  }
+
+  let bmp: ImageBitmap;
+
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    throw new Error('Не удалось открыть фото. Попробуй JPG или PNG');
+  }
+
+  const WIDTH = 1280;
+  const HEIGHT = 720;
+  const ratio = WIDTH / HEIGHT;
+
+  let sw = bmp.width;
+  let sh = bmp.height;
+
+  if (sw / sh > ratio) {
+    sw = Math.round(sh * ratio);
+  } else {
+    sh = Math.round(sw / ratio);
+  }
+
+  const sx = Math.round((bmp.width - sw) / 2);
+  const sy = Math.round((bmp.height - sh) / 2);
+  const k = Math.min(1, WIDTH / sw);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(sw * k);
+  canvas.height = Math.round(sh * k);
+
+  canvas.getContext('2d')!.drawImage(
+    bmp, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height
+  );
+
+  bmp.close?.();
+
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => blob
+        ? resolve(blob)
+        : reject(new Error('Не удалось обработать фото')),
+      'image/jpeg',
+      0.85
+    )
+  );
+}
+
+// Обложка поверх нарисованной картинки по категории: пока фото грузится
+// (или если оно не открылось), остаётся привычная заставка, без скачков вёрстки.
+function CoverArt({ url, category }: { url?: string; category: string }) {
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+
+  useEffect(() => {
+    setState('loading');
+  }, [url]);
+
+  return (
+    <>
+      <EventArt category={category} />
+
+      {url && state !== 'failed' && (
+        <img
+          className={`cover-photo${state === 'ready' ? ' is-ready' : ''}`}
+          src={url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setState('ready')}
+          onError={() => setState('failed')}
+        />
+      )}
+    </>
+  );
+}
+
+// Выбор обложки в формах: превью в том же кадре 16:9, что увидят участники.
+function CoverPicker({
+  blob,
+  disabled,
+  onPick,
+  onClear,
+}: {
+  blob: Blob | null;
+  disabled?: boolean;
+  onPick: (file: File) => void;
+  onClear: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState('');
+
+  useEffect(() => {
+    if (!blob) {
+      setPreview('');
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    setPreview(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
+
+  const choose = () => inputRef.current?.click();
+
+  return (
+    <div className="cover-picker">
+      <input
+        ref={inputRef}
+        className="visually-hidden-input"
+        type="file"
+        accept="image/*"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) onPick(file);
+        }}
+      />
+
+      {preview ? (
+        <div className="cover-picker-preview">
+          <img src={preview} alt="Обложка" />
+
+          <div className="cover-picker-actions">
+            <GlassIconButton
+              label="Заменить обложку"
+              size="sm"
+              disabled={disabled}
+              onClick={choose}
+            >
+              <Pencil size={15} />
+            </GlassIconButton>
+
+            <GlassIconButton
+              label="Убрать обложку"
+              size="sm"
+              disabled={disabled}
+              onClick={onClear}
+            >
+              <X size={16} />
+            </GlassIconButton>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="cover-picker-empty"
+          onClick={choose}
+          disabled={disabled}
+        >
+          <ImagePlus size={22} />
+          <b>Добавить обложку</b>
+          <small>Необязательно</small>
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Если у события нет своей обложки, она рисуется по категории.
 type ArtKind = 'crowd' | 'city' | 'field' | 'grid';
 
 function artFor(category: string): {
@@ -1056,7 +1229,7 @@ function EventTile({
       className={`event-tile hero event-${event.color}`}
       onClick={() => onOpen(event.id)}
     >
-      <EventArt category={event.category} />
+      <CoverArt url={event.coverUrl} category={event.category} />
       <div className="cover-shade" />
 
       <DateBadge date={event.date} />
@@ -1098,7 +1271,7 @@ function EventRow({
       onClick={() => onOpen(event.id)}
     >
       <span className="event-row-art">
-        <EventArt category={event.category} />
+        <CoverArt url={event.coverUrl} category={event.category} />
       </span>
 
       <span className="event-row-body">
@@ -1228,6 +1401,11 @@ export default function App() {
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [clubCreateOpen, setClubCreateOpen] = useState(false);
   const [clubCreating, setClubCreating] = useState(false);
+  const [eventCover, setEventCover] = useState<Blob | null>(null);
+  const [clubCover, setClubCover] = useState<Blob | null>(null);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const coverEditRef = useRef<HTMLInputElement>(null);
+  const coverTargetRef = useRef<{ kind: 'event' | 'club'; id: string } | null>(null);
   const [clubForm, setClubForm] = useState({
     title: '',
     description: '',
@@ -2317,9 +2495,12 @@ export default function App() {
       return true;
     }
 
+    const coverUrl = events.find((event) => event.id === eventId)?.coverUrl;
+
     try {
       await goDeleteEvent({ eventId });
 
+      void dropCover(coverUrl);
       setEvents((old) => old.filter((event) => event.id !== eventId));
       setNotice('Событие удалено.');
       return true;
@@ -2360,6 +2541,75 @@ export default function App() {
     setBootNonce((value) => value + 1);
   };
 
+  // ---------- обложки событий и сообществ ----------
+  const uploadCover = async (blob: Blob): Promise<string> => {
+    if (!storage || !profile || authStatus !== 'signed-in') {
+      throw new Error('Сначала войди через Telegram');
+    }
+
+    const imageRef = storageRef(
+      storage,
+      `covers/${profile.uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
+    );
+
+    const uploaded = await uploadBytes(imageRef, blob, { contentType: 'image/jpeg' });
+
+    return getDownloadURL(uploaded.ref);
+  };
+
+  // Удаляем файл, который больше нигде не используется. Не получилось — не страшно.
+  const dropCover = async (url?: string) => {
+    if (!url || !storage) return;
+
+    try {
+      await deleteObject(storageRef(storage, url));
+    } catch {
+      // файл уже удалён или чужой — ничего не делаем
+    }
+  };
+
+  const pickFormCover = async (file: File, set: (blob: Blob | null) => void) => {
+    try {
+      set(await prepareCover(file));
+    } catch (error) {
+      setNotice(errorMessage(error), 'error');
+    }
+  };
+
+  // file === null — убрать обложку.
+  const applyCover = async (kind: 'event' | 'club', id: string, file: File | null) => {
+    if (coverBusy) return;
+
+    const oldUrl = kind === 'event'
+      ? events.find((event) => event.id === id)?.coverUrl
+      : communityClubs.find((club) => club.id === id)?.coverUrl;
+
+    setCoverBusy(true);
+
+    let newUrl = '';
+    let saved = false;
+
+    try {
+      if (file) {
+        newUrl = await uploadCover(await prepareCover(file));
+      }
+
+      await goSetCover({ kind, id, coverUrl: newUrl });
+      saved = true;
+
+      void dropCover(oldUrl);
+      await refreshData();
+
+      setNotice(file ? 'Обложка обновлена' : 'Обложка убрана');
+    } catch (error) {
+      if (!saved) void dropCover(newUrl);
+
+      setNotice(`Не удалось изменить обложку: ${errorMessage(error)}`, 'error');
+    } finally {
+      setCoverBusy(false);
+    }
+  };
+
   const createEvent = async () => {
     if (
       !eventForm.title.trim() ||
@@ -2395,7 +2645,16 @@ export default function App() {
       return;
     }
 
+    if (coverBusy) return;
+
+    setCoverBusy(true);
+
+    let coverUrl = '';
+    let created = false;
+
     try {
+      if (eventCover) coverUrl = await uploadCover(eventCover);
+
       await goCreateEvent({
         title: eventForm.title,
         description: eventForm.description,
@@ -2409,7 +2668,11 @@ export default function App() {
         ...(eventForm.lat !== null && eventForm.lng !== null
           ? { lat: eventForm.lat, lng: eventForm.lng }
           : {}),
+        ...(coverUrl ? { coverUrl } : {}),
       });
+
+      created = true;
+      setEventCover(null);
 
       setEventForm({
         title: '',
@@ -2437,9 +2700,13 @@ export default function App() {
       );
       setTab('home');
     } catch (error) {
+      if (!created) void dropCover(coverUrl);
+
       setNotice(
         `Не удалось опубликовать событие: ${errorMessage(error)}`
       );
+    } finally {
+      setCoverBusy(false);
     }
   };
 
@@ -2561,12 +2828,21 @@ export default function App() {
 
     setClubCreating(true);
 
+    let coverUrl = '';
+    let created = false;
+
     try {
+      if (clubCover) coverUrl = await uploadCover(clubCover);
+
       await goCreateClub({
         title,
         description,
         category: clubForm.category,
+        ...(coverUrl ? { coverUrl } : {}),
       });
+
+      created = true;
+      setClubCover(null);
 
       setClubForm({
         title: '',
@@ -2582,6 +2858,8 @@ export default function App() {
         'Сообщество создано. Ты автоматически вступил в него.'
       );
     } catch (error) {
+      if (!created) void dropCover(coverUrl);
+
       setNotice(
         `Не удалось создать сообщество: ${errorMessage(error)}`
       );
@@ -3982,6 +4260,13 @@ export default function App() {
                         Что будете делать и кому подойдёт встреча?
                       </p>
 
+                      <CoverPicker
+                        blob={eventCover}
+                        disabled={coverBusy}
+                        onPick={(file) => void pickFormCover(file, setEventCover)}
+                        onClear={() => setEventCover(null)}
+                      />
+
                       <label>
                         Описание
                         <textarea
@@ -4050,9 +4335,9 @@ export default function App() {
                     <button
                       className="primary wizard-next"
                       onClick={() => void createEvent()}
-                      disabled={dataLoading || photoBusy}
+                      disabled={dataLoading || photoBusy || coverBusy}
                     >
-                      Опубликовать
+                      {coverBusy ? 'Публикуем…' : 'Опубликовать'}
                     </button>
                   )}
                 </div>
@@ -4102,6 +4387,13 @@ export default function App() {
 
             {clubCreateOpen && (
               <div className="form-preview community-create-form">
+                <CoverPicker
+                  blob={clubCover}
+                  disabled={clubCreating}
+                  onPick={(file) => void pickFormCover(file, setClubCover)}
+                  onClear={() => setClubCover(null)}
+                />
+
                 <label>
                   Название сообщества
                   <input
@@ -4177,7 +4469,7 @@ export default function App() {
                   }}
                 >
                   <span className={`community-thumb ${club.icon}`}>
-                    <EventArt category={club.category || ''} />
+                    <CoverArt url={club.coverUrl} category={club.category || ''} />
                     <span className="community-thumb-icon">
                       <ClubIcon id={club.icon} size={22} />
                     </span>
@@ -4302,7 +4594,7 @@ export default function App() {
                   </div>
 
                   <h1 className="pf-name">
-                    <NameLine name={profile.name} age={profile.age} prime={profile.prime} />
+                    <ProfileNameLine name={profile.name} age={profile.age} prime={profile.prime} onHint={(text) => setNotice(text)} />
                   </h1>
 
                   {(profile.username || profile.city) && (
@@ -4567,6 +4859,20 @@ export default function App() {
         )}
       </main>
 
+      <input
+        ref={coverEditRef}
+        className="visually-hidden-input"
+        type="file"
+        accept="image/*"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          const target = coverTargetRef.current;
+          event.target.value = '';
+
+          if (file && target) void applyCover(target.kind, target.id, file);
+        }}
+      />
+
       {notice && (
         <button
           className={`toast${noticeTone === 'error' ? ' toast-error' : ''}`}
@@ -4741,7 +5047,7 @@ export default function App() {
       {detail?.type === 'event' && detailEvent && (
         <div className="fs-screen event-page">
           <div className="ep-cover">
-            <EventArt category={detailEvent.category} />
+            <CoverArt url={detailEvent.coverUrl} category={detailEvent.category} />
             <div className="ep-shade" />
 
             <div className="ep-bar">
@@ -4800,6 +5106,36 @@ export default function App() {
                       <LogOut size={15} />
                       Покинуть событие
                     </button>
+                  )}
+
+                {Boolean(profile?.uid) &&
+                  detailEvent.createdBy === profile?.uid && (
+                    <>
+                      <button
+                        disabled={coverBusy}
+                        onClick={() => {
+                          setEventMenu(false);
+                          coverTargetRef.current = { kind: 'event', id: detailEvent.id };
+                          coverEditRef.current?.click();
+                        }}
+                      >
+                        <ImagePlus size={15} />
+                        {detailEvent.coverUrl ? 'Сменить обложку' : 'Добавить обложку'}
+                      </button>
+
+                      {detailEvent.coverUrl && (
+                        <button
+                          disabled={coverBusy}
+                          onClick={() => {
+                            setEventMenu(false);
+                            void applyCover('event', detailEvent.id, null);
+                          }}
+                        >
+                          <X size={15} />
+                          Убрать обложку
+                        </button>
+                      )}
+                    </>
                   )}
 
                 {Boolean(profile?.uid) &&
@@ -4987,9 +5323,15 @@ export default function App() {
 
             {detail.type === 'club' && detailClub && (
               <div className="detail-content club-detail">
-                <div className={`community-symbol big ${detailClub.icon}`}>
-                  <ClubIcon id={detailClub.icon} size={28} />
-                </div>
+                {detailClub.coverUrl ? (
+                  <div className="club-cover">
+                    <CoverArt url={detailClub.coverUrl} category={detailClub.category || ''} />
+                  </div>
+                ) : (
+                  <div className={`community-symbol big ${detailClub.icon}`}>
+                    <ClubIcon id={detailClub.icon} size={28} />
+                  </div>
+                )}
 
                 <div className="eyebrow">
                   КЛУБ GO
@@ -5058,6 +5400,33 @@ export default function App() {
                 >
                   Создать событие в клубе
                 </button>
+
+                {Boolean(profile?.uid) && detailClub.ownerUid === profile?.uid && (
+                  <div className="cover-owner-row">
+                    <button
+                      className="ig-btn"
+                      disabled={coverBusy}
+                      onClick={() => {
+                        coverTargetRef.current = { kind: 'club', id: detailClub.id };
+                        coverEditRef.current?.click();
+                      }}
+                    >
+                      {coverBusy
+                        ? 'Загружаем…'
+                        : detailClub.coverUrl ? 'Сменить обложку' : 'Добавить обложку'}
+                    </button>
+
+                    {detailClub.coverUrl && (
+                      <button
+                        className="ig-btn"
+                        disabled={coverBusy}
+                        onClick={() => void applyCover('club', detailClub.id, null)}
+                      >
+                        Убрать
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </section>
