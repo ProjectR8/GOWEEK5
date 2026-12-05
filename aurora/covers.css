@@ -1,0 +1,93 @@
+/* =====================================================================
+   SOFT AURORA — 9. ОБЛОЖКИ СОБЫТИЙ И СООБЩЕСТВ
+   Фото лежит поверх нарисованной заставки и плавно проявляется, поэтому
+   пока оно грузится (или не открылось) остаётся привычная картинка.
+   ===================================================================== */
+
+.cover-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--dur-slow, .36s) ease;
+}
+
+.cover-photo.is-ready { opacity: 1; }
+
+/* в карточках события прямые потомки получают position: relative — возвращаем absolute */
+.event-tile > img.cover-photo,
+.event-tile.hero > img.cover-photo { position: absolute; z-index: 0; }
+
+/* на фото значок категории клуба не нужен */
+.community-thumb-icon { transition: opacity var(--dur, .28s) ease; }
+.cover-photo.is-ready ~ .community-thumb-icon { opacity: 0; }
+
+/* ---------- шапка клуба ---------- */
+.club-cover {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  margin: 10px 0 16px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 22px;
+  background: var(--au-deep);
+  box-shadow: 0 14px 34px rgba(6, 4, 24, .45);
+}
+
+.club-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(9, 9, 27, .18), rgba(9, 9, 27, 0) 40%);
+}
+
+/* ---------- выбор обложки в формах ---------- */
+.cover-picker { margin: 0 0 14px; }
+
+.app-shell .cover-picker-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 176px;
+  border: 1.5px dashed rgba(187, 161, 255, .42);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .04);
+  color: var(--au-text-2);
+}
+
+.cover-picker-empty svg { margin-bottom: 4px; color: var(--au-lavender); }
+.cover-picker-empty b { color: var(--au-text); font-size: 14px; font-weight: 650; }
+.cover-picker-empty small { color: var(--au-text-3); font-size: 12px; }
+.app-shell .cover-picker-empty:disabled { opacity: .5; }
+
+.cover-picker-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 20px;
+  background: var(--au-deep);
+  box-shadow: 0 12px 30px rgba(6, 4, 24, .4);
+  animation: au-pop var(--dur, .28s) var(--ease) backwards;
+}
+
+.cover-picker-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.cover-picker-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+
+.app-shell .cover-picker-actions .g-icon {
+  width: 36px;
+  height: 36px;
+  background: rgba(17, 12, 48, .58);
+}
+
+/* ---------- кнопки автора ---------- */
+.cover-owner-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
+.cover-owner-row > .ig-btn:only-child { grid-column: 1 / -1; }
