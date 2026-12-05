@@ -6,6 +6,7 @@ const admin = require("firebase-admin");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
 const { createEventHandlers } = require("./goEvents");
+const { makeCoverCleaner } = require("./cover");
 const { createChatHandlers } = require("./goChat");
 const { createPassportHandlers } = require("./goPassport");
 const { createWalkHandlers } = require("./goWalk");
@@ -62,6 +63,7 @@ const CLUB_CATEGORIES = [
 ];
 
 const OPTS = { region: "europe-west1", maxInstances: 20 };
+const cleanCover = makeCoverCleaner(HttpsError);
 
 const byKey = ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0);
 const ageGroup = (age) => (Number(age) < 18 ? 0 : 1);
@@ -342,6 +344,7 @@ async function getClubData(uid, group) {
           memberCount,
           joined: memberSnap.exists,
           ownerUid: data.ownerUid || data.createdBy || "",
+          coverUrl: data.coverUrl || "",
           isBuiltin: false,
         };
       })
@@ -1600,6 +1603,7 @@ exports.goCreateClub = onCall(OPTS, safe(async (request) => {
   const title = cleanString(data.title, 40);
   const description = cleanString(data.description, 300);
   const category = cleanString(data.category || "Другое", 30);
+  const coverUrl = cleanCover(data.coverUrl, uid);
 
   if (title.length < 3) {
     throw new HttpsError(
@@ -1689,6 +1693,7 @@ exports.goCreateClub = onCall(OPTS, safe(async (request) => {
     isActive: true,
     isBuiltin: false,
     ageGroup: ageGroup(profileSnap.data().age),
+    ...(coverUrl ? { coverUrl } : {}),
     memberCount: 1,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
@@ -1710,10 +1715,46 @@ exports.goCreateClub = onCall(OPTS, safe(async (request) => {
       category,
       icon,
       ownerUid: uid,
+      coverUrl,
       memberCount: 1,
       joined: true,
     },
   };
+}));
+
+// Сменить или убрать обложку своего события / сообщества (пустая ссылка = убрать).
+exports.goSetCover = onCall(OPTS, safe(async (request) => {
+  const uid = requireUser(request);
+  const data = request.data || {};
+  const id = cleanString(data.id, 150);
+
+  if (!id || id.includes("/") || !["event", "club"].includes(data.kind)) {
+    throw new HttpsError("invalid-argument", "Не указан объект");
+  }
+
+  const coverUrl = cleanCover(data.coverUrl, uid);
+  const ref = db.collection(data.kind === "event" ? "events" : "clubs").doc(id);
+  const snap = await ref.get();
+
+  if (!snap.exists) {
+    throw new HttpsError("not-found", "Не найдено");
+  }
+
+  const current = snap.data();
+  const ownerUid = data.kind === "event"
+    ? current.createdBy
+    : current.ownerUid || current.createdBy;
+
+  if (ownerUid !== uid) {
+    throw new HttpsError("permission-denied", "Обложку меняет только автор");
+  }
+
+  await ref.update({
+    coverUrl: coverUrl || FieldValue.delete(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+
+  return { success: true, coverUrl };
 }));
 
 exports.goToggleClub = onCall(OPTS, safe(async (request) => {
