@@ -20,6 +20,7 @@
  */
 
 const { primeView } = require("./goPrime");
+const { makeCoverCleaner } = require("./cover");
 
 // В списках участников нужен только значок, без баннера и прочего оформления.
 const primeBadge = (data) => {
@@ -52,6 +53,7 @@ function createEventHandlers({
   now = Date.now,
 }) {
   const eventsCol = () => db.collection("events");
+  const cleanCover = makeCoverCleaner(HttpsError);
 
   function eventIdOf(request) {
     const id = cleanString(request.data?.eventId, 150);
@@ -161,6 +163,7 @@ function createEventHandlers({
         participantCount: Number(event.participantCount || 0),
         capacity: Number(event.capacity || 30),
         ...pointOf(event),
+        coverUrl: event.coverUrl || "",
         kind: kindOf(event),
         dropAt: dropAtOf(event),
         myTicket: Number(event.tickets?.[uid]) || null,
@@ -184,6 +187,7 @@ function createEventHandlers({
       participantCount: Number(event.participantCount || 0),
       capacity: Number(event.capacity || 30),
       ...pointOf(event),
+      coverUrl: event.coverUrl || "",
       kind: kindOf(event),
       dropAt: dropAtOf(event),
       status: event.status || "published",
@@ -333,6 +337,7 @@ function createEventHandlers({
     }
 
     const point = parsePoint(data);
+    const coverUrl = cleanCover(data.coverUrl, uid);
 
     const kind = data.kind === undefined || data.kind === null || data.kind === ""
       ? "meetup"
@@ -380,6 +385,7 @@ function createEventHandlers({
       city,
       capacity,
       ...(point || {}),
+      ...(coverUrl ? { coverUrl } : {}),
       kind,
       ...(kind === "drop"
         ? { dropAt, ticketSeq: 1, tickets: { [uid]: 1 } }
