@@ -274,3 +274,57 @@
   .pf-main { margin-top: -38px; }
   .ig-profile .ig-avatar-wrap, .app-shell .ig-profile .ig-avatar-ring { width: 76px; height: 76px; }
 }
+
+/* =====================================================================
+   МАСТЕР СОЗДАНИЯ: кнопки сверху (клавиатура их не закрывает),
+   поля даты и времени не вылезают из карточки, кнопка места не налезает на текст
+   ===================================================================== */
+.app-shell .wizard-actions {
+  position: sticky;
+  top: calc(58px + var(--sat));
+  z-index: 15;
+  display: flex;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 4px 0;
+}
+
+.app-shell .wizard-actions .wizard-back,
+.app-shell .wizard-actions .wizard-next { min-height: 46px; }
+.app-shell .wizard-actions .wizard-back { min-width: 88px; background: rgba(30, 20, 78, .94); }
+
+.app-shell .wizard-step label { grid-template-columns: minmax(0, 1fr); }
+
+.app-shell input[type='date'],
+.app-shell input[type='time'],
+.app-shell input[type='datetime-local'] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: center;
+  text-align-last: center;
+}
+
+.app-shell input[type='date']::-webkit-date-and-time-value,
+.app-shell input[type='time']::-webkit-date-and-time-value,
+.app-shell input[type='datetime-local']::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: center;
+}
+
+.app-shell .map-pick-btn {
+  height: auto;
+  min-height: 50px;
+  padding: 12px 16px;
+  margin: 0 0 12px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+}
+
+.app-shell .map-pick-btn svg { flex: none; }
+.app-shell .wizard-hint { margin-top: 0; }
