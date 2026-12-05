@@ -60,6 +60,8 @@ export type ApiClub = {
   joined: boolean;
   ownerUid: string;
   isBuiltin?: boolean;
+  // Своя обложка сообщества (ссылка Firebase Storage); у встроенных клубов её нет.
+  coverUrl?: string;
 };
 
 export type ApiNotification = {
@@ -95,6 +97,8 @@ export type ApiEvent = {
   // Точка на карте; у старых событий её нет.
   lat?: number | null;
   lng?: number | null;
+  // Своя обложка события; без неё рисуется картинка по категории.
+  coverUrl?: string;
   // GO-СБОР / GO-ДРОП: у старых событий kind = 'meetup'.
   kind?: EventKind;
   dropAt?: number | null;
@@ -196,6 +200,7 @@ export const goCreateClub = call<
     title: string;
     description: string;
     category: string;
+    coverUrl?: string;
   },
   {
     success: boolean;
@@ -284,6 +289,19 @@ export const goReport = call<
   }
 >('goReport');
 
+// Сменить обложку своего события или сообщества; пустая ссылка убирает обложку.
+export const goSetCover = call<
+  {
+    kind: 'event' | 'club';
+    id: string;
+    coverUrl: string;
+  },
+  {
+    success: boolean;
+    coverUrl: string;
+  }
+>('goSetCover');
+
 export const goCreateEvent = call<
   {
     title: string;
@@ -295,6 +313,7 @@ export const goCreateEvent = call<
     capacity?: number;
     lat?: number;
     lng?: number;
+    coverUrl?: string;
     kind?: EventKind;
     dropAt?: number;
   },
