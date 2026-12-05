@@ -119,6 +119,8 @@ button, input, textarea, select { font-family: var(--au-font); }
 .app-shell .brand-menu button + button { box-shadow: 0 -1px 0 rgba(255, 255, 255, .06); }
 .app-shell .brand-menu-backdrop { z-index: 80; }
 .app-shell.kb-open .toast { bottom: 16px; }
+/* при открытой клавиатуре навигация скрыта (aurora перебивала style.css) */
+.app-shell.kb-open .bottom-nav { display: none; }
 
 /* ---------- тост ---------- */
 .app-shell .toast {
