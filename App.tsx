@@ -4058,6 +4058,36 @@ export default function App() {
                   ))}
                 </div>
 
+                <div className="wizard-actions">
+                  <button
+                    className="wizard-back"
+                    onClick={
+                      eventStep === 0
+                        ? () => setCreateStarted(false)
+                        : previousEventStep
+                    }
+                  >
+                    {eventStep === 0 ? 'Отмена' : 'Назад'}
+                  </button>
+
+                  {eventStep < 4 ? (
+                    <button
+                      className="primary wizard-next"
+                      onClick={nextEventStep}
+                    >
+                      Далее
+                    </button>
+                  ) : (
+                    <button
+                      className="primary wizard-next"
+                      onClick={() => void createEvent()}
+                      disabled={dataLoading || photoBusy || coverBusy}
+                    >
+                      {coverBusy ? 'Публикуем…' : 'Опубликовать'}
+                    </button>
+                  )}
+                </div>
+
                 <div className="wizard-card" key={eventStep}>
                   {eventStep === 0 && (
                     <div className="wizard-step">
@@ -4239,12 +4269,12 @@ export default function App() {
                       >
                         <MapPin size={16} />
                         {eventForm.lat !== null
-                          ? 'Место отмечено на карте · изменить'
-                          : 'Отметить на карте (необязательно)'}
+                          ? 'Место отмечено · изменить'
+                          : 'Отметить на карте'}
                       </button>
 
                       <span className="wizard-hint">
-                        Не указывай домашний адрес. Город события берётся из твоей анкеты.
+                        Точка на карте необязательна. Не указывай домашний адрес. Город события берётся из твоей анкеты.
                         Событие с точкой появится на карте событий.
                       </span>
                     </div>
@@ -4312,35 +4342,6 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="wizard-actions">
-                  <button
-                    className="wizard-back"
-                    onClick={
-                      eventStep === 0
-                        ? () => setCreateStarted(false)
-                        : previousEventStep
-                    }
-                  >
-                    {eventStep === 0 ? 'Отмена' : 'Назад'}
-                  </button>
-
-                  {eventStep < 4 ? (
-                    <button
-                      className="primary wizard-next"
-                      onClick={nextEventStep}
-                    >
-                      Далее
-                    </button>
-                  ) : (
-                    <button
-                      className="primary wizard-next"
-                      onClick={() => void createEvent()}
-                      disabled={dataLoading || photoBusy || coverBusy}
-                    >
-                      {coverBusy ? 'Публикуем…' : 'Опубликовать'}
-                    </button>
-                  )}
-                </div>
               </>
             )}
           </section>
