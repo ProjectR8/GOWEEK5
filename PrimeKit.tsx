@@ -178,3 +178,68 @@ export function NameLine({
     </span>
   );
 }
+
+// Знак основателя: корона. Рисуется в SVG.
+function FounderMark({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 8.5 7.5 12 12 5l4.5 7L21 8.5 19 19H5Z" fill="currentColor" />
+      <rect x="5" y="20" width="14" height="2" rx="1" fill="currentColor" opacity=".7" />
+    </svg>
+  );
+}
+
+/**
+ * Имя в шапке профиля: значок основателя слева, значок PRIME справа,
+ * имя остаётся по центру и не сдвигается. Только знаки, без текста; по нажатию — подсказка.
+ */
+export function ProfileNameLine({
+  name,
+  age,
+  prime,
+  onHint,
+}: {
+  name: string;
+  age?: number;
+  prime: { active: boolean; founderNo: number } | undefined | null;
+  onHint?: (text: string) => void;
+}) {
+  const founder = Boolean(prime && prime.founderNo > 0);
+  const active = Boolean(prime && prime.active);
+  const founderText = founder ? `FOUNDING MEMBER №${founderLabel(prime!.founderNo)}` : '';
+
+  return (
+    <span className="pf-nameline">
+      <span className="pf-medal-slot">
+        {founder && (
+          <button
+            type="button"
+            className="pf-medal pf-medal-founder"
+            aria-label={founderText}
+            title={founderText}
+            onClick={() => onHint?.(founderText)}
+          >
+            <FounderMark />
+          </button>
+        )}
+      </span>
+      <span className="pf-nameline-text">
+        {name}
+        {age ? `, ${age}` : ''}
+      </span>
+      <span className="pf-medal-slot">
+        {active && (
+          <button
+            type="button"
+            className="pf-medal pf-medal-prime"
+            aria-label="GO-PRIME"
+            title="GO-PRIME"
+            onClick={() => onHint?.('GO-PRIME активен')}
+          >
+            <PrimeMark size={14} />
+          </button>
+        )}
+      </span>
+    </span>
+  );
+}
