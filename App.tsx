@@ -1,7 +1,7 @@
 import { plural } from './format';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home, ImagePlus
+  ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home, ImagePlus, PackageSearch
 } from 'lucide-react';
 import { AuroraBackground } from './aurora/AuroraBackground';
 import { GlassIconButton } from './aurora/ui';
@@ -11,8 +11,11 @@ import { firebaseConfigured, storage } from './firebase';
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import './profile.css';
 import './prime.css';
+import './find/findEntry.css';
 import { authenticateTelegram } from './telegramAuth';
 import { APP_LINKS } from './links';
+import LogoMark from './LogoMark';
+import { readStartParam, shareLink, type ShareKind } from './shareLinks';
 import {
   goCreateEvent,
   goCreatePhotoPost,
@@ -63,6 +66,7 @@ import {
 
 const GroupScreen = lazy(() => import('./GroupScreen'));
 const MapScreen = lazy(() => import('./MapScreen'));
+const FindScreen = lazy(() => import('./find/FindScreen'));
 const WalkScreen = lazy(() => import('./WalkScreen'));
 const PrimeScreen = lazy(() => import('./PrimeScreen'));
 const PrimeStudio = lazy(() => import('./PrimeStudio'));
@@ -79,6 +83,7 @@ type TelegramWebApp = {
       last_name?: string;
       username?: string;
     };
+    start_param?: string;
   };
   ready: () => void;
   expand: () => void;
@@ -1105,6 +1110,11 @@ const SKY_FRONT: Array<[number, number, number]> = [
   [184, 24, 62], [214, 34, 50], [254, 22, 72], [282, 32, 56], [322, 28, 68], [356, 40, 44],
 ];
 
+const SPLASH_SPARKS: [number, number, number, number][] = [
+  [12, 26, 0, 7], [84, 20, 1.2, 8], [22, 58, 2.1, 9], [74, 62, 0.6, 7.5],
+  [50, 12, 3, 9], [92, 48, 1.8, 8.5], [6, 70, 2.6, 7],
+];
+
 function Splash({
   error,
   onRetry,
@@ -1144,12 +1154,37 @@ function Splash({
         </g>
       </svg>
 
+      {SPLASH_SPARKS.map(([x, y, d, t], i) => (
+        <i
+          key={i}
+          className="splash-spark"
+          style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s`, animationDuration: `${t}s` }}
+        />
+      ))}
+
       <div className="splash-logo">
-        <span className="splash-mark">
-          G<i />
-        </span>
-        <span className="splash-name">GO</span>
-        <span className="splash-tag">GO. MEET. CONNECT.</span>
+        <div className="splash-emblem">
+          <svg className="splash-orbit so-a" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="48" className="so-ring so-dash" />
+            <polygon points="50,2 91.6,74 12.6,64" className="so-link" />
+            <circle cx="50" cy="2" r="2.2" className="so-node" />
+            <circle cx="91.6" cy="74" r="1.7" className="so-node" />
+            <circle cx="12.6" cy="64" r="2.6" className="so-node so-hot" />
+          </svg>
+          <svg className="splash-orbit so-b" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="39" className="so-ring" />
+            <line x1="83.8" y1="30.5" x2="16.2" y2="69.5" className="so-link" />
+            <circle cx="83.8" cy="30.5" r="1.8" className="so-node" />
+            <circle cx="16.2" cy="69.5" r="2.2" className="so-node" />
+            <circle cx="83.8" cy="30.5" r="2" className="so-ping" />
+          </svg>
+          <LogoMark glow size={200} className="splash-mark" />
+        </div>
+        <div className="splash-tag" aria-label="GO. MEET. CONNECT.">
+          <span>GO.</span>
+          <span>MEET.</span>
+          <span className="hot">CONNECT.</span>
+        </div>
       </div>
 
       {error ? (
@@ -1161,9 +1196,7 @@ function Splash({
           </button>
         </div>
       ) : (
-        <div className="splash-dots" aria-label="Загрузка">
-          <i />
-          <i />
+        <div className="splash-line" aria-label="Загрузка">
           <i />
         </div>
       )}
@@ -1320,8 +1353,8 @@ function Intro({ onDone }: { onDone: () => void }) {
       </svg>
 
       <div className="intro-content">
-        <span className="brand-g">
-          G<i />
+        <span className="intro-emblem">
+          <LogoMark glow size={84} className="intro-logo" />
         </span>
 
         <h1>
@@ -1448,6 +1481,8 @@ export default function App() {
   });
 
   const [mapOpen, setMapOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const findBackRef = useRef<(() => boolean) | null>(null);
   const [walkOpen, setWalkOpen] = useState(false);
   const heroTrackRef = useRef<HTMLDivElement>(null);
   const [brandMenu, setBrandMenu] = useState(false);
@@ -2095,7 +2130,7 @@ export default function App() {
   const canGoBack = Boolean(
     confirm || groupId || globalChatOpen || mapOpen || walkOpen || pickerOpen ||
     primeScreen || savedOpen || settingsOpen || detail || notificationsOpen ||
-    viewPost || eventsOpen || brandMenu || clubCreateOpen ||
+    viewPost || eventsOpen || brandMenu || clubCreateOpen || findOpen ||
     (profileEditing && profile) || tab !== 'home'
   );
 
@@ -2110,6 +2145,9 @@ export default function App() {
       if (!confirmBusy) setConfirm(null);
     } else if (brandMenu) {
       setBrandMenu(false);
+    } else if (findOpen) {
+      // GO FIND: сначала закрываем внутренний слой (форма, объявление), потом сам сервис.
+      if (!findBackRef.current?.()) setFindOpen(false);
     } else if (pickerOpen) {
       setPickerOpen(false);
     } else if (detail?.type === 'person' && (groupId || globalChatOpen)) {
@@ -3284,7 +3322,7 @@ export default function App() {
   const swipeEnabled =
     !confirm && !groupId && !globalChatOpen && !mapOpen && !walkOpen &&
     !pickerOpen && !primeScreen && !savedOpen && !settingsOpen && !detail &&
-    !notificationsOpen && !viewPost && !eventsOpen && !brandMenu &&
+    !notificationsOpen && !viewPost && !eventsOpen && !brandMenu && !findOpen &&
     !createStarted && !profileEditing && !clubCreateOpen && !kbOpen;
 
   useTabSwipe<Tab>({
@@ -3300,6 +3338,43 @@ export default function App() {
     inlineBack,
     followRef: mainRef,
   });
+
+  // Открытие по ссылке-приглашению (start_param): событие, клуб или профиль.
+  const deepLinkRef = useRef(readStartParam());
+  const deepOpenRef = useRef<{
+    event: (id: string) => boolean;
+    club: (id: string) => boolean;
+    user: (id: string) => void;
+  } | null>(null);
+
+  deepOpenRef.current = {
+    event: (id) => {
+      if (!events.some((item) => item.id === id)) return false;
+      openEvent(id);
+      return true;
+    },
+    club: (id) => {
+      if (!communityClubs.some((item) => item.id === id)) return false;
+      openClub(id);
+      return true;
+    },
+    user: (id) => openPerson(id),
+  };
+
+  useEffect(() => {
+    const link = deepLinkRef.current;
+    if (!link || authStatus !== 'signed-in' || dataLoading || !profile || !introSeen) return;
+
+    deepLinkRef.current = null;
+    const open = deepOpenRef.current;
+    if (!open) return;
+
+    if (link.kind === 'user') {
+      open.user(link.id);
+    } else if (!open[link.kind](link.id)) {
+      setNotice(link.kind === 'event' ? 'Событие не найдено или уже завершено' : 'Клуб не найден', 'error');
+    }
+  }, [authStatus, dataLoading, profile, introSeen, setNotice]);
 
   if (showSplash) {
     return <Splash error={bootError} onRetry={retryBoot} />;
@@ -3325,20 +3400,15 @@ export default function App() {
     ? events.find((event) => event.id === confirm.id)
     : undefined;
 
-  const shareEvent = async (event: EventItem) => {
-    const text = `${event.title} — ${displayDate(event.date)}, ${event.time}, ${event.place}`;
+  const share = async (kind: ShareKind, id: string, text: string) => {
+    const result = await shareLink(kind, id, text);
 
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: event.title, text });
-      } else {
-        await navigator.clipboard.writeText(text);
-        setNotice('Описание события скопировано.');
-      }
-    } catch {
-      // пользователь закрыл окно «Поделиться»
-    }
+    if (result === 'unset') setNotice('Ссылка для приглашений пока не настроена', 'error');
+    else if (result === 'copied') setNotice('Ссылка скопирована');
   };
+
+  const shareEvent = (event: EventItem) =>
+    share('event', event.id, `${event.title} — ${displayDate(event.date)}, ${event.time}, ${event.place}`);
 
   const visibleClubs = communityClubs.filter(
     (club) =>
@@ -3368,10 +3438,15 @@ export default function App() {
           aria-label="Меню GO"
           aria-expanded={brandMenu}
         >
-          <span className="brand-g">GO</span>
+          <LogoMark size={42} className="brand-logo" />
         </button>
 
         <div className="top-actions">
+          {authStatus === 'signed-in' && profile && (
+            <GlassIconButton label="GO FIND: потерянные и найденные вещи" className="find-entry" onClick={() => setFindOpen(true)}>
+              <PackageSearch size={22} />
+            </GlassIconButton>
+          )}
           {authStatus === 'signed-in' && (
             <GlassIconButton label="Карта" onClick={() => setMapOpen(true)}>
               <MapPin size={22} />
@@ -4557,6 +4632,15 @@ export default function App() {
                   )}
 
                   <GlassIconButton
+                    label="Поделиться профилем"
+                    size="sm"
+                    className="pf-share"
+                    onClick={() => void share('user', profile.uid, `${profile.name} в GO`)}
+                  >
+                    <Share2 size={19} />
+                  </GlassIconButton>
+
+                  <GlassIconButton
                     label="Настройки"
                     size="sm"
                     className="pf-settings"
@@ -4944,6 +5028,18 @@ export default function App() {
                 )
               )
             }
+          />
+        </Suspense>
+      )}
+
+      {findOpen && profile && (
+        <Suspense fallback={<div className="fs-screen find-screen" />}>
+          <FindScreen
+            profile={{ uid: profile.uid, name: profile.name, city: profile.city || '' }}
+            onClose={() => setFindOpen(false)}
+            onNotice={setNotice}
+            onOpenChat={openTelegramChat}
+            backRef={findBackRef}
           />
         </Suspense>
       )}
@@ -5396,6 +5492,14 @@ export default function App() {
                 </button>
 
                 <button
+                  className="ig-btn"
+                  onClick={() => void share('club', detailClub.id, `Клуб «${detailClub.title}» в GO`)}
+                >
+                  <Share2 size={16} />
+                  Поделиться клубом
+                </button>
+
+                <button
                   className="ig-btn club-create"
                   onClick={() => startEventInClub(detailClub)}
                 >
@@ -5580,6 +5684,16 @@ export default function App() {
           </div>
 
           <div className="fs-actions">
+            {detailPerson.uid.startsWith('tg_') && (
+              <button
+                className="ghost"
+                onClick={() => void share('user', detailPerson.uid, `${detailPerson.name} в GO`)}
+                aria-label="Поделиться профилем"
+              >
+                <Share2 size={18} />
+              </button>
+            )}
+
             {detailPerson.uid.startsWith('tg_') && (
               <button
                 className={`ghost${savedUids.includes(detailPerson.uid) ? ' bookmark-on' : ''}`}
