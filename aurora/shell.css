@@ -135,6 +135,74 @@ button, input, textarea, select { font-family: var(--au-font); }
 /* ---------- логотип GO ---------- */
 .logo-mark { display: block; flex: none; object-fit: contain; -webkit-user-drag: none; user-select: none; pointer-events: none; }
 .app-shell .brand-logo { filter: drop-shadow(0 3px 10px rgba(6, 4, 24, .45)); }
-.splash-mark.logo-mark { filter: drop-shadow(0 8px 26px rgba(152, 116, 245, .45)); background: none; }
-.intro-logo { margin-bottom: 8px; filter: drop-shadow(0 6px 18px rgba(152, 116, 245, .4)); }
+
+/* экраны входа: светящийся знак с дыханием и мягким парением */
+.splash-emblem, .intro-emblem { position: relative; display: grid; place-items: center; }
+.splash-emblem { width: min(340px, 90vw); height: min(340px, 90vw); }
+.splash-emblem .splash-mark { width: 56%; height: 56%; }
+.intro-emblem { width: 96px; height: 96px; margin-bottom: 4px; justify-self: start; }
+
+.splash-emblem::before, .intro-emblem::before {
+  content: '';
+  position: absolute;
+  inset: -26%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(152, 116, 245, .5), rgba(124, 77, 240, .18) 46%, transparent 70%);
+  animation: logo-halo 3.4s ease-in-out infinite;
+}
+
+.splash-mark.logo-mark, .intro-logo.logo-mark {
+  position: relative;
+  background: none;
+  filter: none;
+  animation: logo-in .9s var(--ease) backwards, logo-float 4.6s ease-in-out .9s infinite;
+}
+
+@keyframes logo-in { from { opacity: 0; transform: scale(.72) rotate(-16deg); filter: blur(10px); } }
+@keyframes logo-float { 50% { transform: translate3d(0, -6px, 0) scale(1.025); } }
+@keyframes logo-halo { 50% { transform: scale(1.16); opacity: .6; } }
+
+.lite .splash-emblem::before, .lite .intro-emblem::before,
+.lite .splash-mark.logo-mark, .lite .intro-logo.logo-mark { animation: none; }
 .find-logo .find-logo-mark { align-self: center; }
+
+/* ---------- экран входа: орбиты «встречи» вокруг знака ---------- */
+.splash-logo { margin-top: -6vh; }
+.splash-emblem::before { inset: 6%; }
+.splash-orbit { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.so-a { animation: so-in .9s var(--ease) .15s backwards, so-spin 46s linear infinite; }
+.so-b { animation: so-in .9s var(--ease) .3s backwards, so-spin 34s linear infinite reverse; }
+.so-ring { fill: none; stroke: rgba(184, 160, 255, .22); stroke-width: .35; }
+.so-dash { stroke-dasharray: .6 2.6; stroke-linecap: round; stroke: rgba(196, 176, 255, .55); stroke-width: .6; }
+.so-link { fill: none; stroke: rgba(167, 139, 250, .22); stroke-width: .3; stroke-linejoin: round; }
+.so-node { fill: #d9ccff; filter: drop-shadow(0 0 2px rgba(167, 139, 250, .95)); }
+.so-hot { fill: #fff; animation: so-glow 2.4s ease-in-out infinite; }
+.so-ping { fill: none; stroke: rgba(216, 200, 255, .9); stroke-width: .35; transform-box: fill-box; transform-origin: center; animation: so-ping 2.6s ease-out infinite; }
+
+.splash-tag { display: flex; gap: 8px; margin-top: 4px; font-size: 14px; font-weight: 700; letter-spacing: .16em; color: var(--muted); }
+.splash-tag span { animation: tag-in .6s var(--ease) backwards; }
+.splash-tag span:nth-child(1) { animation-delay: .5s; }
+.splash-tag span:nth-child(2) { animation-delay: .75s; }
+.splash-tag span:nth-child(3) { animation-delay: 1s; }
+.splash-tag .hot { color: #cdbcff; text-shadow: 0 0 14px rgba(167, 139, 250, .8); }
+
+.splash-line { position: relative; width: 120px; height: 3px; margin-top: 30px; border-radius: 3px; background: rgba(184, 160, 255, .16); overflow: hidden; }
+.splash-line i { position: absolute; inset: 0 auto 0 0; width: 42%; border-radius: 3px; background: linear-gradient(90deg, transparent, #b9a2ff, transparent); animation: line-run 1.5s ease-in-out infinite; }
+
+.splash-spark { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #d9ccff; box-shadow: 0 0 8px 1px rgba(167, 139, 250, .8); opacity: 0; animation: spark-up ease-in-out infinite; pointer-events: none; }
+.splash-spark:nth-of-type(odd) { width: 3px; height: 3px; }
+
+@keyframes so-in { from { opacity: 0; transform: scale(.6); } }
+@keyframes so-spin { to { transform: rotate(360deg); } }
+@keyframes so-glow { 50% { opacity: .55; } }
+@keyframes so-ping { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(4.2); opacity: 0; } }
+@keyframes tag-in { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } }
+@keyframes line-run { from { transform: translateX(-100%); } to { transform: translateX(240%); } }
+@keyframes spark-up { 0% { opacity: 0; transform: translateY(14px) scale(.6); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-46px) scale(1); } }
+
+.lite .splash-orbit, .lite .so-hot, .lite .so-ping, .lite .splash-tag span, .lite .splash-line i { animation: none; }
+.lite .splash-spark, .lite .so-ping { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .splash-orbit, .so-hot, .so-ping, .splash-spark { animation: none; }
+  .splash-spark, .so-ping { display: none; }
+}
