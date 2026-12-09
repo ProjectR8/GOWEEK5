@@ -131,3 +131,10 @@ button, input, textarea, select { font-family: var(--au-font); }
 .app-shell .toast svg:first-child { color: var(--au-glint); }
 
 .setup-banner { margin: 0 var(--gutter); border-radius: 14px; background: rgba(242, 165, 160, .14); border: 1px solid rgba(242, 165, 160, .3); color: var(--au-peach); }
+
+/* ---------- логотип GO ---------- */
+.logo-mark { display: block; flex: none; object-fit: contain; -webkit-user-drag: none; user-select: none; pointer-events: none; }
+.app-shell .brand-logo { filter: drop-shadow(0 3px 10px rgba(6, 4, 24, .45)); }
+.splash-mark.logo-mark { filter: drop-shadow(0 8px 26px rgba(152, 116, 245, .45)); background: none; }
+.intro-logo { margin-bottom: 8px; filter: drop-shadow(0 6px 18px rgba(152, 116, 245, .4)); }
+.find-logo .find-logo-mark { align-self: center; }
