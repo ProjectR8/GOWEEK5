@@ -10,6 +10,7 @@ const { makeCoverCleaner } = require("./cover");
 const { createChatHandlers } = require("./goChat");
 const { createPassportHandlers } = require("./goPassport");
 const { createWalkHandlers } = require("./goWalk");
+const { createFindHandlers } = require("./goFind");
 const { createPushHandlers } = require("./goPush");
 const { createPrimeHandlers, primeView } = require("./goPrime");
 
@@ -158,6 +159,16 @@ const pushHandlers = createPushHandlers({
   getToken: () => botToken.value(),
   appUrl: APP_URL,
   log: (message) => console.log(message),
+});
+
+// GO FIND: потерянные и найденные вещи (отдельная коллекция findPosts).
+const findHandlers = createFindHandlers({
+  db,
+  FieldValue,
+  HttpsError,
+  requireUser,
+  cleanString,
+  ageGroup,
 });
 
 // Общий чат (отдельный для подростков и взрослых).
@@ -1462,6 +1473,13 @@ exports.goSendGlobalMessage = onCall(
 
 // ---------- GO-PRIME ----------
 // Вся логика — в goPrime.js, лимиты и цены — в primeConfig.js.
+exports.goFindCreate = onCall(OPTS, safe(findHandlers.goFindCreate));
+exports.goFindList = onCall(OPTS, safe(findHandlers.goFindList));
+exports.goFindGet = onCall(OPTS, safe(findHandlers.goFindGet));
+exports.goFindClose = onCall(OPTS, safe(findHandlers.goFindClose));
+exports.goFindDelete = onCall(OPTS, safe(findHandlers.goFindDelete));
+exports.goFindReport = onCall(OPTS, safe(findHandlers.goFindReport));
+
 exports.goGetPrimeState = onCall(OPTS, safe(primeHandlers.goGetPrimeState));
 exports.goClaimFounder = onCall(OPTS, safe(primeHandlers.goClaimFounder));
 exports.goSetPrimeStyle = onCall(OPTS, safe(primeHandlers.goSetPrimeStyle));
