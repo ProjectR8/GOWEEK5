@@ -1,0 +1,8 @@
+/* Кнопка входа в GO FIND в шапке: стеклянная, с мятно-коралловой окантовкой. */
+.app-shell .find-entry.g-icon {
+  position: relative;
+  color: #fff;
+  background: linear-gradient(150deg, rgba(127, 232, 210, .28), rgba(229, 160, 212, .22));
+  border-color: rgba(255, 255, 255, .34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 18px rgba(127, 232, 210, .22);
+}
