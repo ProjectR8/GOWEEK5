@@ -1,0 +1,474 @@
+/* =====================================================================
+   GO FIND — отдельный продукт внутри GOWEEK.
+   Та же стеклянная система Soft Aurora, но свой акцент: мятный для «Нашёл»
+   и тёплый коралловый для «Потерял». Все правила живут под .find-screen,
+   остальные экраны они не затрагивают.
+   ===================================================================== */
+
+.find-screen {
+  --f-lost-a: #F7A9A0;
+  --f-lost-b: #E5A0D4;
+  --f-found-a: #7FE8D2;
+  --f-found-b: #6AB8FF;
+  --f-line: rgba(255, 255, 255, .13);
+  --f-glass: linear-gradient(160deg, rgba(255, 255, 255, .095), rgba(255, 255, 255, .035));
+
+  background:
+    radial-gradient(80% 36% at 0% 0%, rgba(127, 232, 210, .20), transparent 64%),
+    radial-gradient(90% 40% at 100% 8%, rgba(242, 165, 160, .20), transparent 62%),
+    radial-gradient(110% 50% at 0% 60%, rgba(120, 78, 230, .40), transparent 66%),
+    linear-gradient(180deg, #15114a, #0b0a26);
+  color: var(--au-text);
+}
+
+.find-inner {
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: 4px var(--gutter) calc(48px + var(--sab));
+}
+
+/* ---------- верхняя полоса ---------- */
+.find-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: calc(10px + var(--sat)) var(--gutter) 10px;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  background: linear-gradient(180deg, rgba(14, 10, 42, .94), rgba(14, 10, 42, .78));
+}
+
+.find-bar > b { font-size: 17px; font-weight: 700; letter-spacing: -.02em; text-align: center; }
+.find-bar-spacer { width: 44px; }
+
+.find-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--f-line);
+  border-radius: 50%;
+  background: rgba(24, 16, 66, .6);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+
+.find-logo {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 24px;
+  font-weight: 850;
+  letter-spacing: -.04em;
+}
+
+.find-logo i {
+  font-style: normal;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .24em;
+  background: linear-gradient(90deg, var(--f-found-a), var(--au-lavender) 60%, var(--f-lost-a));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.find-lead { margin: 6px 2px 14px; color: var(--au-text-2); font-size: 15px; }
+
+/* ---------- два направления ---------- */
+.find-hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.find-dir {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  min-height: 146px;
+  padding: 16px;
+  overflow: hidden;
+  border: 1px solid var(--f-line);
+  border-radius: 26px;
+  text-align: left;
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 14px 30px rgba(6, 4, 24, .35);
+}
+
+.find-dir::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.find-dir.lost::before {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(247, 169, 160, .62), transparent 62%),
+    linear-gradient(160deg, rgba(229, 160, 212, .26), rgba(32, 22, 77, .5));
+}
+
+.find-dir.found::before {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(127, 232, 210, .55), transparent 62%),
+    linear-gradient(160deg, rgba(106, 184, 255, .24), rgba(32, 22, 77, .5));
+}
+
+.find-dir { isolation: isolate; }
+
+.find-dir-icon {
+  display: grid;
+  place-items: center;
+  margin: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .14);
+}
+
+.find-dir b { font-size: 22px; font-weight: 780; letter-spacing: -.03em; }
+.find-dir small { color: rgba(255, 255, 255, .72); font-size: 12.5px; line-height: 1.3; }
+
+/* ---------- поиск, вкладки, категории ---------- */
+.find-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 12px;
+  padding: 0 14px;
+  border: 1px solid var(--f-line);
+  border-radius: 18px;
+  background: var(--f-glass);
+  color: var(--au-text-3);
+}
+
+.app-shell .find-search input:not([type='checkbox']):not([type='radio']):not([type='file']) {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--au-text);
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.find-search button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; }
+
+.find-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--f-line);
+  border-radius: 999px;
+  background: rgba(14, 10, 42, .5);
+}
+
+.find-tabs button {
+  min-height: 38px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--au-text-3);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.find-tabs button.is-on {
+  background: linear-gradient(150deg, rgba(187, 161, 255, .5), rgba(152, 116, 245, .3));
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+
+.find-cats { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.find-cats button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--f-line);
+  border-radius: 999px;
+  background: var(--f-glass);
+  color: var(--au-text-2);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.find-cats button.is-on {
+  border-color: rgba(255, 255, 255, .4);
+  background: linear-gradient(150deg, rgba(187, 161, 255, .5), rgba(229, 160, 212, .28));
+  color: #fff;
+}
+
+.find-cats-scroll {
+  flex-wrap: nowrap;
+  margin: 12px calc(var(--gutter) * -1) 16px;
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.find-cats-scroll::-webkit-scrollbar { display: none; }
+
+/* ---------- лента ---------- */
+.find-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.find-card {
+  display: grid;
+  align-content: start;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--f-line);
+  border-radius: 22px;
+  background: var(--f-glass);
+  color: inherit;
+  text-align: left;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 10px 24px rgba(6, 4, 24, .28);
+  transition: transform var(--dur-fast, .16s) var(--ease);
+}
+.find-card:active { transform: scale(.97); }
+
+.find-thumb {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: linear-gradient(150deg, rgba(229, 160, 212, .32), rgba(32, 22, 77, .7));
+}
+.find-thumb.found { background: linear-gradient(150deg, rgba(106, 184, 255, .3), rgba(32, 22, 77, .7)); }
+
+.find-thumb-art { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255, 255, 255, .5); }
+
+.find-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity .4s ease;
+}
+.find-thumb img.is-ready { opacity: 1; }
+
+.find-badge {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: #1a0f3d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  box-shadow: 0 4px 12px rgba(6, 4, 24, .35);
+}
+.find-badge.lost { background: linear-gradient(135deg, var(--f-lost-a), var(--f-lost-b)); }
+.find-badge.found { background: linear-gradient(135deg, var(--f-found-a), var(--f-found-b)); }
+
+.find-closed-veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 8, 30, .66);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.find-card-body { display: grid; gap: 4px; padding: 11px 12px 13px; }
+.find-card-body b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 15px;
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.find-card-meta { display: flex; align-items: center; gap: 4px; color: var(--au-lavender); font-size: 12.5px; font-weight: 550; min-width: 0; }
+.find-card-meta svg { flex: none; }
+.find-card-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-card-date { overflow: hidden; color: var(--au-text-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+.find-skeleton { min-height: 214px; animation: au-pulse 1.4s ease-in-out infinite; }
+
+.find-empty { display: grid; justify-items: center; gap: 8px; padding: 44px 16px; text-align: center; }
+.find-empty b { font-size: 18px; font-weight: 700; }
+.find-empty p { max-width: 28ch; margin: 0 0 6px; color: var(--au-text-3); font-size: 14px; line-height: 1.4; }
+
+.find-more { display: flex; justify-content: center; align-items: center; width: 100%; margin-top: 14px; }
+
+/* ---------- публикация ---------- */
+.find-publish {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, .34);
+  border-radius: 999px;
+  background: linear-gradient(150deg, rgba(187, 161, 255, .55), rgba(152, 116, 245, .38));
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.find-publish:disabled { opacity: .45; }
+
+.find-kind {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 6px 0 16px;
+  padding: 4px;
+  border: 1px solid var(--f-line);
+  border-radius: 999px;
+  background: rgba(14, 10, 42, .5);
+}
+
+.find-kind button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--au-text-3);
+  font-size: 15px;
+  font-weight: 700;
+}
+.find-kind button.lost.is-on { background: linear-gradient(135deg, var(--f-lost-a), var(--f-lost-b)); color: #1a0f3d; }
+.find-kind button.found.is-on { background: linear-gradient(135deg, var(--f-found-a), var(--f-found-b)); color: #0b2433; }
+
+.find-photo {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 16px;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px dashed rgba(255, 255, 255, .26);
+  border-radius: 24px;
+  background: var(--f-glass);
+  color: var(--au-lavender);
+}
+.find-photo b { color: #fff; font-size: 16px; }
+.find-photo span { max-width: 26ch; color: var(--au-text-3); font-size: 13px; }
+.find-photo.has-photo { border-style: solid; border-color: var(--f-line); }
+.find-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.find-photo-actions { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 8px; }
+.find-photo-actions button {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, .3);
+  border-radius: 999px;
+  background: rgba(14, 10, 42, .66);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+}
+.find-photo-actions button:last-child { padding: 0; }
+
+.find-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin-bottom: 16px; }
+.find-field > span { color: var(--au-text-2); font-size: 13px; font-weight: 650; }
+.find-field small { color: var(--au-text-3); font-size: 12px; }
+.find-field .find-cats button { min-height: 34px; padding: 0 12px; font-size: 12.5px; }
+
+.find-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.find-row .find-field { min-width: 0; }
+
+.find-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--f-line);
+  border-radius: 20px;
+  background: var(--f-glass);
+  color: inherit;
+  text-align: left;
+}
+.find-switch-row > span { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.find-switch-row b { font-size: 15px; font-weight: 650; }
+.find-switch-row small { color: var(--au-text-3); font-size: 12.5px; line-height: 1.35; }
+
+/* ---------- страница объявления ---------- */
+.find-detail { display: flex; flex-direction: column; padding: 0; }
+.find-detail > .find-inner { flex: 1 0 auto; width: min(100%, 560px); }
+.find-detail > .find-hero, .find-detail > .find-actions { flex: none; }
+
+.find-hero { position: relative; width: min(100%, 560px); margin: 0 auto; }
+.find-hero .find-thumb { aspect-ratio: 4 / 3.2; border-radius: 0 0 30px 30px; }
+.find-hero .find-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(9, 9, 27, .4), transparent 28%, transparent 70%, rgba(9, 9, 27, .5));
+  pointer-events: none;
+}
+.find-hero .find-badge { top: auto; bottom: 16px; left: 18px; z-index: 2; font-size: 12px; padding: 6px 12px; }
+.find-hero-back { position: absolute; z-index: 3; top: calc(12px + var(--sat)); left: 14px; background: rgba(14, 10, 42, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+.find-detail-body { padding-top: 18px; padding-bottom: 24px; }
+.find-cat { display: inline-block; margin-bottom: 8px; color: var(--au-lavender); font-size: 12px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+.find-detail-body h1 { margin: 0 0 16px; font-size: 28px; font-weight: 780; letter-spacing: -.035em; line-height: 1.12; overflow-wrap: anywhere; }
+
+.find-facts { display: grid; gap: 0; margin: 0 0 18px; padding: 4px 16px; list-style: none; border: 1px solid var(--f-line); border-radius: 22px; background: var(--f-glass); }
+.find-facts li { display: flex; align-items: center; gap: 14px; padding: 13px 0; color: var(--au-lavender); }
+.find-facts li + li { border-top: 1px solid rgba(255, 255, 255, .09); }
+.find-facts li span { display: grid; gap: 1px; color: var(--au-text); font-size: 15px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.find-facts small { color: var(--au-text-3); font-size: 12px; font-weight: 500; }
+
+.find-about h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--au-text-2); letter-spacing: .02em; }
+.find-about p { margin: 0 0 18px; color: var(--au-text); font-size: 15.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.find-author { color: var(--au-text-3); font-size: 13px; }
+.find-note { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--f-line); border-radius: 16px; background: rgba(255, 255, 255, .05); color: var(--au-text-2); font-size: 13.5px; line-height: 1.4; }
+.find-note-inline { margin: 0; flex: 1; text-align: center; }
+
+.find-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  gap: 10px;
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: 22px var(--gutter) calc(14px + var(--sab));
+  background: linear-gradient(180deg, rgba(11, 10, 38, 0), rgba(11, 10, 38, .94) 34%);
+}
+.find-actions .primary, .find-actions .ghost { white-space: nowrap; }
+.find-actions .ghost { flex: none; }
+.find-actions .primary { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.find-actions .ghost { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+
+@media (max-width: 360px) {
+  .find-hero-grid, .find-grid { gap: 10px; }
+  .find-dir { min-height: 124px; padding: 14px; }
+  .find-row { grid-template-columns: 1fr; }
+}
