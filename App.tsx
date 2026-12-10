@@ -15,6 +15,10 @@ import './find/findEntry.css';
 import { authenticateTelegram } from './telegramAuth';
 import { APP_LINKS } from './links';
 import LogoMark from './LogoMark';
+import { EventWheel } from './EventWheel';
+import { EventIcon } from './EventIcon';
+import { collapseEventPage, expandEventPage } from './eventTransition';
+import { flushSync } from 'react-dom';
 import { readStartParam, shareLink, type ShareKind } from './shareLinks';
 import {
   goCreateEvent,
@@ -839,7 +843,7 @@ async function prepareCover(file: File): Promise<Blob> {
 
 // Обложка поверх нарисованной картинки по категории: пока фото грузится
 // (или если оно не открылось), остаётся привычная заставка, без скачков вёрстки.
-function CoverArt({ url, category }: { url?: string; category: string }) {
+function CoverArt({ url, category, icon }: { url?: string; category: string; icon?: boolean }) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
 
   useEffect(() => {
@@ -848,7 +852,7 @@ function CoverArt({ url, category }: { url?: string; category: string }) {
 
   return (
     <>
-      <EventArt category={category} />
+      <EventArt category={category} icon={icon && (!url || state === 'failed')} />
 
       {url && state !== 'failed' && (
         <img
@@ -970,7 +974,7 @@ function artFor(category: string): {
   return { a: '#1c1248', b: '#8a60ea', glow: '#E5A0D4', kind: 'crowd' };
 }
 
-function EventArt({ category }: { category: string }) {
+function EventArt({ category, icon }: { category: string; icon?: boolean }) {
   const art = artFor(category);
   const key = norm(category).replace(/[^a-zа-я0-9]/g, '') || 'x';
   const heads = Array.from({ length: 14 }, (_, i) => ({
@@ -1000,7 +1004,9 @@ function EventArt({ category }: { category: string }) {
       <rect width="400" height="300" fill={`url(#art-bg-${key})`} />
       <rect width="400" height="300" fill={`url(#art-glow-${key})`} />
 
-      {art.kind === 'crowd' && (
+      {icon && <EventIcon category={norm(category)} dark={art.a} />}
+
+      {!icon && art.kind === 'crowd' && (
         <>
           <g fill={art.glow} opacity=".2">
             <path d="M70 0l40 0 -70 240z" />
@@ -1021,7 +1027,7 @@ function EventArt({ category }: { category: string }) {
         </>
       )}
 
-      {art.kind === 'city' && (
+      {!icon && art.kind === 'city' && (
         <g fill="#0a0518" opacity=".92">
           <path d="M0 300V190h30v-40h26v40h20v-70h30v70h22v-30h24v30h18v-100h34v100h22v-60h26v60h20v-84h30v84h24v-40h28v40h16v-20h30v20h20v110z" />
           <g fill={art.glow} opacity=".55">
@@ -1032,7 +1038,7 @@ function EventArt({ category }: { category: string }) {
         </g>
       )}
 
-      {art.kind === 'field' && (
+      {!icon && art.kind === 'field' && (
         <g fill="none" stroke={art.glow} strokeWidth="3" opacity=".5">
           <ellipse cx="200" cy="280" rx="260" ry="90" />
           <ellipse cx="200" cy="280" rx="170" ry="56" />
@@ -1041,7 +1047,7 @@ function EventArt({ category }: { category: string }) {
         </g>
       )}
 
-      {art.kind === 'grid' && (
+      {!icon && art.kind === 'grid' && (
         <g stroke={art.glow} strokeWidth="1.5" opacity=".4" fill="none">
           {Array.from({ length: 9 }, (_, i) => (
             <path key={i} d={`M${200 + (i - 4) * 12} 150L${200 + (i - 4) * 70} 300`} />
@@ -1250,46 +1256,6 @@ function ConfirmDialog({
   );
 }
 
-function EventTile({
-  event,
-  onOpen,
-}: {
-  event: EventItem;
-  onOpen: (id: string) => void;
-}) {
-  return (
-    <button
-      className={`event-tile hero event-${event.color}`}
-      onClick={() => onOpen(event.id)}
-    >
-      <CoverArt url={event.coverUrl} category={event.category} />
-      <div className="cover-shade" />
-
-      <DateBadge date={event.date} />
-
-      <div className="event-body">
-        <KindBadge kind={event.kind} />
-        <h2>{event.title}</h2>
-
-        <div className="hero-line">
-          <MapPin size={14} />
-          {event.place}
-        </div>
-
-        <div className="hero-line">
-          <Clock3 size={14} />
-          {event.time} · {event.participantCount}/{event.capacity}
-        </div>
-
-        <span className="hero-cta">
-          {event.kind === 'drop' ? 'Забрать место' : 'Участвовать'}
-          <ArrowRight size={15} />
-        </span>
-      </div>
-    </button>
-  );
-}
-
 function EventRow({
   event,
   onOpen,
@@ -1416,7 +1382,6 @@ export default function App() {
   const [globalChatOpen, setGlobalChatOpen] = useState(false);
   // Анкеты, которых нет в загруженных списках (открыты из чата и т.п.).
   const [remotePeople, setRemotePeople] = useState<Record<string, Person>>({});
-  const [heroIdx, setHeroIdx] = useState(0);
   const [eventTab, setEventTab] = useState<'about' | 'members'>('about');
   const [eventMenu, setEventMenu] = useState(false);
   const [clubCat, setClubCat] = useState('Все');
@@ -1484,7 +1449,6 @@ export default function App() {
   const [findOpen, setFindOpen] = useState(false);
   const findBackRef = useRef<(() => boolean) | null>(null);
   const [walkOpen, setWalkOpen] = useState(false);
-  const heroTrackRef = useRef<HTMLDivElement>(null);
   const [brandMenu, setBrandMenu] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [primeScreen, setPrimeScreen] = useState<'' | 'page' | 'studio' | 'insights'>('');
@@ -2212,11 +2176,6 @@ export default function App() {
 
     return () => tg.BackButton.offClick(handleBack);
   }, [canGoBack]);
-
-  useEffect(() => {
-    setHeroIdx(0);
-    if (heroTrackRef.current) heroTrackRef.current.scrollLeft = 0;
-  }, [eventFilter]);
 
   const changeTab = (next: Tab, dir?: 'left' | 'right') => {
     const from = TAB_ORDER.indexOf(tab);
@@ -3176,6 +3135,12 @@ export default function App() {
     });
   };
 
+  // из колеса экран события не выезжает сбоку, а разворачивается из карточки
+  const openEventFromWheel = (id: string, card: HTMLElement) => {
+    flushSync(() => openEvent(id));
+    expandEventPage(card);
+  };
+
   const openClub = (id: string) => {
     setDetail({
       type: 'club',
@@ -3292,8 +3257,8 @@ export default function App() {
       )
     : [];
 
-  const heroEvents = filteredEvents.slice(0, 3);
-  const listEvents = filteredEvents.slice(3, 11);
+  const wheelEvents = filteredEvents.slice(0, 10);
+  const listEvents = filteredEvents.slice(10, 18);
 
   const eventFilters = [
     ['all', 'Все'],
@@ -3530,39 +3495,26 @@ export default function App() {
               </button>
             )}
 
-            {heroEvents.length > 0 && (
-              <div className="hero-wrap">
-                <div
-                  className="hero-track"
-                  ref={heroTrackRef}
-                  onScroll={(event) => {
-                    const el = event.currentTarget;
-                    const index = Math.round(el.scrollLeft / el.clientWidth);
-
-                    if (index !== heroIdx) setHeroIdx(index);
-                  }}
-                >
-                  {heroEvents.map((event) => (
-                    <EventTile
-                      key={event.id}
-                      event={event}
-                      onOpen={openEvent}
-                    />
-                  ))}
-                </div>
-
-                {heroEvents.length > 1 && (
-                  <div className="hero-dots" aria-hidden="true">
-                    {heroEvents.map((event, index) => (
-                      <i
-                        key={event.id}
-                        className={index === heroIdx ? 'on' : ''}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+            <EventWheel
+              key={eventFilter}
+              events={wheelEvents}
+              onOpen={openEventFromWheel}
+              renderCard={(event) => (
+                <>
+                  <CoverArt url={event.coverUrl} category={event.category} icon />
+                  <DateBadge date={event.date} />
+                  {event.joined && (
+                    <span className="wheel-joined" aria-label="Ты участвуешь">
+                      <Check size={15} />
+                    </span>
+                  )}
+                  <span className="wheel-body">
+                    <KindBadge kind={event.kind} />
+                    <span className="wheel-title">{event.title}</span>
+                  </span>
+                </>
+              )}
+            />
 
             <div className="chip-row chip-scroll">
               {eventFilters.map(([id, label]) => (
@@ -3577,7 +3529,14 @@ export default function App() {
             </div>
 
             {filteredEvents.length > 0 ? (
-              listEvents.length > 0 && (
+              listEvents.length === 0 ? (
+                <div className="wheel-all">
+                  <button className="text-button" onClick={() => setEventsOpen(true)}>
+                    Все события
+                    <ArrowRight size={14} />
+                  </button>
+                </div>
+              ) : (
                 <section className="section">
                   <div className="section-heading">
                     <h2>Рядом с тобой</h2>
@@ -5144,7 +5103,7 @@ export default function App() {
       {detail?.type === 'event' && detailEvent && (
         <div className="fs-screen event-page">
           <div className="ep-cover">
-            <CoverArt url={detailEvent.coverUrl} category={detailEvent.category} />
+            <CoverArt url={detailEvent.coverUrl} category={detailEvent.category} icon />
             <div className="ep-shade" />
 
             <div className="ep-bar">
@@ -5152,7 +5111,7 @@ export default function App() {
                 className="ep-btn"
                 onClick={() => {
                   setEventMenu(false);
-                  setDetail(null);
+                  collapseEventPage(() => setDetail(null));
                 }}
                 aria-label="Назад"
               >
