@@ -28,6 +28,7 @@ import {
   type GroupRole,
 } from './goApi';
 import Mascot from './Mascot';
+import './chat.css';
 import { plural, shortDay } from './format';
 import { PrimeBadge, frameClass } from './PrimeKit';
 
@@ -719,6 +720,24 @@ export default function GroupScreen({
                     ? 'Напиши первым: поздоровайся со всеми и расскажи, чем занимаешься.'
                     : 'Напиши первым: поздоровайся и договорись о деталях встречи.'}
                 </span>
+
+                <div className="chat-ideas">
+                  {(isGlobal
+                    ? ['Всем привет 👋', 'Кто сегодня гуляет?', 'Ищу компанию']
+                    : ['Всем привет 👋', 'Где встречаемся?', 'Я точно приду!']
+                  ).map((idea) => (
+                    <button
+                      type="button"
+                      key={idea}
+                      onClick={() => {
+                        onChange(idea);
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      {idea}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               messages.map((message, index) => {
