@@ -1,5 +1,5 @@
 import { plural } from './format';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import {
   ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home, ImagePlus, PackageSearch
 } from 'lucide-react';
@@ -16,6 +16,8 @@ import { authenticateTelegram } from './telegramAuth';
 import { APP_LINKS } from './links';
 import LogoMark from './LogoMark';
 import { EventWheel } from './EventWheel';
+import { PopMenu } from './PopMenu';
+import './eventUi.css';
 import { EventIcon } from './EventIcon';
 import { collapseEventPage, expandEventPage } from './eventTransition';
 import { flushSync } from 'react-dom';
@@ -843,11 +845,15 @@ async function prepareCover(file: File): Promise<Blob> {
 
 // Обложка поверх нарисованной картинки по категории: пока фото грузится
 // (или если оно не открылось), остаётся привычная заставка, без скачков вёрстки.
+// уже загруженные обложки показываем сразу, без повторного проявления
+const readyCovers = new Set<string>();
+
 function CoverArt({ url, category, icon }: { url?: string; category: string; icon?: boolean }) {
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const initial = () => (url && readyCovers.has(url) ? 'ready' : 'loading');
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>(initial);
 
   useEffect(() => {
-    setState('loading');
+    setState(initial());
   }, [url]);
 
   return (
@@ -859,9 +865,12 @@ function CoverArt({ url, category, icon }: { url?: string; category: string; ico
           className={`cover-photo${state === 'ready' ? ' is-ready' : ''}`}
           src={url}
           alt=""
-          loading="lazy"
+          loading={icon ? 'eager' : 'lazy'}
           decoding="async"
-          onLoad={() => setState('ready')}
+          onLoad={() => {
+            readyCovers.add(url);
+            setState('ready');
+          }}
           onError={() => setState('failed')}
         />
       )}
@@ -976,7 +985,8 @@ function artFor(category: string): {
 
 function EventArt({ category, icon }: { category: string; icon?: boolean }) {
   const art = artFor(category);
-  const key = norm(category).replace(/[^a-zа-я0-9]/g, '') || 'x';
+  // у каждой обложки свои id градиентов, иначе при удалении соседней картинка мигает
+  const key = useId().replace(/:/g, '');
   const heads = Array.from({ length: 14 }, (_, i) => ({
     x: 14 + i * 28 + (i % 3) * 4,
     y: 236 + ((i * 7) % 5) * 6,
@@ -5131,87 +5141,86 @@ export default function App() {
                   className="ep-btn"
                   onClick={() => setEventMenu((open) => !open)}
                   aria-label="Ещё"
+                  aria-expanded={eventMenu}
                 >
                   <Ellipsis size={20} />
                 </button>
               </span>
             </div>
 
-            {eventMenu && (
-              <div className="ep-menu">
-                <button
-                  onClick={() => {
-                    setEventMenu(false);
-                    void shareEvent(detailEvent);
-                  }}
-                >
-                  <Share2 size={15} />
-                  Поделиться
-                </button>
-
-                {detailEvent.joined &&
-                  Boolean(profile?.uid) &&
-                  detailEvent.createdBy !== profile?.uid && (
-                    <button
-                      className="danger"
-                      onClick={() => {
-                        setEventMenu(false);
-                        setConfirm({ kind: 'leave', id: detailEvent.id });
-                      }}
-                    >
-                      <LogOut size={15} />
-                      Покинуть событие
-                    </button>
-                  )}
-
-                {Boolean(profile?.uid) &&
-                  detailEvent.createdBy === profile?.uid && (
-                    <>
-                      <button
-                        disabled={coverBusy}
-                        onClick={() => {
-                          setEventMenu(false);
-                          coverTargetRef.current = { kind: 'event', id: detailEvent.id };
-                          coverEditRef.current?.click();
-                        }}
-                      >
-                        <ImagePlus size={15} />
-                        {detailEvent.coverUrl ? 'Сменить обложку' : 'Добавить обложку'}
-                      </button>
-
-                      {detailEvent.coverUrl && (
-                        <button
-                          disabled={coverBusy}
-                          onClick={() => {
-                            setEventMenu(false);
-                            void applyCover('event', detailEvent.id, null);
-                          }}
-                        >
-                          <X size={15} />
-                          Убрать обложку
-                        </button>
-                      )}
-                    </>
-                  )}
-
-                {Boolean(profile?.uid) &&
-                  detailEvent.createdBy === profile?.uid && (
-                    <button
-                      className="danger"
-                      onClick={() => {
-                        setEventMenu(false);
-                        setConfirm({ kind: 'delete', id: detailEvent.id });
-                      }}
-                    >
-                      <Trash2 size={15} />
-                      Удалить событие
-                    </button>
-                  )}
-              </div>
-            )}
-
             <DateBadge date={detailEvent.date} />
           </div>
+
+          <PopMenu open={eventMenu} onClose={() => setEventMenu(false)}>
+            <button
+              onClick={() => {
+                setEventMenu(false);
+                void shareEvent(detailEvent);
+              }}
+            >
+              <Share2 size={15} />
+              Поделиться
+            </button>
+
+            {detailEvent.joined &&
+              Boolean(profile?.uid) &&
+              detailEvent.createdBy !== profile?.uid && (
+                <button
+                  className="danger"
+                  onClick={() => {
+                    setEventMenu(false);
+                    setConfirm({ kind: 'leave', id: detailEvent.id });
+                  }}
+                >
+                  <LogOut size={15} />
+                  Покинуть событие
+                </button>
+              )}
+
+            {Boolean(profile?.uid) &&
+              detailEvent.createdBy === profile?.uid && (
+                <>
+                  <button
+                    disabled={coverBusy}
+                    onClick={() => {
+                      setEventMenu(false);
+                      coverTargetRef.current = { kind: 'event', id: detailEvent.id };
+                      coverEditRef.current?.click();
+                    }}
+                  >
+                    <ImagePlus size={15} />
+                    {detailEvent.coverUrl ? 'Сменить обложку' : 'Добавить обложку'}
+                  </button>
+
+                  {detailEvent.coverUrl && (
+                    <button
+                      disabled={coverBusy}
+                      onClick={() => {
+                        setEventMenu(false);
+                        void applyCover('event', detailEvent.id, null);
+                      }}
+                    >
+                      <X size={15} />
+                      Убрать обложку
+                    </button>
+                  )}
+                </>
+              )}
+
+            {Boolean(profile?.uid) &&
+              detailEvent.createdBy === profile?.uid && (
+                <button
+                  className="danger"
+                  onClick={() => {
+                    setEventMenu(false);
+                    setConfirm({ kind: 'delete', id: detailEvent.id });
+                  }}
+                >
+                  <Trash2 size={15} />
+                  Удалить событие
+                </button>
+              )}
+          </PopMenu>
 
           <div className="ep-body">
             <div className="eyebrow">
