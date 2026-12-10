@@ -1,0 +1,98 @@
+/* Колесо событий на главной */
+.wheel { margin: 0 calc(var(--gutter) * -1); }
+
+.wheel-stage {
+  --wheel-h: clamp(270px, 46vh, 410px);
+  --wheel-w: min(calc(var(--wheel-h) * .72), 64vw, 320px);
+  position: relative;
+  height: calc(var(--wheel-h) + 54px);
+  overflow: hidden;
+  perspective: 1100px;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app-shell .wheel-card {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  width: var(--wheel-w);
+  height: var(--wheel-h);
+  margin: 0 0 0 calc(var(--wheel-w) / -2);
+  padding: 0;
+  display: block;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px;
+  background: var(--au-deep);
+  color: #fff;
+  text-align: left;
+  box-shadow: 0 22px 44px rgba(4, 2, 18, .55);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transition: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-shell .wheel-card > .art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.app-shell .wheel-card > .cover-photo { position: absolute; z-index: 0; }
+
+.wheel-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  border: 1px solid rgba(255, 255, 255, .26);
+  background: linear-gradient(180deg, transparent 40%, rgba(9, 9, 27, .5) 66%, rgba(9, 9, 27, .92));
+}
+
+.wheel-card > .date-badge {
+  position: absolute;
+  z-index: 2;
+  left: 14px;
+  top: 14px;
+  display: grid;
+  justify-items: center;
+  min-width: 52px;
+  padding: 7px 10px;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: rgba(20, 14, 50, .55);
+}
+
+.wheel-card > .wheel-body {
+  position: absolute;
+  z-index: 2;
+  left: 16px;
+  right: 14px;
+  bottom: 16px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.wheel-title { font-size: 24px; font-weight: 760; line-height: 1.1; letter-spacing: -.03em; text-wrap: balance; overflow-wrap: anywhere; }
+
+.wheel-card > .wheel-joined {
+  position: absolute;
+  z-index: 2;
+  right: 14px;
+  top: 14px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8b5cf6, var(--au-rose));
+}
+
+.wheel-shade { position: absolute; inset: 0; z-index: 3; background: #0a0820; opacity: var(--shade, 0); pointer-events: none; }
+
+.wheel-ruler { display: block; width: 100%; height: 44px; touch-action: pan-y; cursor: grab; }
+
+.wheel-all { display: flex; justify-content: center; }
+
+.event-art-icon { filter: drop-shadow(0 8px 18px rgba(9, 9, 27, .3)); }
