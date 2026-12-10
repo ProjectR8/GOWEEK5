@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import './wheel.css';
 
-const SLOTS = [0, 1, 2, 3, 4, 5, 6]; // карточек в DOM, видно максимум семь
+const SLOTS = [-4, -3, -2, -1, 0, 1, 2, 3, 4]; // с запасом по краям на быструю прокрутку
 const TICK = 11; // px между делениями шкалы
 
 type Item = { id: string; title: string };
@@ -87,11 +87,10 @@ export function EventWheel<T extends Item>({
     if (!stage) return;
     const width = cardWidth();
     const radius = width * 3.15;
-    const base = Math.round(pos.current);
 
     stage.querySelectorAll<HTMLElement>('.wheel-card').forEach((card) => {
-      const offset = Number(card.dataset.offset);
-      const d = base + offset - pos.current;
+      // номер места на колесе абсолютный: пока React не обновил карточки, старые стоят где стояли
+      const d = Number(card.dataset.slot) - pos.current;
       const far = Math.abs(d);
       const near = Math.max(0, 1 - far);
       const angle = d * 17;
@@ -101,6 +100,7 @@ export function EventWheel<T extends Item>({
         `translate3d(${radius * Math.sin(rad)}px, ${radius * (1 - Math.cos(rad)) * 0.8 - 8 * near}px, ${-Math.min(far, 3) * 70}px) ` +
         `rotateY(${Math.sign(d) * Math.min(far, 1) * 8}deg) rotateZ(${angle * 0.8}deg) scale(${1 - Math.min(far, 2) * 0.07})`;
       card.style.opacity = String(clamp(3.4 - far, 0, 1));
+      card.style.visibility = far > 3.4 ? 'hidden' : 'visible';
       card.style.zIndex = String(100 - Math.round(far * 10));
       card.style.setProperty('--shade', String(clamp(far * 0.3, 0, 0.68)));
     });
@@ -242,9 +242,8 @@ export function EventWheel<T extends Item>({
           go(Math.round(anim.current?.to ?? pos.current) + (event.key === 'ArrowRight' ? 1 : -1));
         }}
       >
-        {SLOTS.map((n) => {
-          // у слота свой DOM-узел: при прокрутке на один шаг меняется только дальняя карточка
-          const offset = mod(n - center + 3, SLOTS.length) - 3;
+        {SLOTS.map((offset) => {
+          // ключ по месту на колесе: при прокрутке появляется только дальняя карточка, остальные не трогаются
           const slot = center + offset;
           if (count === 1 && slot !== 0) return null;
           const item = events[mod(slot, count)];
@@ -252,7 +251,8 @@ export function EventWheel<T extends Item>({
           return (
             <button
               type="button"
-              key={n}
+              key={slot}
+              data-slot={slot}
               data-offset={offset}
               className="wheel-card"
               tabIndex={offset === 0 ? 0 : -1}
