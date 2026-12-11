@@ -1,0 +1,27 @@
+/* Масштаб и «плавание» страницы по горизонтали */
+html {
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  /* без щипка и двойного тапа, но с обычной прокруткой */
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-x pan-y;
+  max-width: 100%;
+}
+
+/* полноэкранные экраны и листы не должны таскаться вбок за краем контента */
+.fs-screen,
+.group-screen,
+.detail-backdrop,
+.detail-sheet {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
