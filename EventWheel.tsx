@@ -4,10 +4,19 @@
  * на каждом кадре: он обновляется только когда в центр приезжает новая карточка.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { play, tap, tick, WAVE } from './haptics';
 import './wheel.css';
 
 const SLOTS = [-4, -3, -2, -1, 0, 1, 2, 3, 4]; // с запасом по краям на быструю прокрутку
 const TICK = 11; // px между делениями шкалы
+
+/* вытягивание карточки вниз → «Все события» */
+const PULL_AT = 92; // сколько px пальцем нужно вытянуть
+const PULL_MAX = 150; // предел сопротивления: дальше карточка почти не едет
+const rubber = (raw: number) => PULL_MAX * (1 - Math.exp(-raw / PULL_MAX));
+const PULL_VISUAL = rubber(PULL_AT);
+const WAVE_LAG = 55; // мс запаздывания на каждую карточку от центра — бежит волна
 
 type Item = { id: string; title: string };
 
@@ -19,21 +28,17 @@ const mod = (value: number, n: number) => ((value % n) + n) % n;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function haptic() {
-  const tg = (window as unknown as {
-    Telegram?: { WebApp?: { HapticFeedback?: { selectionChanged?: () => void } } };
-  }).Telegram?.WebApp;
-  tg?.HapticFeedback?.selectionChanged?.();
-}
-
 export function EventWheel<T extends Item>({
   events,
   onOpen,
+  onPull,
   renderCard,
 }: {
   events: T[];
   /** card — нажатая карточка: из неё разворачивается экран события. */
   onOpen: (id: string, card: HTMLElement) => void;
+  /** Текущую карточку потянули вниз и отпустили — открыть список всех событий. */
+  onPull?: () => void;
   renderCard: (event: T) => ReactNode;
 }) {
   const count = events.length;
@@ -44,8 +49,25 @@ export function EventWheel<T extends Item>({
   const pos = useRef(played || reduced() || count < 2 ? startIndex : startIndex - 4);
   const anim = useRef<{ to: number; tau: number; done?: () => void } | null>(null);
   const raf = useRef(0);
-  const drag = useRef<{ x: number; y: number; p: number; locked: boolean; s: [number, number][] } | null>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    p: number;
+    locked: boolean;
+    s: [number, number][];
+    axis: 'y' | null;
+    pull: boolean;
+    step: number;
+    lastY: number;
+    ys: [number, number][];
+  } | null>(null);
   const skipClick = useRef(false);
+  const wheelRef = useRef<HTMLDivElement>(null);
+  const pull = useRef(0); // px, на которые карточка уже опущена
+  const pullRaw = useRef(0); // px пальца
+  const pullRaf = useRef(0);
+  const trail = useRef<[number, number][]>([]); // след опускания по времени: из него считается волна
+  const fling = useRef(0);
   const [center, setCenter] = useState(Math.round(pos.current));
 
   const cardWidth = () => (stageRef.current?.querySelector<HTMLElement>('.wheel-card')?.offsetWidth || 220);
@@ -87,6 +109,16 @@ export function EventWheel<T extends Item>({
     if (!stage) return;
     const width = cardWidth();
     const radius = width * 3.15;
+    const progress = clamp(pull.current / PULL_VISUAL, 0, 1);
+    const now = performance.now();
+    const history = trail.current;
+    // опускание в момент now - ms: дальние карточки повторяют движение центральной с запозданием
+    const lagged = (ms: number) => {
+      if (!ms || !history.length) return pull.current;
+      const at = now - ms;
+      for (let i = history.length - 1; i >= 0; i--) if (history[i][0] <= at) return history[i][1];
+      return history[0][1];
+    };
 
     stage.querySelectorAll<HTMLElement>('.wheel-card').forEach((card) => {
       // номер места на колесе абсолютный: пока React не обновил карточки, старые стоят где стояли
@@ -95,10 +127,12 @@ export function EventWheel<T extends Item>({
       const near = Math.max(0, 1 - far);
       const angle = d * 17;
       const rad = (angle * Math.PI) / 180;
+      const drop = lagged(far * WAVE_LAG) * Math.pow(0.62, far);
 
       card.style.transform =
-        `translate3d(${radius * Math.sin(rad)}px, ${radius * (1 - Math.cos(rad)) * 0.8 - 8 * near}px, ${-Math.min(far, 3) * 70}px) ` +
-        `rotateY(${Math.sign(d) * Math.min(far, 1) * 8}deg) rotateZ(${angle * 0.8}deg) scale(${1 - Math.min(far, 2) * 0.07})`;
+        `translate3d(${radius * Math.sin(rad)}px, ${radius * (1 - Math.cos(rad)) * 0.8 - 8 * near + drop}px, ${-Math.min(far, 3) * 70}px) ` +
+        `rotateY(${Math.sign(d) * Math.min(far, 1) * 8}deg) rotateZ(${angle * 0.8}deg) ` +
+        `scale(${(1 - Math.min(far, 2) * 0.07) * (1 - progress * 0.07 * near)})`;
       card.style.opacity = String(clamp(3.4 - far, 0, 1));
       card.style.visibility = far > 3.4 ? 'hidden' : 'visible';
       card.style.zIndex = String(100 - Math.round(far * 10));
@@ -106,6 +140,13 @@ export function EventWheel<T extends Item>({
     });
 
     paintRuler();
+
+    const wheel = wheelRef.current;
+    if (wheel) {
+      wheel.style.setProperty('--pull', progress.toFixed(3));
+      const armed = pullRaw.current >= PULL_AT;
+      if ((wheel.dataset.armed === 'true') !== armed) wheel.dataset.armed = String(armed);
+    }
   };
 
   /* когда в центр приезжает другая карточка — обновляем содержимое слотов */
@@ -113,7 +154,7 @@ export function EventWheel<T extends Item>({
     paint();
     const next = Math.round(pos.current);
     setCenter((prev) => {
-      if (prev !== next) haptic();
+      if (prev !== next) tick();
       return next;
     });
   };
@@ -161,6 +202,8 @@ export function EventWheel<T extends Item>({
     window.addEventListener('resize', paint);
     return () => {
       stop();
+      cancelAnimationFrame(pullRaf.current);
+      cancelAnimationFrame(fling.current);
       window.removeEventListener('resize', paint);
     };
   }, []);
@@ -169,12 +212,109 @@ export function EventWheel<T extends Item>({
     if (count) lastId = events[mod(center, count)].id;
   }, [center, count, events]);
 
+  const pushTrail = () => {
+    const now = performance.now();
+    const list = trail.current;
+    list.push([now, pull.current]);
+    while (list.length > 48 || (list.length > 2 && now - list[0][0] > 700)) list.shift();
+  };
+
+  /* карточка возвращается пружиной с перелётом; соседние карточки повторяют её с запозданием — получается волна */
+  const springBack = (velocity: number) => {
+    cancelAnimationFrame(pullRaf.current);
+    pullRaw.current = 0;
+
+    if (reduced()) {
+      pull.current = 0;
+      pushTrail();
+      paint();
+      return;
+    }
+
+    let v = velocity;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      v += (-230 * pull.current - 15 * v) * dt;
+      pull.current += v * dt;
+
+      if (Math.abs(pull.current) < 0.15 && Math.abs(v) < 4) {
+        pull.current = 0;
+        pushTrail();
+        paint();
+        return;
+      }
+      pushTrail();
+      paint();
+      pullRaf.current = requestAnimationFrame(step);
+    };
+    pullRaf.current = requestAnimationFrame(step);
+  };
+
+  const pullTo = (raw: number, g: NonNullable<typeof drag.current>) => {
+    pullRaw.current = raw;
+    pull.current = rubber(raw);
+    pushTrail();
+
+    // нарастающая «лесенка» отклика: чем ближе к порогу, тем плотнее удар
+    const stepNow = Math.floor(clamp(raw / PULL_AT, 0, 1) * 6);
+    if (stepNow !== g.step) {
+      if (stepNow > g.step) tap(stepNow >= 6 ? 'heavy' : stepNow >= 5 ? 'medium' : stepNow >= 3 ? 'light' : 'soft');
+      else tap('soft');
+      g.step = stepNow;
+    }
+    paint();
+  };
+
+  const releasePull = (g: NonNullable<typeof drag.current>) => {
+    const sample = g.ys.find((item) => performance.now() - item[0] < 90);
+    const speed = sample ? (g.lastY - sample[1]) / Math.max(8, performance.now() - sample[0]) : 0; // px/мс вниз
+    const commit = pullRaw.current >= PULL_AT || (speed > 1.1 && pullRaw.current > 28);
+
+    if (commit && onPull) {
+      play(WAVE);
+      onPull();
+      springBack(520);
+    } else {
+      if (pullRaw.current > 14) tap('soft');
+      springBack(0);
+    }
+  };
+
+  /* касание на колесе, но не на пул-жесте: листаем страницу сами (на сцене touch-action: none) */
+  const flingPage = (velocity: number) => {
+    cancelAnimationFrame(fling.current);
+    let v = velocity;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(32, now - last);
+      last = now;
+      window.scrollBy(0, v * dt);
+      v *= Math.pow(0.992, dt);
+      if (Math.abs(v) > 0.03) fling.current = requestAnimationFrame(step);
+    };
+    if (Math.abs(v) > 0.2) fling.current = requestAnimationFrame(step);
+  };
+
   const down = (event: React.PointerEvent) => {
-    if (event.button > 0 || count < 2) return;
+    if (event.button > 0) return;
+    cancelAnimationFrame(fling.current);
     // касание по крутящемуся колесу только останавливает его, как на iPhone
     skipClick.current = Boolean(anim.current) && Math.abs((anim.current?.to ?? 0) - pos.current) > 0.35;
     stop();
-    drag.current = { x: event.clientX, y: event.clientY, p: pos.current, locked: false, s: [[performance.now(), event.clientX]] };
+    drag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      p: pos.current,
+      locked: false,
+      s: [[performance.now(), event.clientX]],
+      axis: null,
+      pull: false,
+      step: 0,
+      lastY: event.clientY,
+      ys: [[performance.now(), event.clientY]],
+    };
   };
 
   const move = (event: React.PointerEvent<HTMLElement>) => {
@@ -182,9 +322,36 @@ export function EventWheel<T extends Item>({
     if (!g) return;
     const dx = event.clientX - g.x;
     const dy = event.clientY - g.y;
+    const onStage = event.currentTarget === stageRef.current;
+
+    if (g.axis === 'y') {
+      const now = performance.now();
+      g.ys.push([now, event.clientY]);
+      if (g.ys.length > 6) g.ys.shift();
+
+      if (g.pull) {
+        pullTo(Math.max(0, dy - 8), g);
+      } else {
+        window.scrollBy(0, g.lastY - event.clientY);
+      }
+      g.lastY = event.clientY;
+      return;
+    }
 
     if (!g.locked) {
-      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
+      if (onStage && Math.abs(dy) >= 8 && Math.abs(dy) > Math.abs(dx)) {
+        g.axis = 'y';
+        g.pull = dy > 0 && window.scrollY <= 1 && Math.abs(pull.current) < 2 && Boolean(onPull);
+        skipClick.current = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        if (g.pull) {
+          cancelAnimationFrame(pullRaf.current);
+          pullTo(Math.max(0, dy - 8), g);
+        }
+        g.lastY = event.clientY;
+        return;
+      }
+      if (count < 2 || Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
       g.locked = true;
       skipClick.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -201,6 +368,17 @@ export function EventWheel<T extends Item>({
     const g = drag.current;
     if (!g) return;
     drag.current = null;
+
+    if (g.axis === 'y') {
+      if (g.pull) {
+        releasePull(g);
+      } else {
+        const sample = g.ys.find((item) => performance.now() - item[0] < 90);
+        const speed = sample ? (sample[1] - g.lastY) / Math.max(8, performance.now() - sample[0]) : 0;
+        flingPage(speed);
+      }
+      return;
+    }
 
     if (!g.locked) {
       go(Math.round(pos.current));
@@ -231,12 +409,18 @@ export function EventWheel<T extends Item>({
   if (!count) return null;
 
   return (
-    <div className="wheel" data-no-tab-swipe data-no-back-swipe>
+    <div className="wheel" ref={wheelRef} data-no-tab-swipe data-no-back-swipe>
       <div
         className="wheel-stage"
         ref={stageRef}
         {...gestures}
         onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' && onPull) {
+            event.preventDefault();
+            play(WAVE);
+            onPull();
+            return;
+          }
           if (count < 2 || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
           event.preventDefault();
           go(Math.round(anim.current?.to ?? pos.current) + (event.key === 'ArrowRight' ? 1 : -1));
@@ -268,6 +452,16 @@ export function EventWheel<T extends Item>({
       </div>
 
       {count > 1 && <canvas className="wheel-ruler" ref={rulerRef} aria-hidden="true" {...gestures} />}
+
+      {onPull && (
+        <div className="wheel-hint" aria-hidden="true">
+          <span className="wh-idle">
+            <ChevronDown size={15} />
+            Потяни карточку вниз — все события
+          </span>
+          <span className="wh-go">Отпусти</span>
+        </div>
+      )}
     </div>
   );
 }
