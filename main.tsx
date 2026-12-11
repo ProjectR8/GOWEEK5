@@ -3,4 +3,8 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './style.css';
 import './aurora/index.css';
+import './touchGuard.css';
+import { installTouchGuard } from './touchGuard';
+
+installTouchGuard();
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
