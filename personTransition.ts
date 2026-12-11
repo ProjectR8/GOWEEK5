@@ -90,6 +90,10 @@ export function expandPersonPage(card: HTMLElement | null) {
   if (!snap) return;
 
   page.style.animation = 'none';
+  // у макета с баннером есть свои CSS-анимации появления (pf-portrait, pf-text): они длиннее
+  // нашей и дёргали фото уже после раскрытия — разворачиванием управляем только отсюда
+  cover.style.animation = 'none';
+  page.querySelector<HTMLElement>('.fs-card')?.style.setProperty('animation', 'none');
   page.scrollTop = 0;
   const from = frames(page, cover, snap);
   const options = { duration: 580, easing: EASE };
