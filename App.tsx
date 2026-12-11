@@ -22,7 +22,7 @@ import { PopMenu } from './PopMenu';
 import './eventUi.css';
 import { EventIcon } from './EventIcon';
 import { collapseEventPage, expandEventPage } from './eventTransition';
-import { collapsePersonPage, expandPersonPage } from './personTransition';
+import { collapsePersonPage, expandPersonPage, recentTapOrigin } from './personTransition';
 import { playEventsSheetIn } from './sheetTransition';
 import { INTRO, play, SPLASH, WAVE } from './haptics';
 import { flushSync } from 'react-dom';
@@ -3051,14 +3051,17 @@ export default function App() {
       return;
     }
 
-    // из карточки анкета разворачивается, как событие из колеса
-    if (origin) {
+    // из карточки анкета разворачивается, как событие из колеса; открыли из чата,
+    // списка участников или «Сохранённых» — разворачиваем из того, по чему нажали
+    const from = origin ?? recentTapOrigin();
+
+    if (from) {
       flushSync(() => setDetail({ type: 'person', uid }));
     } else {
       setDetail({ type: 'person', uid });
     }
 
-    expandPersonPage(origin ?? null);
+    expandPersonPage(from);
 
     if (!savedLoadedRef.current && authStatus === 'signed-in') void loadSaved();
 
@@ -5356,7 +5359,7 @@ export default function App() {
 
       {detail?.type === 'person' && detailPerson && (
         <div
-          className={`fs-screen person-screen${detailPerson.prime?.banner ? ' has-banner' : ''}`}
+          className="fs-screen person-screen has-banner"
           role="dialog"
           aria-modal="true"
           data-ptheme={detailPerson.prime?.theme}
@@ -5371,13 +5374,15 @@ export default function App() {
 
           <div className="fs-inner">
             <div className="fs-hero">
-              {detailPerson.prime?.banner && (
+              {detailPerson.prime?.banner ? (
                 <div className="fs-banner-bg">
                   <ProfileBanner
                     banner={detailPerson.prime.banner}
                     decor={detailPerson.prime.decor}
                   />
                 </div>
+              ) : (
+                <div className="fs-banner-bg fs-banner-default" aria-hidden="true" />
               )}
 
               <div className="fs-gallery">
