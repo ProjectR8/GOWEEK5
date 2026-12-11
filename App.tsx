@@ -22,6 +22,9 @@ import { PopMenu } from './PopMenu';
 import './eventUi.css';
 import { EventIcon } from './EventIcon';
 import { collapseEventPage, expandEventPage } from './eventTransition';
+import { collapsePersonPage, expandPersonPage } from './personTransition';
+import { playEventsSheetIn } from './sheetTransition';
+import { INTRO, play, SPLASH, WAVE } from './haptics';
 import { flushSync } from 'react-dom';
 import { readStartParam, shareLink, type ShareKind } from './shareLinks';
 import {
@@ -1140,6 +1143,9 @@ function Splash({
   error: string;
   onRetry: () => void;
 }) {
+  // сердцебиение под появление логотипа и слов GO. MEET. CONNECT.
+  useEffect(() => play(SPLASH), []);
+
   return (
     <div className="splash" role="status" aria-live="polite">
       <div className="splash-orb" />
@@ -1269,6 +1275,8 @@ function ConfirmDialog({
 }
 
 function Intro({ onDone }: { onDone: () => void }) {
+  useEffect(() => play(INTRO), []);
+
   return (
     <div className="intro">
       <div className="intro-bg" />
@@ -1307,7 +1315,13 @@ function Intro({ onDone }: { onDone: () => void }) {
         <AvatarStack count={3} />
       </div>
 
-      <button className="intro-cta" onClick={onDone}>
+      <button
+        className="intro-cta"
+        onClick={() => {
+          play(WAVE);
+          onDone();
+        }}
+      >
         Присоединиться к GO
       </button>
     </div>
@@ -2307,7 +2321,7 @@ export default function App() {
     if (!moved.current && currentPerson && !swipeLock) {
       startX.current = 0;
       applyDrag(0, true);
-      openPerson(currentPerson.uid);
+      openPerson(currentPerson.uid, cardRef.current);
       return;
     }
 
@@ -3028,7 +3042,7 @@ export default function App() {
     }
   };
 
-  const openPerson = (uid: string) => {
+  const openPerson = (uid: string, origin?: HTMLElement | null) => {
     // Свою анкету открываем во вкладке «Профиль».
     if (uid === profile?.uid) {
       setGroupId(null);
@@ -3037,10 +3051,14 @@ export default function App() {
       return;
     }
 
-    setDetail({
-      type: 'person',
-      uid,
-    });
+    // из карточки анкета разворачивается, как событие из колеса
+    if (origin) {
+      flushSync(() => setDetail({ type: 'person', uid }));
+    } else {
+      setDetail({ type: 'person', uid });
+    }
+
+    expandPersonPage(origin ?? null);
 
     if (!savedLoadedRef.current && authStatus === 'signed-in') void loadSaved();
 
@@ -3101,6 +3119,12 @@ export default function App() {
   const openEventFromWheel = (id: string, card: HTMLElement) => {
     flushSync(() => openEvent(id));
     expandEventPage(card);
+  };
+
+  // карточку на колесе потянули вниз: лист «Все события» выезжает снизу
+  const openEventsFromPull = () => {
+    flushSync(() => setEventsOpen(true));
+    playEventsSheetIn();
   };
 
   const openClub = (id: string) => {
@@ -3448,6 +3472,7 @@ export default function App() {
               key={eventFilter}
               events={wheelEvents}
               onOpen={openEventFromWheel}
+              onPull={openEventsFromPull}
               renderCard={(event) => (
                 <>
                   <CoverArt url={event.coverUrl} category={event.category} icon />
@@ -3465,12 +3490,15 @@ export default function App() {
               )}
             />
 
-            <div className="wheel-all">
-              <button className="text-button" onClick={() => setEventsOpen(true)}>
-                <CalendarDays size={15} />
-                Все события
-              </button>
-            </div>
+            {/* когда колеса нет (событий нет), список всё равно доступен кнопкой */}
+            {wheelEvents.length === 0 && (
+              <div className="wheel-all">
+                <button className="text-button" onClick={() => setEventsOpen(true)}>
+                  <CalendarDays size={15} />
+                  Все события
+                </button>
+              </div>
+            )}
 
             <div className="home-quick">
               <button
@@ -3580,7 +3608,7 @@ export default function App() {
                     >
                       <span
                         className={`mini-avatar ${person.color}${frameClass(person.prime)}`}
-                        onClick={() => openPerson(person.uid)}
+                        onClick={(event) => openPerson(person.uid, event.currentTarget)}
                         role="button"
                         tabIndex={0}
                       >
@@ -3593,7 +3621,12 @@ export default function App() {
 
                       <span
                         className="match-person-info"
-                        onClick={() => openPerson(person.uid)}
+                        onClick={(event) =>
+                          openPerson(
+                            person.uid,
+                            event.currentTarget.closest('.mini-person')?.querySelector<HTMLElement>('.mini-avatar')
+                          )
+                        }
                         role="button"
                         tabIndex={0}
                       >
@@ -3824,7 +3857,9 @@ export default function App() {
                     <button
                       className="gallery-card"
                       key={person.uid}
-                      onClick={() => openPerson(person.uid)}
+                      onClick={(event) =>
+                        openPerson(person.uid, event.currentTarget.querySelector<HTMLElement>('.gallery-photo'))
+                      }
                     >
                       <span className={`gallery-photo ${person.color}`}>
                         {person.photoUrl ? (
@@ -5328,7 +5363,7 @@ export default function App() {
         >
           <button
             className="fs-back"
-            onClick={() => setDetail(null)}
+            onClick={() => collapsePersonPage(() => setDetail(null))}
             aria-label="Назад"
           >
             <ChevronLeft size={22} />
@@ -5537,7 +5572,7 @@ export default function App() {
           onClick={() => setEventsOpen(false)}
         >
           <section
-            className="detail-sheet"
+            className="detail-sheet events-sheet"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="detail-handle" />
