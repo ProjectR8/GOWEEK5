@@ -1,27 +1,5 @@
 /* Экран события: верхние кнопки, меню и нижняя панель */
-.app-shell .event-page .ep-btn {
-  width: 46px;
-  height: 46px;
-  border: 1px solid rgba(255, 255, 255, .2);
-  border-radius: 17px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, .06) 45%, rgba(20, 12, 52, .5));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 10px 24px rgba(8, 4, 28, .38);
-  -webkit-backdrop-filter: blur(18px) saturate(1.7);
-  backdrop-filter: blur(18px) saturate(1.7);
-  color: #fff;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform .5s cubic-bezier(.3, 1.8, .4, 1), box-shadow .3s, background-color .3s;
-}
-
-.app-shell .event-page .ep-btn:active {
-  transform: scale(.84);
-  background-color: rgba(152, 116, 245, .55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 0 0 7px rgba(187, 161, 255, .22);
-  transition-duration: .08s;
-}
-
-.app-shell .event-page .ep-btn svg { transition: transform .45s cubic-bezier(.3, 1.8, .4, 1); }
-.app-shell .event-page .ep-btn:active svg { transform: scale(1.14); }
+/* кнопки экрана события — общий «жидкий» материал, см. блок внизу файла */
 .app-shell .event-page .ep-btn[aria-expanded='true'] { background-color: rgba(152, 116, 245, .6); }
 .app-shell .event-page .ep-btn[aria-expanded='true'] svg { transform: rotate(90deg); }
 
@@ -64,30 +42,147 @@
   .pop-backdrop, .app-shell .event-page .pop-menu { animation: none; }
 }
 
-/* Анкета: те же кнопки и отклик на нажатие, что и на экране события */
-.app-shell .person-screen .fs-back {
-  width: 46px;
-  height: 46px;
+/* ======================================================================
+   Жидкое стекло — тот же материал, что у нижней навигации и центральной
+   кнопки: «назад» / «поделиться» / «ещё» на событии, клубе и анкете
+   и нижняя панель анкеты (без подложки, кнопки парят).
+   ====================================================================== */
+.app-shell .event-page .ep-btn,
+.app-shell .club-screen .fs-back,
+.app-shell .person-screen .fs-back,
+.app-shell .person-screen .fs-actions .ghost {
+  --lg-size: 46px;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  width: var(--lg-size);
+  height: var(--lg-size);
+  min-height: 0;
+  padding: 0;
   border: 1px solid rgba(255, 255, 255, .2);
-  border-radius: 17px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, .06) 45%, rgba(20, 12, 52, .5));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 10px 24px rgba(8, 4, 28, .38);
-  -webkit-backdrop-filter: blur(18px) saturate(1.7);
-  backdrop-filter: blur(18px) saturate(1.7);
+  border-radius: 50%;
   color: #fff;
+  background:
+    radial-gradient(90% 70% at 30% 6%, rgba(255, 255, 255, .3), transparent 62%),
+    linear-gradient(165deg, rgba(255, 255, 255, .16), rgba(187, 161, 255, .1) 50%, rgba(32, 22, 77, .4));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -8px 14px rgba(88, 53, 184, .22), 0 8px 22px rgba(6, 4, 24, .42);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  backdrop-filter: blur(20px) saturate(1.7);
   -webkit-tap-highlight-color: transparent;
-  transition: transform .5s cubic-bezier(.3, 1.8, .4, 1), box-shadow .3s, background-color .3s;
+  cursor: pointer;
+  transition: transform .5s cubic-bezier(.3, 1.8, .4, 1), box-shadow .3s, filter .2s;
 }
 
-.app-shell .person-screen .fs-back:active {
-  transform: scale(.84);
-  background-color: rgba(152, 116, 245, .55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 0 0 7px rgba(187, 161, 255, .22);
+.app-shell .event-page .ep-btn,
+.app-shell .person-screen .fs-actions .ghost { position: relative; }
+
+/* блик, пробегающий по стеклу при нажатии */
+.app-shell .event-page .ep-btn::after,
+.app-shell .club-screen .fs-back::after,
+.app-shell .person-screen .fs-back::after,
+.app-shell .person-screen .fs-actions .ghost::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -70%;
+  width: 55%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent);
+  transform: translateX(0) skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-shell .event-page .ep-btn:active,
+.app-shell .club-screen .fs-back:active,
+.app-shell .person-screen .fs-back:active,
+.app-shell .person-screen .fs-actions .ghost:active:not(:disabled) {
+  transform: scale(.86);
+  filter: brightness(1.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -8px 14px rgba(88, 53, 184, .3), 0 0 0 6px rgba(187, 161, 255, .2), 0 8px 22px rgba(6, 4, 24, .42);
   transition-duration: .08s;
 }
 
-.app-shell .person-screen .fs-back svg { transition: transform .45s cubic-bezier(.3, 1.8, .4, 1); }
+.app-shell .event-page .ep-btn:active::after,
+.app-shell .club-screen .fs-back:active::after,
+.app-shell .person-screen .fs-back:active::after,
+.app-shell .person-screen .fs-actions .ghost:active::after {
+  opacity: 1;
+  transform: translateX(340%) skewX(-18deg);
+  transition: transform .55s ease, opacity .55s ease;
+}
+
+.app-shell .event-page .ep-btn svg,
+.app-shell .club-screen .fs-back svg,
+.app-shell .person-screen .fs-back svg,
+.app-shell .person-screen .fs-actions .ghost svg {
+  position: relative;
+  transition: transform .45s cubic-bezier(.3, 1.8, .4, 1);
+}
+
+.app-shell .event-page .ep-btn:active svg { transform: scale(1.14); }
+.app-shell .club-screen .fs-back:active svg,
 .app-shell .person-screen .fs-back:active svg { transform: translateX(-2px) scale(1.14); }
 
-.app-shell .person-screen .fs-actions button { transition: transform .45s cubic-bezier(.3, 1.8, .4, 1), filter .2s, background-color .3s; }
-.app-shell .person-screen .fs-actions button:active:not(:disabled) { transform: scale(.93); filter: brightness(1.18); transition-duration: .08s; }
+/* ---------- нижняя панель анкеты: без подложки, кнопки парят ---------- */
+.app-shell .person-screen .fs-actions {
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px calc(14px + var(--sab, 0px));
+  border-top: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.app-shell .person-screen .fs-actions > * { pointer-events: auto; }
+.app-shell .person-screen .fs-inner { padding-bottom: calc(118px + var(--sab, 0px)); }
+
+.app-shell .person-screen .fs-actions .ghost { --lg-size: 54px; flex: 0 0 54px; }
+.app-shell .person-screen .fs-actions .ghost svg { width: 22px; height: 22px; stroke-width: 2; }
+.app-shell .person-screen .fs-actions .ghost[aria-label='Пропустить'] { color: #ffc4d9; }
+.app-shell .person-screen .fs-actions .ghost.bookmark-on {
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 0 22px rgba(152, 116, 245, .6), 0 8px 22px rgba(6, 4, 24, .42);
+}
+
+/* главная кнопка — как центральная кнопка меню: стеклянная лавандовая капля со свечением */
+.app-shell .person-screen .fs-actions .primary {
+  min-height: 54px;
+  padding: 0 20px;
+  border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.14;
+  text-align: center;
+  text-wrap: balance;
+  background:
+    radial-gradient(70% 55% at 35% 12%, rgba(255, 255, 255, .55), transparent 62%),
+    radial-gradient(80% 90% at 75% 110%, rgba(229, 160, 212, .5), transparent 65%),
+    linear-gradient(160deg, rgba(187, 161, 255, .62), rgba(88, 53, 184, .5));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -6px 14px rgba(88, 53, 184, .5), 0 0 0 4px rgba(152, 116, 245, .12), 0 8px 22px rgba(88, 53, 184, .55), 0 0 26px rgba(152, 116, 245, .4);
+  transition: transform .45s cubic-bezier(.3, 1.8, .4, 1), filter .2s;
+}
+.app-shell .person-screen .fs-actions .primary:active:not(:disabled) { transform: scale(.94); filter: brightness(1.15); transition-duration: .08s; }
+.app-shell .person-screen .fs-actions .primary:disabled { opacity: .55; }
+
+.lite .app-shell .event-page .ep-btn, .lite .app-shell .club-screen .fs-back,
+.lite .app-shell .person-screen .fs-back, .lite .app-shell .person-screen .fs-actions .ghost {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.lite .app-shell .person-screen .fs-actions { background: none; }
+
+/* анкета без баннера: тот же макет, фон — мягкое «небо» Aurora */
+.person-screen.has-banner .fs-banner-default {
+  background:
+    radial-gradient(60% 90% at 85% 10%, rgba(242, 165, 160, .5), transparent 70%),
+    radial-gradient(70% 100% at 10% 20%, rgba(152, 116, 245, .7), transparent 70%),
+    radial-gradient(40% 60% at 55% 0%, rgba(215, 197, 255, .35), transparent 70%),
+    linear-gradient(180deg, #2a1a6e, #171244);
+  animation: pf-sky 1.1s var(--ease, cubic-bezier(.22, 1, .28, 1)) both;
+}
