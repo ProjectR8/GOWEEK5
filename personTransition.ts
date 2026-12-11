@@ -7,6 +7,13 @@ import { play, RIPPLE, tap } from './haptics';
 let source: HTMLElement | null = null;
 let busy = false;
 
+type Box = { left: number; top: number; right: number; bottom: number; width: number; height: number };
+type Snap = { rect: Box; radius: number };
+
+/** Последнее нажатие: из чего разворачивать анкету, если её открыли не с карточки (чат, «Сохранённые», участники…). */
+let tapped: { el: HTMLElement; snap: Snap; at: number } | null = null;
+const ORIGIN = '.gallery-photo, img, [class*="avatar"], button, [role="button"], a';
+
 const FULL = 'inset(0px 0px 0px 0px round 0px)';
 const EASE = 'cubic-bezier(.22,1,.28,1)';
 const PAGE = '.person-screen';
@@ -21,12 +28,39 @@ function radiusOf(card: HTMLElement, rect: DOMRect) {
   return Math.max(0, Math.round(px));
 }
 
-function frames(page: HTMLElement, cover: HTMLElement, card: HTMLElement) {
+function snapOf(card: HTMLElement): Snap {
   const r = card.getBoundingClientRect();
+  return {
+    rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height },
+    radius: radiusOf(card, r),
+  };
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      const el = target.closest<HTMLElement>(ORIGIN) ?? target;
+      tapped = { el, snap: snapOf(el), at: performance.now() };
+    },
+    { capture: true, passive: true },
+  );
+}
+
+/** Элемент, по которому только что нажали (≤1.5 с назад), — стартовая точка для анимации анкеты. */
+export function recentTapOrigin(): HTMLElement | null {
+  if (!tapped || performance.now() - tapped.at > 1500) return null;
+  return tapped.el;
+}
+
+function frames(page: HTMLElement, cover: HTMLElement, snap: Snap) {
+  const r = snap.rect;
   const p = page.getBoundingClientRect();
   const c = cover.getBoundingClientRect();
   const scale = Math.max(r.width / c.width, r.height / c.height);
-  const radius = radiusOf(card, r);
+  const radius = snap.radius;
 
   return {
     clip: `inset(${r.top - p.top}px ${p.right - r.right}px ${p.bottom - r.bottom}px ${r.left - p.left}px round ${radius}px)`,
@@ -51,9 +85,13 @@ export function expandPersonPage(card: HTMLElement | null) {
   const { cover, back, actions, veils, rows } = parts(page);
   if (!cover) return;
 
+  // карточка могла исчезнуть при открытии (закрылся лист «Сохранённые») — берём снимок в момент нажатия
+  const snap = card.isConnected ? snapOf(card) : tapped && tapped.el === card ? tapped.snap : null;
+  if (!snap) return;
+
   page.style.animation = 'none';
   page.scrollTop = 0;
-  const from = frames(page, cover, card);
+  const from = frames(page, cover, snap);
   const options = { duration: 580, easing: EASE };
 
   play(RIPPLE);
@@ -74,14 +112,17 @@ export function expandPersonPage(card: HTMLElement | null) {
     { duration: 520, delay: 240, easing: 'cubic-bezier(.3,1.6,.4,1)', fill: 'backwards' },
   );
 
-  // у нижней панели есть translateX(-50%) — его надо сохранить в кадрах
-  actions?.animate(
-    [
-      { opacity: 0, transform: 'translateX(-50%) translateY(100%)' },
-      { opacity: 1, transform: 'translateX(-50%) translateY(0)' },
-    ],
-    { duration: 560, delay: 260, easing: 'cubic-bezier(.3,1.25,.4,1)', fill: 'backwards' },
-  );
+  // у панели нет подложки: кнопки по очереди всплывают снизу, как плавающие стеклянные капли
+  actions &&
+    Array.from(actions.children).forEach((button, index) => {
+      (button as HTMLElement).animate(
+        [
+          { opacity: 0, transform: 'translateY(46px) scale(.55)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 600, delay: 300 + index * 70, easing: 'cubic-bezier(.3,1.5,.4,1)', fill: 'backwards' },
+      );
+    });
 }
 
 /** done() вызывается, когда экран сложился (или сразу, если открывали не из карточки). */
@@ -97,7 +138,7 @@ export function collapsePersonPage(done: () => void) {
   }
 
   const { cover, back, actions, veils, rows } = parts(page);
-  const target = card?.isConnected && cover ? frames(page, cover, card) : null;
+  const target = card?.isConnected && cover ? frames(page, cover, snapOf(card)) : null;
 
   busy = true;
   page.scrollTop = 0;
