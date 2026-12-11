@@ -1,7 +1,7 @@
 import { plural } from './format';
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Footprints, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home, ImagePlus, PackageSearch
+  ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home, ImagePlus, PackageSearch
 } from 'lucide-react';
 import { AuroraBackground } from './aurora/AuroraBackground';
 import { GlassIconButton } from './aurora/ui';
@@ -16,6 +16,8 @@ import { authenticateTelegram } from './telegramAuth';
 import { APP_LINKS } from './links';
 import LogoMark from './LogoMark';
 import { EventWheel } from './EventWheel';
+import { WalkArt, ChatArt } from './HomeTiles';
+import './home.css';
 import { PopMenu } from './PopMenu';
 import './eventUi.css';
 import { EventIcon } from './EventIcon';
@@ -1266,47 +1268,6 @@ function ConfirmDialog({
   );
 }
 
-function EventRow({
-  event,
-  onOpen,
-}: {
-  event: EventItem;
-  onOpen: (id: string) => void;
-}) {
-  return (
-    <button
-      className="event-row"
-      style={{ ['--ev' as string]: artFor(event.category).glow }}
-      onClick={() => onOpen(event.id)}
-    >
-      <span className="event-row-art">
-        <CoverArt url={event.coverUrl} category={event.category} />
-      </span>
-
-      <span className="event-row-body">
-        <b>
-          {event.title}
-          <KindBadge kind={event.kind} />
-        </b>
-
-        <small>
-          <CalendarDays size={12} />
-          {displayDate(event.date)} · {event.time}
-        </small>
-
-        <span className="event-row-people">
-          <AvatarStack count={event.participantCount} />
-          <em>
-            {event.participantCount}/{event.capacity}
-          </em>
-        </span>
-      </span>
-
-      <ChevronRight size={17} />
-    </button>
-  );
-}
-
 function Intro({ onDone }: { onDone: () => void }) {
   return (
     <div className="intro">
@@ -1348,7 +1309,6 @@ function Intro({ onDone }: { onDone: () => void }) {
 
       <button className="intro-cta" onClick={onDone}>
         Присоединиться к GO
-        <ArrowRight size={18} />
       </button>
     </div>
   );
@@ -1495,14 +1455,6 @@ export default function App() {
     }))
     .sort((a, b) => b.score - a.score)
     .map((item) => item.person);
-
-  const matchLine = (person: Person) => {
-    const match = scorePerson(profile, person);
-
-    return match.shared.length
-      ? `Общее: ${match.shared.slice(0, 2).join(', ')}`
-      : person.interests[0] || 'Новые знакомства';
-  };
 
   const upcomingEvents: EventItem[] = events
     .filter((event) => isUpcoming(event.date))
@@ -3268,17 +3220,6 @@ export default function App() {
     : [];
 
   const wheelEvents = filteredEvents.slice(0, 10);
-  const listEvents = filteredEvents.slice(10, 18);
-
-  const eventFilters = [
-    ['all', 'Все'],
-    ['gather', 'GO-СБОР'],
-    ['drop', 'GO-ДРОП'],
-    ['near', 'Рядом'],
-    ['you', 'Для тебя'],
-    ['today', 'Сегодня'],
-    ['week', '7 дней'],
-  ] as const;
 
   const detailMatch = detailPerson
     ? scorePerson(profile, detailPerson)
@@ -3500,8 +3441,6 @@ export default function App() {
                     Так мы подберём людей и события по интересам и возрасту
                   </small>
                 </span>
-
-                <ChevronRight size={18} />
               </button>
             )}
 
@@ -3526,156 +3465,34 @@ export default function App() {
               )}
             />
 
-            <div className="chip-row chip-scroll">
-              {eventFilters.map(([id, label]) => (
-                <button
-                  key={id}
-                  className={`chip ${eventFilter === id ? 'on' : ''}`}
-                  onClick={() => setEventFilter(id)}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="wheel-all">
+              <button className="text-button" onClick={() => setEventsOpen(true)}>
+                <CalendarDays size={15} />
+                Все события
+              </button>
             </div>
 
-            {filteredEvents.length > 0 ? (
-              listEvents.length === 0 ? (
-                <div className="wheel-all">
-                  <button className="text-button" onClick={() => setEventsOpen(true)}>
-                    Все события
-                    <ArrowRight size={14} />
-                  </button>
-                </div>
-              ) : (
-                <section className="section">
-                  <div className="section-heading">
-                    <h2>Рядом с тобой</h2>
-
-                    <button
-                      className="text-button"
-                      onClick={() => setEventsOpen(true)}
-                    >
-                      Все
-                      <ArrowRight size={14} />
-                    </button>
-                  </div>
-
-                  <div className="event-list">
-                    {listEvents.map((event) => (
-                      <EventRow
-                        key={event.id}
-                        event={event}
-                        onOpen={openEvent}
-                      />
-                    ))}
-                  </div>
-                </section>
-              )
-            ) : upcomingEvents.length > 0 ? (
-              <div className="empty-card">
-                <CalendarDays size={26} />
-                <b>По этому фильтру ничего нет</b>
-                <span>Попробуй другой фильтр или покажи все события</span>
-                <button
-                  className="primary"
-                  onClick={() => setEventFilter('all')}
-                >
-                  Показать все
-                </button>
-              </div>
-            ) : (
-              <div className="empty-card">
-                <CalendarDays size={26} />
-                <b>Пока нет событий</b>
-                <span>
-                  Создай первое — другие участники увидят его здесь
-                </span>
-                <button className="primary" onClick={startCreate}>
-                  Создать событие
-                </button>
-              </div>
-            )}
-
-            <button className="walk-banner compact" onClick={openWalk}>
-              <span className="walk-banner-icon">
-                <Footprints size={22} />
-              </span>
-
-              <span>
-                <b>Хочу гулять</b>
-                <small>Узнай, кто ещё сегодня выходит из дома</small>
-              </span>
-
-              <ArrowRight size={18} />
-            </button>
-
-            {authStatus === 'signed-in' && profile && (
+            <div className="home-quick">
               <button
-                className="home-link home-link-wide"
-                onClick={() => setGlobalChatOpen(true)}
+                className="quick-tile quick-walk"
+                onClick={openWalk}
+                aria-label="Хочу гулять"
               >
-                <span className="home-link-icon">
-                  <MessageCircle size={20} />
-                </span>
-
-                <b>Общий чат GO</b>
-                <small>Все участники</small>
+                <WalkArt />
+                <b>Хочу гулять</b>
               </button>
-            )}
 
-            <section className="section">
-              <div className="section-heading">
-                <h2>Люди для тебя</h2>
-
+              {authStatus === 'signed-in' && profile && (
                 <button
-                  className="text-button"
-                  onClick={() => changeTab('people')}
+                  className="quick-tile quick-chat"
+                  onClick={() => setGlobalChatOpen(true)}
+                  aria-label="Глобальный чат"
                 >
-                  Все
-                  <ArrowRight size={14} />
+                  <ChatArt />
+                  <b>Глобальный чат</b>
                 </button>
-              </div>
-
-              <div className="portrait-rail rail">
-                {rankedPeople.slice(0, 8).map((person) => {
-                  const match = scorePerson(profile, person);
-
-                  return (
-                    <button
-                      className="portrait"
-                      key={person.uid}
-                      onClick={() => {
-                        setTab('people');
-                        openPerson(person.uid);
-                      }}
-                    >
-                      <span className={`portrait-photo ${person.color}`}>
-                        {person.photoUrl ? (
-                          <img src={person.photoUrl} alt="" loading="lazy" decoding="async" />
-                        ) : (
-                          <b>{person.initials}</b>
-                        )}
-                      </span>
-
-                      {match.percent > 0 && (
-                        <i className="portrait-pill">{match.percent}%</i>
-                      )}
-
-                      <span className="portrait-info">
-                        <b>{person.name}, {person.age}</b>
-                        <small>{matchLine(person)}</small>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {rankedPeople.length === 0 && (
-                <p className="muted">
-                  Новых анкет пока нет. Загляни позже.
-                </p>
               )}
-            </section>
+            </div>
           </section>
         )}
 
@@ -4556,7 +4373,6 @@ export default function App() {
                     )}
                   </GlassIconButton>
 
-                  <ChevronRight size={18} />
                 </div>
               ))}
 
@@ -4693,7 +4509,6 @@ export default function App() {
                 >
                   <PrimeMark size={16} />
                   <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
-                  <ChevronRight size={18} />
                 </button>
 
                 {authStatus === 'signed-in' && <PassportCard />}
@@ -5366,149 +5181,147 @@ export default function App() {
         </div>
       )}
 
-      {detail?.type === 'club' && (
+      {detail?.type === 'club' && detailClub && (
         <div
-          className="detail-backdrop"
-          onClick={() => setDetail(null)}
+          className="fs-screen club-screen"
+          role="dialog"
+          aria-modal="true"
         >
-          <section
-            className="detail-sheet"
-            onClick={(event) => event.stopPropagation()}
+          <button
+            className="fs-back"
+            onClick={() => setDetail(null)}
+            aria-label="Назад"
           >
-            <div className="detail-handle" />
+            <ChevronLeft size={22} />
+          </button>
 
-            <button
-              className="detail-close"
-              onClick={() => setDetail(null)}
-              aria-label="Закрыть"
-            >
-              <X size={20} />
-            </button>
-
-
-            {detail.type === 'club' && detailClub && (
-              <div className="detail-content club-detail">
+          <div className="fs-inner club-inner">
+            <div className={`club-hero ${detailClub.coverUrl ? 'has-cover' : ''}`}>
+              <div className="club-hero-art">
                 {detailClub.coverUrl ? (
-                  <div className="club-cover">
-                    <CoverArt url={detailClub.coverUrl} category={detailClub.category || ''} />
-                  </div>
+                  <CoverArt url={detailClub.coverUrl} category={detailClub.category || ''} />
                 ) : (
-                  <div className={`community-symbol big ${detailClub.icon}`}>
-                    <ClubIcon id={detailClub.icon} size={28} />
-                  </div>
+                  <>
+                    <i className="club-orb o1" />
+                    <i className="club-orb o2" />
+                    <div className={`community-symbol big ${detailClub.icon}`}>
+                      <ClubIcon id={detailClub.icon} size={34} />
+                    </div>
+                  </>
                 )}
+              </div>
 
-                <div className="eyebrow">
-                  КЛУБ GO
-                </div>
-
+              <div className="club-hero-body">
+                <span className="eyebrow">КЛУБ GO</span>
                 <h1>{detailClub.title}</h1>
+                <span className="club-count">
+                  {Number(clubCounts[detailClub.id] || 0)}{' '}
+                  {plural(Number(clubCounts[detailClub.id] || 0), ['участник', 'участника', 'участников'])}
+                </span>
+              </div>
+            </div>
 
-                <div className="muted">
-                  {Number(clubCounts[detailClub.id] || 0)} участников
-                </div>
+            <div className="club-body">
+              <p className="club-desc">{detailClub.description}</p>
 
-                <p>{detailClub.description}</p>
+              <div className="club-benefits">
+                {detailClub.perks.map((perk) => (
+                  <span key={perk}>
+                    <Check size={15} />
+                    {perk}
+                  </span>
+                ))}
+              </div>
 
-                <div className="club-benefits">
-                  {detailClub.perks.map((perk) => (
-                    <span key={perk}>
-                      <Check size={15} />
-                      {perk}
-                    </span>
+              <h3>События клуба</h3>
+
+              {clubEvents.length > 0 ? (
+                <div className="people-preview">
+                  {clubEvents.slice(0, 4).map((event) => (
+                    <button
+                      className="mini-person"
+                      key={event.id}
+                      onClick={() => openEvent(event.id)}
+                    >
+                      <span className={`mini-avatar event-${event.color}`}>
+                        <CalendarDays size={18} />
+                      </span>
+
+                      <span>
+                        <b>{event.title}</b>
+                        <small>
+                          {displayDate(event.date)} · {event.time} · {event.place}
+                        </small>
+                      </span>
+                    </button>
                   ))}
                 </div>
+              ) : (
+                <p className="muted">
+                  Пока нет событий. Создай первое для этого клуба.
+                </p>
+              )}
 
-                <h3>События клуба</h3>
+              <button
+                className="ig-btn club-create"
+                onClick={() => startEventInClub(detailClub)}
+              >
+                Создать событие в клубе
+              </button>
 
-                {clubEvents.length > 0 ? (
-                  <div className="people-preview">
-                    {clubEvents.slice(0, 4).map((event) => (
-                      <button
-                        className="mini-person"
-                        key={event.id}
-                        onClick={() => openEvent(event.id)}
-                      >
-                        <span className={`mini-avatar event-${event.color}`}>
-                          <CalendarDays size={18} />
-                        </span>
+              {Boolean(profile?.uid) && detailClub.ownerUid === profile?.uid && (
+                <div className="cover-owner-row">
+                  <button
+                    className="ig-btn"
+                    disabled={coverBusy}
+                    onClick={() => {
+                      coverTargetRef.current = { kind: 'club', id: detailClub.id };
+                      coverEditRef.current?.click();
+                    }}
+                  >
+                    {coverBusy
+                      ? 'Загружаем…'
+                      : detailClub.coverUrl ? 'Сменить обложку' : 'Добавить обложку'}
+                  </button>
 
-                        <span>
-                          <b>{event.title}</b>
-                          <small>
-                            {displayDate(event.date)} · {event.time} · {event.place}
-                          </small>
-                        </span>
-
-                        <ChevronRight size={17} />
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="muted">
-                    Пока нет событий. Создай первое для этого клуба.
-                  </p>
-                )}
-
-                <button
-                  className="primary full"
-                  onClick={() => void toggleClub(detailClub.id)}
-                >
-                  {clubJoined.includes(detailClub.id)
-                    ? 'Покинуть клуб'
-                    : 'Вступить в клуб'}
-                </button>
-
-                <button
-                  className="ig-btn"
-                  onClick={() => void share('club', detailClub.id, `Клуб «${detailClub.title}» в GO`)}
-                >
-                  <Share2 size={16} />
-                  Поделиться клубом
-                </button>
-
-                <button
-                  className="ig-btn club-create"
-                  onClick={() => startEventInClub(detailClub)}
-                >
-                  Создать событие в клубе
-                </button>
-
-                {Boolean(profile?.uid) && detailClub.ownerUid === profile?.uid && (
-                  <div className="cover-owner-row">
+                  {detailClub.coverUrl && (
                     <button
                       className="ig-btn"
                       disabled={coverBusy}
-                      onClick={() => {
-                        coverTargetRef.current = { kind: 'club', id: detailClub.id };
-                        coverEditRef.current?.click();
-                      }}
+                      onClick={() => void applyCover('club', detailClub.id, null)}
                     >
-                      {coverBusy
-                        ? 'Загружаем…'
-                        : detailClub.coverUrl ? 'Сменить обложку' : 'Добавить обложку'}
+                      Убрать
                     </button>
+                  )}
+                </div>
+              )}
+            </div>
 
-                    {detailClub.coverUrl && (
-                      <button
-                        className="ig-btn"
-                        disabled={coverBusy}
-                        onClick={() => void applyCover('club', detailClub.id, null)}
-                      >
-                        Убрать
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
+            <div className="club-actions">
+              <button
+                className={`primary club-join${clubJoined.includes(detailClub.id) ? ' is-leave' : ''}`}
+                onClick={() => void toggleClub(detailClub.id)}
+              >
+                {clubJoined.includes(detailClub.id)
+                  ? 'Покинуть клуб'
+                  : 'Вступить в клуб'}
+              </button>
+
+              <button
+                className="club-share"
+                aria-label="Поделиться клубом"
+                onClick={() => void share('club', detailClub.id, `Клуб «${detailClub.title}» в GO`)}
+              >
+                <Share2 size={19} />
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
       {detail?.type === 'person' && detailPerson && (
         <div
-          className="fs-screen person-screen"
+          className={`fs-screen person-screen${detailPerson.prime?.banner ? ' has-banner' : ''}`}
           role="dialog"
           aria-modal="true"
           data-ptheme={detailPerson.prime?.theme}
@@ -5523,6 +5336,15 @@ export default function App() {
 
           <div className="fs-inner">
             <div className="fs-hero">
+              {detailPerson.prime?.banner && (
+                <div className="fs-banner-bg">
+                  <ProfileBanner
+                    banner={detailPerson.prime.banner}
+                    decor={detailPerson.prime.decor}
+                  />
+                </div>
+              )}
+
               <div className="fs-gallery">
                 <div className={`fs-slide ${detailPerson.color}`}>
                   {detailPerson.photoUrl ? (
@@ -5556,15 +5378,6 @@ export default function App() {
             </div>
 
             <div className="fs-card">
-              {detailPerson.prime?.banner && (
-                <div className="prime-banner-slot">
-                  <ProfileBanner
-                    banner={detailPerson.prime.banner}
-                    decor={detailPerson.prime.decor}
-                  />
-                </div>
-              )}
-
               <h1 className="fs-name">
                 {detailPerson.name}
                 <span>, {detailPerson.age}</span>
@@ -5788,7 +5601,6 @@ export default function App() {
                         </small>
                       </span>
 
-                      <ChevronRight size={17} />
                     </button>
                   ))}
                 </div>
@@ -5886,7 +5698,6 @@ export default function App() {
                 >
                   <span className="settings-icon"><Pencil size={17} /></span>
                   <b>Изменить анкету</b>
-                  <ChevronRight size={16} />
                 </button>
 
                 <button
@@ -5897,7 +5708,6 @@ export default function App() {
                 >
                   <span className="settings-icon"><Bookmark size={17} /></span>
                   <b>Сохранённые</b>
-                  <ChevronRight size={16} />
                 </button>
 
                 <button
@@ -5908,7 +5718,6 @@ export default function App() {
                 >
                   <span className="settings-icon"><Palette size={17} /></span>
                   <b>Оформление</b>
-                  <ChevronRight size={16} />
                 </button>
 
                 <button
@@ -5919,7 +5728,6 @@ export default function App() {
                 >
                   <span className="settings-icon"><TrendingUp size={17} /></span>
                   <b>Статистика</b>
-                  <ChevronRight size={16} />
                 </button>
 
                 <button
