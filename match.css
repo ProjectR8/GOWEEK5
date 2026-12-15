@@ -1,0 +1,22 @@
+.mp { position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; overflow: hidden; text-align: center; color: #fff; background: radial-gradient(100% 70% at 50% 38%, rgba(98, 55, 200, .97), rgba(14, 8, 40, .98) 75%); animation: mp-fade .35s ease both; }
+@keyframes mp-fade { from { opacity: 0; } }
+.mp-faces { display: flex; margin-bottom: 30px; }
+.mp-face { width: 124px; height: 124px; padding: 3px; border-radius: 50%; background: linear-gradient(140deg, #d7c5ff, #f2a5a0); box-shadow: 0 18px 50px rgba(5, 2, 20, .5); animation: mp-left .8s .1s cubic-bezier(.22, 1.35, .36, 1) both; }
+.mp-face img, .mp-face b { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #2a1a70; font-size: 44px; }
+.mp-right { margin-left: -18px; animation-name: mp-right; }
+@keyframes mp-left { from { opacity: 0; transform: translateX(-130px) rotate(-30deg) scale(.6); } }
+@keyframes mp-right { from { opacity: 0; transform: translateX(130px) rotate(30deg) scale(.6); } }
+.mp h1 { margin: 0 0 8px; font-size: 40px; font-weight: 800; letter-spacing: -.035em; animation: mp-rise .6s .45s cubic-bezier(.22, 1.3, .36, 1) both; }
+.mp p, .mp-user { margin: 0; animation: mp-rise .6s .55s ease both; }
+.mp p { color: rgba(255, 255, 255, .78); font-size: 15px; }
+.mp-user { margin-top: 12px; font-size: 18px; color: #d7c5ff; }
+.mp-actions { display: grid; gap: 10px; width: min(100%, 320px); margin-top: 34px; animation: mp-rise .6s .7s ease both; }
+.mp-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 999px; font-size: 15.5px; font-weight: 700; color: #fff; }
+.mp-write { border: 0; background: linear-gradient(120deg, #7a52e8, #c062c0); box-shadow: 0 12px 30px rgba(152, 80, 230, .45); }
+.mp-later { border: 1px solid rgba(255, 255, 255, .18); background: transparent; }
+@keyframes mp-rise { from { opacity: 0; transform: translateY(24px); } }
+.mp-sparks { position: absolute; inset: 0; pointer-events: none; }
+.mp-sparks i { position: absolute; bottom: -12px; width: 6px; height: 6px; border-radius: 50%; background: #e5c8ff; opacity: 0; animation: mp-fly linear infinite; }
+.mp-sparks i:nth-child(3n) { width: 9px; height: 9px; background: #f2a5a0; }
+@keyframes mp-fly { 15% { opacity: .9; } to { opacity: 0; transform: translateY(-105vh); } }
+@media (prefers-reduced-motion: reduce) { .mp, .mp * { animation: none !important; } }
