@@ -1,7 +1,7 @@
 import { plural } from './format';
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
-  ArrowUpRight, Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Heart, Home, ImagePlus, PackageSearch
+  Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Home, ImagePlus, PackageSearch
 } from 'lucide-react';
 import { AuroraBackground } from './aurora/AuroraBackground';
 import { GlassIconButton } from './aurora/ui';
@@ -16,6 +16,9 @@ import { authenticateTelegram } from './telegramAuth';
 import { APP_LINKS } from './links';
 import LogoMark from './LogoMark';
 import { EventWheel } from './EventWheel';
+import './people.css';
+import Splash from './Splash';
+import MatchPopup from './MatchPopup';
 import { WalkArt, ChatArt } from './HomeTiles';
 import './home.css';
 import { PopMenu } from './PopMenu';
@@ -24,7 +27,7 @@ import { EventIcon } from './EventIcon';
 import { collapseEventPage, expandEventPage } from './eventTransition';
 import { collapsePersonPage, expandPersonPage, recentTapOrigin } from './personTransition';
 import { playEventsSheetIn } from './sheetTransition';
-import { INTRO, play, SPLASH, WAVE } from './haptics';
+import { INTRO, play, success, tick, WAVE } from './haptics';
 import { flushSync } from 'react-dom';
 import { readStartParam, shareLink, type ShareKind } from './shareLinks';
 import {
@@ -63,7 +66,7 @@ import {
   type PrimeFilters,
   type PrimeView,
 } from './goApi';
-import { NameLine, PrimeBadge, PrimeMark, ProfileBanner, ProfileNameLine, frameClass } from './PrimeKit';
+import { PrimeBadge, PrimeMark, ProfileBanner, ProfileNameLine, frameClass } from './PrimeKit';
 import PrimeDiscovery from './PrimeDiscovery';
 import SavedSheet from './SavedSheet';
 import {
@@ -82,6 +85,7 @@ const WalkScreen = lazy(() => import('./WalkScreen'));
 const PrimeScreen = lazy(() => import('./PrimeScreen'));
 const PrimeStudio = lazy(() => import('./PrimeStudio'));
 const PrimeInsights = lazy(() => import('./PrimeInsights'));
+const ChatsScreen = lazy(() => import('./ChatsScreen'));
 const LocationPicker = lazy(() =>
   import('./MapScreen').then((module) => ({ default: module.LocationPicker }))
 );
@@ -1121,112 +1125,7 @@ function withJoin(event: EventItem, joined: boolean, count: number): EventItem {
   };
 }
 
-/* [x, ширина, высота] — два плана силуэта города, края скруглены и тают вниз */
-const SKY_BACK: Array<[number, number, number]> = [
-  [-6, 34, 70], [34, 26, 104], [66, 30, 84], [102, 24, 118], [132, 34, 92],
-  [172, 26, 76], [204, 32, 110], [242, 28, 88], [276, 34, 122], [316, 26, 80], [348, 48, 98],
-];
-const SKY_FRONT: Array<[number, number, number]> = [
-  [10, 30, 46], [46, 22, 66], [74, 34, 52], [114, 26, 74], [146, 30, 48],
-  [184, 24, 62], [214, 34, 50], [254, 22, 72], [282, 32, 56], [322, 28, 68], [356, 40, 44],
-];
 
-const SPLASH_SPARKS: [number, number, number, number][] = [
-  [12, 26, 0, 7], [84, 20, 1.2, 8], [22, 58, 2.1, 9], [74, 62, 0.6, 7.5],
-  [50, 12, 3, 9], [92, 48, 1.8, 8.5], [6, 70, 2.6, 7],
-];
-
-function Splash({
-  error,
-  onRetry,
-}: {
-  error: string;
-  onRetry: () => void;
-}) {
-  // сердцебиение под появление логотипа и слов GO. MEET. CONNECT.
-  useEffect(() => play(SPLASH), []);
-
-  return (
-    <div className="splash" role="status" aria-live="polite">
-      <div className="splash-orb" />
-
-      <svg
-        className="splash-city"
-        viewBox="0 0 390 150"
-        preserveAspectRatio="xMidYMax slice"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="skyBack" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#8b5cf6" stopOpacity=".16" />
-            <stop offset="1" stopColor="#8b5cf6" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="skyFront" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#a78bfa" stopOpacity=".26" />
-            <stop offset="1" stopColor="#6d3fe0" stopOpacity=".02" />
-          </linearGradient>
-        </defs>
-        <g fill="url(#skyBack)">
-          {SKY_BACK.map(([x, w, h]) => (
-            <rect key={x} x={x} y={150 - h} width={w} height={h} rx="3" />
-          ))}
-        </g>
-        <g fill="url(#skyFront)">
-          {SKY_FRONT.map(([x, w, h]) => (
-            <rect key={x} x={x} y={150 - h} width={w} height={h} rx="3" />
-          ))}
-        </g>
-      </svg>
-
-      {SPLASH_SPARKS.map(([x, y, d, t], i) => (
-        <i
-          key={i}
-          className="splash-spark"
-          style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s`, animationDuration: `${t}s` }}
-        />
-      ))}
-
-      <div className="splash-logo">
-        <div className="splash-emblem">
-          <svg className="splash-orbit so-a" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="48" className="so-ring so-dash" />
-            <polygon points="50,2 91.6,74 12.6,64" className="so-link" />
-            <circle cx="50" cy="2" r="2.2" className="so-node" />
-            <circle cx="91.6" cy="74" r="1.7" className="so-node" />
-            <circle cx="12.6" cy="64" r="2.6" className="so-node so-hot" />
-          </svg>
-          <svg className="splash-orbit so-b" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="39" className="so-ring" />
-            <line x1="83.8" y1="30.5" x2="16.2" y2="69.5" className="so-link" />
-            <circle cx="83.8" cy="30.5" r="1.8" className="so-node" />
-            <circle cx="16.2" cy="69.5" r="2.2" className="so-node" />
-            <circle cx="83.8" cy="30.5" r="2" className="so-ping" />
-          </svg>
-          <LogoMark glow size={200} className="splash-mark" />
-        </div>
-        <div className="splash-tag" aria-label="GO. MEET. CONNECT.">
-          <span>GO.</span>
-          <span>MEET.</span>
-          <span className="hot">CONNECT.</span>
-        </div>
-      </div>
-
-      {error ? (
-        <div className="splash-error">
-          <p>{error}</p>
-
-          <button className="primary" onClick={onRetry}>
-            Повторить
-          </button>
-        </div>
-      ) : (
-        <div className="splash-line" aria-label="Загрузка">
-          <i />
-        </div>
-      )}
-    </div>
-  );
-}
 
 function ConfirmDialog({
   title,
@@ -1303,14 +1202,10 @@ function Intro({ onDone }: { onDone: () => void }) {
         </span>
 
         <h1>
-          Больше,
-          <br />
-          чем просто
-          <br />
-          события
+          События<br />и компания<br />рядом с тобой
         </h1>
 
-        <p>Сообщество. Возможности. Новые знакомства.</p>
+        <p>Находи, куда пойти и с кем.</p>
 
         <AvatarStack count={3} />
       </div>
@@ -1330,7 +1225,6 @@ function Intro({ onDone }: { onDone: () => void }) {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('home');
-  const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | ''>('');
   const [swipeLock, setSwipeLock] = useState(false);
   const [tabDir, setTabDir] = useState<'left' | 'right' | ''>('');
   const mainRef = useRef<HTMLElement | null>(null);
@@ -1347,8 +1241,7 @@ export default function App() {
   const [authStatus, setAuthStatus] = useState<TelegramAuthStatus>('checking');
   const [dataLoading, setDataLoading] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [peopleQuery, setPeopleQuery] = useState('');
-  const [query, setQuery] = useState('');
+    const [query, setQuery] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileEditing, setProfileEditing] = useState(false);
   const [profileForm, setProfileForm] = useState<ProfileForm>(emptyProfileForm);
@@ -1369,6 +1262,11 @@ export default function App() {
   const [eventTab, setEventTab] = useState<'about' | 'members'>('about');
   const [eventMenu, setEventMenu] = useState(false);
   const [clubCat, setClubCat] = useState('Все');
+  const [greeted, setGreeted] = useState(false);
+  const [chatsOpen, setChatsOpen] = useState(false);
+  const [matchPopup, setMatchPopup] = useState<string | null>(null);
+  const [wheelNonce, setWheelNonce] = useState(0);
+  const [centerUid, setCenterUid] = useState('');
   const [introSeen, setIntroSeen] = useState(() => {
     try {
       return localStorage.getItem('go_intro_seen') === '1';
@@ -1446,14 +1344,8 @@ export default function App() {
   const [savedLimit, setSavedLimit] = useState<number | null>(null);
   const [savedLoading, setSavedLoading] = useState(false);
 
-  const startX = useRef(0);
   const loadedRef = useRef(false);
   const joinBusy = useRef(new Set<string>());
-  const cardRef = useRef<HTMLDivElement>(null);
-  const hintNoRef = useRef<HTMLDivElement>(null);
-  const hintYesRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef(0);
-  const moved = useRef(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const postInputRef = useRef<HTMLInputElement>(null);
   const founderTried = useRef(false);
@@ -1553,38 +1445,9 @@ export default function App() {
     swipeCount
   );
 
-  const currentPerson = swipePeople.find((person) => {
-    const search = peopleQuery.trim().toLowerCase();
-
-    if (!search) return true;
-
-    return [
-      person.name,
-      person.city,
-      person.bio,
-      ...person.interests,
-    ].some((value) => value.toLowerCase().includes(search));
-  });
-
-  const gallerySearch = peopleQuery.trim().toLowerCase();
-  const galleryPeople = swipePeople
-    .filter(
-      (person) =>
-        person.uid !== currentPerson?.uid &&
-        (!gallerySearch ||
-          [person.name, person.city, person.bio, ...person.interests].some(
-            (value) => value.toLowerCase().includes(gallerySearch)
-          ))
-    )
-    .slice(0, 12);
-
   const unreadCount = notifications.filter(
     (item) => !item.read
   ).length;
-
-  const currentMatch = currentPerson
-    ? scorePerson(profile, currentPerson)
-    : null;
 
   // Слабые устройства: отключаем backdrop-filter и анимации (класс .lite).
   useEffect(() => {
@@ -2040,9 +1903,9 @@ export default function App() {
 
   // Показы анкет для статистики: пачками, один раз за сессию на человека.
   useEffect(() => {
-    if (tab !== 'people' || !currentPerson) return;
+    if (tab !== 'people' || !centerUid) return;
 
-    const uid = currentPerson.uid;
+    const uid = centerUid;
 
     if (!uid.startsWith('tg_') || impressionSeen.current.has(uid)) return;
 
@@ -2050,7 +1913,7 @@ export default function App() {
     impressionBuf.current.push(uid);
 
     if (impressionBuf.current.length >= 8) flushImpressions();
-  }, [tab, currentPerson?.uid]);
+  }, [tab, centerUid]);
 
   useEffect(() => {
     if (tab !== 'people') flushImpressions();
@@ -2068,7 +1931,7 @@ export default function App() {
 
   // Единый «назад»: кнопка Telegram и свайпы вызывают одну и ту же функцию.
   const canGoBack = Boolean(
-    confirm || groupId || globalChatOpen || mapOpen || walkOpen || pickerOpen ||
+    confirm || matchPopup || chatsOpen || groupId || globalChatOpen || mapOpen || walkOpen || pickerOpen ||
     primeScreen || savedOpen || settingsOpen || detail || notificationsOpen ||
     viewPost || eventsOpen || brandMenu || clubCreateOpen || findOpen ||
     (profileEditing && profile) || tab !== 'home'
@@ -2081,6 +1944,11 @@ export default function App() {
     (tab === 'communities' && clubCreateOpen);
 
   const goBack = () => {
+    if (matchPopup) {
+      setMatchPopup(null);
+      return;
+    }
+
     if (confirm) {
       if (!confirmBusy) setConfirm(null);
     } else if (brandMenu) {
@@ -2090,13 +1958,15 @@ export default function App() {
       if (!findBackRef.current?.()) setFindOpen(false);
     } else if (pickerOpen) {
       setPickerOpen(false);
-    } else if (detail?.type === 'person' && (groupId || globalChatOpen)) {
+    } else if (detail?.type === 'person' && (groupId || globalChatOpen || chatsOpen)) {
       // Анкета открыта поверх чата: сначала закрываем её.
       setDetail(null);
     } else if (globalChatOpen) {
       setGlobalChatOpen(false);
     } else if (groupId) {
       setGroupId(null);
+    } else if (chatsOpen) {
+      setChatsOpen(false);
     } else if (walkOpen) {
       setWalkOpen(false);
     } else if (detail && mapOpen) {
@@ -2157,6 +2027,7 @@ export default function App() {
     const from = TAB_ORDER.indexOf(tab);
     const to = TAB_ORDER.indexOf(next);
     setTabDir(dir || (to === from ? '' : to > from ? 'left' : 'right'));
+    if (next !== tab) tick();
     setTab(next);
     setNotice('');
     setDetail(null);
@@ -2250,91 +2121,21 @@ export default function App() {
       );
     } finally {
       setSwipeLock(false);
-      setSwipeDirection('');
-      applyDrag(0, false);
     }
   };
 
-  const finishSwipe = async (direction: 'left' | 'right') => {
-    if (swipeDirection || swipeLock || !currentPerson) return;
+  const swipeFromWheel = async (uid: string, direction: 'up' | 'down') => {
+    const person = swipePeople.find((item) => item.uid === uid);
 
-    setSwipeDirection(direction);
-
-    try {
-      await submitSwipe(currentPerson, direction);
-    } finally {
-      setSwipeDirection('');
-      applyDrag(0, false);
+    if (person) {
+      if (direction === 'up') success();
+      await submitSwipe(person, direction === 'up' ? 'right' : 'left');
     }
+
+    // колесо собирается заново: при ошибке карточка вернётся на место
+    setWheelNonce((value) => value + 1);
   };
 
-  // Перетаскивание карточки меняет DOM напрямую, без перерисовки всего App.
-  const applyDrag = (value: number, animate: boolean) => {
-    dragRef.current = value;
-
-    const card = cardRef.current;
-
-    if (card) {
-      card.style.transition = animate
-        ? 'transform .28s cubic-bezier(.2,.8,.2,1)'
-        : 'none';
-      card.style.transform = `translateX(${value}px) rotate(${value / 18}deg)`;
-    }
-
-    if (hintNoRef.current) {
-      hintNoRef.current.style.opacity = String(
-        Math.min(1, Math.max(0, -value / 90))
-      );
-    }
-
-    if (hintYesRef.current) {
-      hintYesRef.current.style.opacity = String(
-        Math.min(1, Math.max(0, value / 90))
-      );
-    }
-  };
-
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    startX.current = event.clientX;
-    moved.current = false;
-
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (startX.current && !swipeLock) {
-      if (Math.abs(event.clientX - startX.current) > 6) {
-        moved.current = true;
-      }
-
-      applyDrag(
-        Math.max(
-          -150,
-          Math.min(150, event.clientX - startX.current)
-        ),
-        false
-      );
-    }
-  };
-
-  const onPointerUp = () => {
-    if (!moved.current && currentPerson && !swipeLock) {
-      startX.current = 0;
-      applyDrag(0, true);
-      openPerson(currentPerson.uid, cardRef.current);
-      return;
-    }
-
-    if (dragRef.current > 90) {
-      void finishSwipe('right');
-    } else if (dragRef.current < -90) {
-      void finishSwipe('left');
-    } else {
-      applyDrag(0, true);
-    }
-
-    startX.current = 0;
-  };
 
   const joinEvent = async (eventId: string) => {
     const item = events.find((event) => event.id === eventId);
@@ -3047,6 +2848,7 @@ export default function App() {
     if (uid === profile?.uid) {
       setGroupId(null);
       setGlobalChatOpen(false);
+      setChatsOpen(false);
       changeTab('profile');
       return;
     }
@@ -3256,14 +3058,51 @@ export default function App() {
     ? matchedPeople.some((person) => person.uid === detailPerson.uid)
     : false;
 
+  const popupPerson = matchPopup
+    ? matchedPeople.find((person) => person.uid === matchPopup)
+    : undefined;
+
   const showSplash =
-    !initialLoaded &&
+    (!initialLoaded || !greeted) &&
     (authStatus === 'checking' ||
       authStatus === 'signed-in' ||
       (authStatus === 'error' && Boolean(bootError)));
 
+  const matchIds = matchedPeople.map((person) => person.uid).join(',');
+  const seenMatches = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (!initialLoaded || !profile || matchPopup) return;
+
+    const key = `go_seen_matches_${profile.uid}`;
+    const ids = matchIds ? matchIds.split(',') : [];
+
+    if (!seenMatches.current) {
+      let stored: string[] | null = null;
+      try {
+        stored = JSON.parse(localStorage.getItem(key) || 'null');
+      } catch {
+        // хранилище недоступно
+      }
+      // при первом запуске старые мэтчи не показываем
+      seenMatches.current = new Set(stored ?? ids);
+    }
+
+    const fresh = ids.find((id) => !seenMatches.current!.has(id));
+    if (fresh) {
+      seenMatches.current.add(fresh);
+      setMatchPopup(fresh);
+    }
+
+    try {
+      localStorage.setItem(key, JSON.stringify([...seenMatches.current]));
+    } catch {
+      // хранилище недоступно
+    }
+  }, [initialLoaded, profile?.uid, matchIds, matchPopup]);
+
   const swipeEnabled =
-    !confirm && !groupId && !globalChatOpen && !mapOpen && !walkOpen &&
+    !confirm && !matchPopup && !chatsOpen && !groupId && !globalChatOpen && !mapOpen && !walkOpen &&
     !pickerOpen && !primeScreen && !savedOpen && !settingsOpen && !detail &&
     !notificationsOpen && !viewPost && !eventsOpen && !brandMenu && !findOpen &&
     !createStarted && !profileEditing && !clubCreateOpen && !kbOpen;
@@ -3320,7 +3159,14 @@ export default function App() {
   }, [authStatus, dataLoading, profile, introSeen, setNotice]);
 
   if (showSplash) {
-    return <Splash error={bootError} onRetry={retryBoot} />;
+    return (
+      <Splash
+        error={bootError}
+        ready={initialLoaded}
+        onRetry={retryBoot}
+        onDone={() => setGreeted(true)}
+      />
+    );
   }
 
   if (!introSeen && authStatus === 'signed-in') {
@@ -3385,6 +3231,15 @@ export default function App() {
         </button>
 
         <div className="top-actions">
+          {tab === 'people' && (
+            <GlassIconButton
+              label="Фильтры"
+              className={showFilters || ageRange !== 'any' || onlyMyCity ? 'is-on' : ''}
+              onClick={() => setShowFilters((value) => !value)}
+            >
+              <SlidersHorizontal size={20} />
+            </GlassIconButton>
+          )}
           {authStatus === 'signed-in' && profile && (
             <GlassIconButton label="GO FIND: потерянные и найденные вещи" className="find-entry" onClick={() => setFindOpen(true)}>
               <PackageSearch size={22} />
@@ -3471,6 +3326,14 @@ export default function App() {
               </button>
             )}
 
+            <div className="home-head">
+              <h1>События</h1>
+              <button type="button" onClick={() => setEventsOpen(true)}>
+                Все
+                <ChevronRight size={16} />
+              </button>
+            </div>
+
             <EventWheel
               key={eventFilter}
               events={wheelEvents}
@@ -3488,6 +3351,9 @@ export default function App() {
                   <span className="wheel-body">
                     <KindBadge kind={event.kind} />
                     <span className="wheel-title">{event.title}</span>
+                    <span className="wheel-meta">
+                      {[event.time, event.place].filter(Boolean).join(' · ')}
+                    </span>
                   </span>
                 </>
               )}
@@ -3516,11 +3382,11 @@ export default function App() {
               {authStatus === 'signed-in' && profile && (
                 <button
                   className="quick-tile quick-chat"
-                  onClick={() => setGlobalChatOpen(true)}
-                  aria-label="Глобальный чат"
+                  onClick={() => setChatsOpen(true)}
+                  aria-label="Чаты"
                 >
                   <ChatArt />
-                  <b>Глобальный чат</b>
+                  <b>Чаты</b>
                 </button>
               )}
             </div>
@@ -3529,30 +3395,6 @@ export default function App() {
 
         {tab === 'people' && (
           <section className="screen people-page">
-            <div className="screen-head">
-              <h1 className="page-title">Люди</h1>
-            </div>
-
-            <div className="search-row">
-              <label className="glass-search">
-                <Search size={18} />
-                <input
-                  value={peopleQuery}
-                  onChange={(event) => setPeopleQuery(event.target.value)}
-                  placeholder="Поиск…"
-                  aria-label="Поиск людей"
-                />
-              </label>
-
-              <GlassIconButton
-                label="Фильтры"
-                className={showFilters || ageRange !== 'any' || onlyMyCity ? 'is-on' : ''}
-                onClick={() => setShowFilters((value) => !value)}
-              >
-                <SlidersHorizontal size={19} />
-              </GlassIconButton>
-            </div>
-
             {showFilters && (
               <>
                 <div className="chip-row filters-row">
@@ -3592,299 +3434,62 @@ export default function App() {
               </>
             )}
 
-            {matchedPeople.length > 0 && (
-              <section className="section">
-                <div className="section-heading">
-                  <div>
-                    <div className="eyebrow">
-                      ВЗАИМНЫЙ ИНТЕРЕС
-                    </div>
-                    <h2>Совпадения</h2>
-                  </div>
-                </div>
+            {swipePeople.length > 0 ? (
+              <div className="people-wheel">
+                <EventWheel
+                  key={wheelNonce}
+                  memory="people"
+                  events={swipePeople.map((person) => ({ ...person, id: person.uid, title: person.name }))}
+                  onOpen={(uid, card) => openPerson(uid, card)}
+                  onSwipe={(uid, direction) => void swipeFromWheel(uid, direction)}
+                  onCenter={setCenterUid}
+                  renderCard={(person) => {
+                    const match = scorePerson(profile, person);
 
-                <div className="people-preview">
-                  {matchedPeople.map((person) => (
-                    <div
-                      className="mini-person match-person"
-                      key={person.uid}
-                    >
-                      <span
-                        className={`mini-avatar ${person.color}${frameClass(person.prime)}`}
-                        onClick={(event) => openPerson(person.uid, event.currentTarget)}
-                        role="button"
-                        tabIndex={0}
-                      >
-                        {person.photoUrl ? (
-                          <img src={person.photoUrl} alt="" loading="lazy" decoding="async" />
-                        ) : (
-                          person.initials
-                        )}
-                      </span>
-
-                      <span
-                        className="match-person-info"
-                        onClick={(event) =>
-                          openPerson(
-                            person.uid,
-                            event.currentTarget.closest('.mini-person')?.querySelector<HTMLElement>('.mini-avatar')
-                          )
-                        }
-                        role="button"
-                        tabIndex={0}
-                      >
-                        <b>
-                          <NameLine name={person.name} age={person.age} prime={person.prime} compact />
-                        </b>
-                        <small>
-                          {person.username
-                            ? `@${person.username}`
-                            : 'Telegram username не указан или скрыт'}
-                        </small>
-                      </span>
-
-                      {person.username ? (
-                        <button
-                          className="ig-btn ig-btn-accent match-message"
-                          type="button"
-                          onClick={() => openTelegramChat(person.username || '')}
-                          aria-label={`Написать ${person.name}`}
-                        >
-                          <Send size={15} />
-                          Написать
-                        </button>
-                      ) : (
-                        <Check size={17} />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {currentPerson ? (
-              <>
-                <div className="swipe-stage">
-                  <div
-                    className="swipe-hint hint-no"
-                    ref={hintNoRef}
-                    style={{ opacity: 0 }}
-                  >
-                    ПРОПУСК
-                  </div>
-
-                  <div
-                    className="swipe-hint hint-yes"
-                    ref={hintYesRef}
-                    style={{ opacity: 0 }}
-                  >
-                    ИНТЕРЕСНО
-                  </div>
-
-                  <div
-                    className={`person-card${currentPerson.prime?.active ? ' prime-card' : ''}${frameClass(currentPerson.prime)}`}
-                    data-ptheme={currentPerson.prime?.theme}
-                    key={currentPerson.uid}
-                    ref={cardRef}
-                    onPointerDown={onPointerDown}
-                    onPointerMove={onPointerMove}
-                    onPointerUp={onPointerUp}
-                    onPointerCancel={() => {
-                      applyDrag(0, true);
-                      startX.current = 0;
-                    }}
-                    style={
-                      swipeDirection
-                        ? {
-                            transform: `translateX(${
-                              swipeDirection === 'right' ? 520 : -520
-                            }px) rotate(${
-                              swipeDirection === 'right' ? 18 : -18
-                            }deg)`,
-                            transition: 'transform .23s ease-in',
-                          }
-                        : undefined
-                    }
-                  >
-                    <div className={`person-art ${currentPerson.color}`}>
-                      <div className="person-art-orb" />
-
-                      {currentPerson.photoUrl ? (
-                        <img
-                          className="person-photo"
-                          src={currentPerson.photoUrl}
-                          alt={currentPerson.name}
-                          draggable={false}
-                        />
-                      ) : (
-                        <div className="person-avatar">
-                          {currentPerson.initials}
-                        </div>
-                      )}
-
-                      <div className="person-shade" />
-
-                      <div className="person-badges">
-                        <span className="person-number">
-                          <Sparkles size={11} />
-                          {currentMatch && currentMatch.percent > 0
-                            ? `${currentMatch.percent}% совпадение`
-                            : 'GO'}
+                    return (
+                      <>
+                        <span className="pw-bg">
+                          {person.photoUrl ? <img src={person.photoUrl} alt="" draggable={false} /> : <><i /><i /></>}
                         </span>
-
-                        {currentPerson.prime?.spotlight && (
-                          <span className="spotlight-tag">
-                            <Sparkles size={11} />
-                            Продвигается
-                          </span>
-                        )}
-
-                        {Boolean(profile?.city) &&
-                          norm(profile?.city || '') === norm(currentPerson.city) && (
-                            <span className="person-near">
-                              <MapPin size={11} />
-                              В твоём городе
-                            </span>
+                        <span className="pw-face">
+                          {person.photoUrl ? (
+                            <img src={person.photoUrl} alt="" draggable={false} />
+                          ) : (
+                            <b>{person.initials}</b>
                           )}
-                      </div>
-
-                      <div className="person-overlay">
-                        <h2>
-                          {currentPerson.name}
-                          <span>, {currentPerson.age}</span>
-                          <PrimeBadge prime={currentPerson.prime} compact />
-                        </h2>
-
-                        <div className="person-meta">
-                          <span className="online-pill">
-                            <i />
-                            В поиске компании
+                        </span>
+                        <span className="pw-info">
+                          <span className="pw-name">
+                            {person.name}, {person.age}
+                            <PrimeBadge prime={person.prime} compact />
                           </span>
-
-                          <span className="person-location">
-                            <MapPin size={12} />
-                            {currentPerson.city}
+                          <span className="pw-city">{person.city}</span>
+                          <span className="pw-chips">
+                            {person.interests.slice(0, 3).map((tag) => (
+                              <em
+                                key={tag}
+                                className={match.shared.some((item) => sameInterest(item, tag)) ? 'same' : ''}
+                              >
+                                {tag}
+                              </em>
+                            ))}
                           </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="person-info">
-                      {currentPerson.interests.length > 0 && (
-                        <div className="tags">
-                          {currentPerson.interests.slice(0, 5).map((tag) => (
-                            <span
-                              key={tag}
-                              className={
-                                currentMatch?.shared.some(
-                                  (shared) => sameInterest(shared, tag)
-                                )
-                                  ? 'tag-shared'
-                                  : ''
-                              }
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      <button className="profile-open" type="button">
-                        Открыть анкету
-                        <ArrowUpRight size={15} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="swipe-actions">
-                  <button
-                    className="skip"
-                    onClick={() => void finishSwipe('left')}
-                    aria-label="Пропустить"
-                    disabled={swipeLock}
-                  >
-                    <X size={23} />
-                  </button>
-
-                  <button
-                    className="like"
-                    onClick={() => void finishSwipe('right')}
-                    aria-label="Найти компанию"
-                    disabled={swipeLock}
-                  >
-                    <Heart size={19} />
-                    <span>Найти компанию</span>
-                  </button>
-                </div>
-              </>
+                          {match.percent > 0 && <span className="pw-match">{match.percent}% совпадение</span>}
+                        </span>
+                        <span className="pw-stamp pw-yes">Интересно</span>
+                        <span className="pw-stamp pw-no">Пропуск</span>
+                      </>
+                    );
+                  }}
+                />
+                <p className="pw-hint">Вверх — в компанию, вниз — пропустить</p>
+              </div>
             ) : (
-              <div className="section">
-                <div className="placeholder-icon">
-                  <UsersRound size={27} />
-                </div>
-
-                <h2>
-                  {people.length === 0
-                    ? 'Пока больше никого нет.'
-                    : 'Нет анкет по этому запросу.'}
-                </h2>
-
-                <p className="muted">
-                  Новые участники появятся здесь после заполнения своих анкет.
-                </p>
-
-                {(peopleQuery || onlyMyCity || ageRange !== 'any') && (
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      setPeopleQuery('');
-                      setOnlyMyCity(false);
-                      setAgeRange('any');
-                    }}
-                  >
-                    Сбросить фильтры
-                  </button>
-                )}
+              <div className="section pw-empty">
+                <h2>{people.length === 0 ? 'Пока больше никого нет' : 'Никого не нашлось'}</h2>
+                <p className="muted">Новые участники появятся здесь.</p>
               </div>
             )}
-
-            {galleryPeople.length > 0 && (
-              <section className="section">
-                <div className="section-heading">
-                  <h2>Ещё анкеты</h2>
-                </div>
-
-                <div className="people-gallery">
-                  {galleryPeople.map((person) => (
-                    <button
-                      className="gallery-card"
-                      key={person.uid}
-                      onClick={(event) =>
-                        openPerson(person.uid, event.currentTarget.querySelector<HTMLElement>('.gallery-photo'))
-                      }
-                    >
-                      <span className={`gallery-photo ${person.color}`}>
-                        {person.photoUrl ? (
-                          <img src={person.photoUrl} alt="" loading="lazy" decoding="async" />
-                        ) : (
-                          <b>{person.initials}</b>
-                        )}
-                      </span>
-
-                      <span className="gallery-info">
-                        <b>{person.name}, {person.age}</b>
-                        <small>{person.city}</small>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            <p className="safety-note">
-              GO — для дружбы, общих интересов и совместных активностей.
-            </p>
           </section>
         )}
 
@@ -3892,33 +3497,15 @@ export default function App() {
           <section className="screen placeholder-page create-page">
             {!createStarted ? (
               <>
-                <div className="eyebrow">
-                  ТВОЯ ИДЕЯ — ТВОЁ СОБЫТИЕ
-                </div>
 
                 <h1 className="page-title">
-                  Создай<br />
-                  <span>движение.</span>
+                  Новое событие
                 </h1>
 
                 <p>
-                  Собери людей на игру, прогулку или проект. Это займёт минуту.
+                  Пять коротких шагов: название, участники, время, место и описание.
                 </p>
 
-                <div className="create-steps">
-                  {[
-                    'Название',
-                    'Участники',
-                    'Время',
-                    'Дата и место',
-                    'Описание',
-                  ].map((label, index) => (
-                    <div key={label}>
-                      <b>{index + 1}</b>
-                      <span>{label}</span>
-                    </div>
-                  ))}
-                </div>
 
                 <button
                   className="primary full"
@@ -3928,7 +3515,7 @@ export default function App() {
                 </button>
 
                 <p className="safety-note">
-                  Встречайтесь в общественных местах. Не публикуй домашние адреса.
+                  Встречайтесь в людных местах и не публикуйте домашние адреса.
                 </p>
               </>
             ) : (
@@ -4866,6 +4453,32 @@ export default function App() {
         </Suspense>
       )}
 
+      {chatsOpen && (
+        <Suspense fallback={<div className="fs-screen chats-screen" />}>
+          <ChatsScreen
+            events={events.filter((event) => event.joined)}
+            matches={matchedPeople}
+            onClose={() => setChatsOpen(false)}
+            onOpenGlobal={() => setGlobalChatOpen(true)}
+            onOpenEvent={(id) => setGroupId(id)}
+            onOpenPerson={openPerson}
+            onWrite={openTelegramChat}
+          />
+        </Suspense>
+      )}
+
+      {popupPerson && profile && (
+        <MatchPopup
+          me={{ name: profile.name, photoUrl: profile.photoUrl }}
+          person={popupPerson}
+          onWrite={(username) => {
+            setMatchPopup(null);
+            openTelegramChat(username);
+          }}
+          onClose={() => setMatchPopup(null)}
+        />
+      )}
+
       {walkOpen && (
         <Suspense fallback={<div className="fs-screen walk-screen" />}>
           <WalkScreen
@@ -5133,19 +4746,7 @@ export default function App() {
             </div>
 
             {eventTab === 'about' ? (
-              <div className="ep-panel">
-                <div className="ep-row">
-                  <CalendarDays size={16} />
-                  <span>
-                    {displayDate(detailEvent.date)}, {detailEvent.time}
-                  </span>
-                </div>
-
-                <div className="ep-row">
-                  <MapPin size={16} />
-                  <span>{detailEvent.place}</span>
-                </div>
-
+              <div className="ep-panel ep-about">
                 {detailEvent.city && (
                   <div className="ep-row">
                     <Compass size={16} />
@@ -5591,11 +5192,8 @@ export default function App() {
             </button>
 
             <div className="detail-content">
-              <div className="eyebrow">
-                ВСЕ СОБЫТИЯ
-              </div>
 
-              <h1>Ближайшие встречи</h1>
+              <h1>Все события</h1>
 
               <div className="chip-row">
                 {([
@@ -5857,9 +5455,6 @@ export default function App() {
             </button>
 
             <div className="detail-content">
-              <div className="eyebrow">
-                ВСЁ ВАЖНОЕ В ОДНОМ МЕСТЕ
-              </div>
 
               <h1>Уведомления</h1>
 
