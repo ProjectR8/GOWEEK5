@@ -125,18 +125,15 @@ export default function WalkScreen({ myCity, onClose, onNotice, onOpenChat }: Pr
           <ChevronLeft size={22} />
         </button>
 
-        <div className="eyebrow">ХОЧУ ГУЛЯТЬ</div>
       </div>
 
       <div className="walk-body">
         <h1 className="page-title">
-          Выйти<br />
-          <span>погулять.</span>
+          Хочу гулять
         </h1>
 
         <p className="muted">
-          Нажми кнопку — тебя увидят те, кто тоже хочет прогуляться сегодня.
-          Показываем только людей твоего возраста.
+          Тебя увидят те, кто тоже хочет погулять сегодня. Только люди твоего возраста.
         </p>
 
         {on ? (
