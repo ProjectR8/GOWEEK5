@@ -1,0 +1,84 @@
+/* Финальный слой: жидкое стекло, единые отступы, главная без декора */
+:root { --gutter: 20px; }
+
+
+.app-shell .page-title,
+.app-shell .detail-content > h1 { margin: 8px 0 12px; font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: -.025em; }
+
+/* --- главная --- */
+.home-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 12px; }
+.home-head h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.025em; }
+.home-head button { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--au-lavender); font-size: 15px; font-weight: 600; }
+.screen-home .wheel-stage { --wheel-h: clamp(200px, calc(100dvh - 430px), 390px); }
+.wheel-meta { overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--au-text-2); text-align: left; }
+.wheel-ruler { height: 28px; opacity: .45; }
+.wheel-hint { height: 20px; }
+
+.home-quick { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; padding: 12px 0 0; }
+.app-shell .quick-tile { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 96px; padding: 14px; border: 1px solid var(--glass-line); border-radius: var(--r-md); }
+.app-shell .quick-tile::before, .app-shell .quick-tile::after { content: none; }
+.app-shell .quick-tile b { padding: 0; border: 0; font-size: 15px; font-weight: 650; }
+.app-shell .quick-art { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-sm); background: rgba(187, 161, 255, .2); color: var(--au-glint); }
+
+.create-page .safety-note { margin-top: 12px; }
+.app-shell .ep-about:empty { display: none; }
+
+/* --- жидкое стекло: почти без заливки, фон виден насквозь, объём дают кромки и блики --- */
+:root {
+  --lg-fill: linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .008) 55%, rgba(255, 255, 255, .025));
+  --lg-rim: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -8px 18px -14px rgba(215, 197, 255, .3);
+  --lg-blur: blur(2px) saturate(1.5) brightness(1.06);
+}
+
+.app-shell .quick-tile, .app-shell .bottom-nav, .app-shell .g-icon, .app-shell .topbar .g-icon,
+.app-shell .chip, .app-shell .glass-search, .app-shell .ghost, .app-shell .ig-btn, .app-shell .settings-list,
+.app-shell .fs-block, .app-shell .wizard-card, .app-shell .safety-note, .app-shell .passport,
+.app-shell .prime-feature, .app-shell .ig-stats, .app-shell .mini-person, .app-shell .community-card,
+.app-shell .onboard-card, .app-shell .empty-card, .app-shell .walk-banner, .app-shell .brand-menu,
+.app-shell .wheel-card > .date-badge, .app-shell .fs-back, .app-shell .fs-share, .app-shell .fs-more {
+  background: var(--lg-fill);
+  border: 1px solid rgba(255, 255, 255, .07);
+  box-shadow: var(--lg-rim), 0 8px 22px rgba(6, 4, 24, .16);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
+
+/* основные кнопки и активные чипы: цветное стекло, тоже прозрачное */
+.app-shell .primary, .app-shell .ep-cta, .app-shell .chip.on, .app-shell .bottom-nav .nav-create .nav-icon {
+  background: linear-gradient(135deg, rgba(187, 161, 255, .28), rgba(139, 92, 246, .14) 55%, rgba(229, 160, 212, .18));
+  border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: var(--lg-rim), 0 10px 28px rgba(88, 53, 184, .35);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
+
+/* меню и листы с текстом чуть плотнее, чтобы читалось */
+.app-shell .brand-menu { background: var(--lg-fill), rgba(30, 20, 72, .55); -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8); }
+.app-shell .detail-sheet { background: var(--lg-fill), rgba(30, 20, 72, .6); box-shadow: var(--lg-rim), var(--shadow-float); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
+
+/* слабые устройства: без размытия, но текст остаётся читаемым */
+.lite .app-shell .quick-tile, .lite .app-shell .bottom-nav, .lite .app-shell .g-icon, .lite .app-shell .chip, .lite .app-shell .glass-search {
+  -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--lg-fill), rgba(40, 28, 96, .7);
+}
+
+/* кнопки на карточке человека и в профиле */
+.app-shell .profile-open, .app-shell .pass, .app-shell .swipe-actions button, .app-shell .pf-prime, .app-shell .ig-empty {
+  background: var(--lg-fill);
+  border: 1px solid rgba(255, 255, 255, .07);
+  box-shadow: var(--lg-rim), 0 8px 22px rgba(6, 4, 24, .16);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
+.app-shell .swipe-actions button.like, .app-shell button.like {
+  background: linear-gradient(135deg, rgba(187, 161, 255, .28), rgba(139, 92, 246, .14) 55%, rgba(229, 160, 212, .18));
+  border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: var(--lg-rim), 0 10px 28px rgba(88, 53, 184, .35);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
+
+/* убираем старые световые обводки — из-за них стекло выглядело нарисованным */
+.app-shell .bottom-nav::before, .app-shell .bottom-nav::after, .app-shell .glass-search::before, .app-shell .glass-search::after,
+.app-shell .g-icon::before, .app-shell .settings-list::before, .app-shell .brand-menu::before { content: none; }
+/* панель навигации лежит поверх контента, ей нужно чуть больше размытия ради читаемости */
+.app-shell .bottom-nav { background: var(--lg-fill), rgba(20, 12, 56, .16); -webkit-backdrop-filter: blur(7px) saturate(1.6); backdrop-filter: blur(7px) saturate(1.6); }
