@@ -4,7 +4,6 @@
  * на каждом кадре: он обновляется только когда в центр приезжает новая карточка.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { play, tap, tick, WAVE } from './haptics';
 import './wheel.css';
 
@@ -21,8 +20,13 @@ const WAVE_LAG = 55; // мс запаздывания на каждую карт
 type Item = { id: string; title: string };
 
 /* где остановились в прошлый раз: вернуться на то же событие после вкладок и фильтров */
-let lastId = '';
-let played = false;
+const lastIds: Record<string, string> = {};
+const played: Record<string, boolean> = {};
+
+/** Запомнить, какую карточку показать в центре при следующем открытии колеса. */
+export function rememberWheel(memory: string, id: string) {
+  lastIds[memory] = id;
+}
 
 const mod = (value: number, n: number) => ((value % n) + n) % n;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -33,6 +37,9 @@ export function EventWheel<T extends Item>({
   onOpen,
   onPull,
   renderCard,
+  onSwipe,
+  onCenter,
+  memory = 'events',
 }: {
   events: T[];
   /** card — нажатая карточка: из неё разворачивается экран события. */
@@ -40,13 +47,17 @@ export function EventWheel<T extends Item>({
   /** Текущую карточку потянули вниз и отпустили — открыть список всех событий. */
   onPull?: () => void;
   renderCard: (event: T) => ReactNode;
+  /** Режим анкет: взмах центральной карточки вверх или вниз. */
+  onSwipe?: (id: string, direction: 'up' | 'down') => void;
+  onCenter?: (id: string) => void;
+  memory?: string;
 }) {
   const count = events.length;
-  const startIndex = Math.max(0, events.findIndex((event) => event.id === lastId));
+  const startIndex = Math.max(0, events.findIndex((event) => event.id === lastIds[memory]));
 
   const stageRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLCanvasElement>(null);
-  const pos = useRef(played || reduced() || count < 2 ? startIndex : startIndex - 4);
+  const pos = useRef(played[memory] || reduced() || count < 2 ? startIndex : startIndex - 4);
   const anim = useRef<{ to: number; tau: number; done?: () => void } | null>(null);
   const raf = useRef(0);
   const drag = useRef<{
@@ -127,7 +138,10 @@ export function EventWheel<T extends Item>({
       const near = Math.max(0, 1 - far);
       const angle = d * 17;
       const rad = (angle * Math.PI) / 180;
-      const drop = lagged(far * WAVE_LAG) * Math.pow(0.62, far);
+      // в анкетах двигается только центральная карточка, в событиях волна идёт по всем
+      const drop = onSwipe
+        ? pull.current * Math.max(0, 1 - far * 2)
+        : lagged(far * WAVE_LAG) * Math.pow(0.62, far);
 
       card.style.transform =
         `translate3d(${radius * Math.sin(rad)}px, ${radius * (1 - Math.cos(rad)) * 0.8 - 8 * near + drop}px, ${-Math.min(far, 3) * 70}px) ` +
@@ -144,7 +158,8 @@ export function EventWheel<T extends Item>({
     const wheel = wheelRef.current;
     if (wheel) {
       wheel.style.setProperty('--pull', progress.toFixed(3));
-      const armed = pullRaw.current >= PULL_AT;
+      const armed = !onSwipe && pullRaw.current >= PULL_AT;
+      wheel.style.setProperty('--up', clamp(-pull.current / PULL_VISUAL, 0, 1).toFixed(3));
       if ((wheel.dataset.armed === 'true') !== armed) wheel.dataset.armed = String(armed);
     }
   };
@@ -197,8 +212,8 @@ export function EventWheel<T extends Item>({
   useLayoutEffect(paint);
 
   useEffect(() => {
-    if (!played && count > 1) go(startIndex, 0.28);
-    played = true;
+    if (!played[memory] && count > 1) go(startIndex, 0.28);
+    played[memory] = true;
     window.addEventListener('resize', paint);
     return () => {
       stop();
@@ -209,7 +224,10 @@ export function EventWheel<T extends Item>({
   }, []);
 
   useEffect(() => {
-    if (count) lastId = events[mod(center, count)].id;
+    if (!count) return;
+    const id = events[mod(center, count)].id;
+    lastIds[memory] = id;
+    onCenter?.(id);
   }, [center, count, events]);
 
   const pushTrail = () => {
@@ -254,17 +272,38 @@ export function EventWheel<T extends Item>({
 
   const pullTo = (raw: number, g: NonNullable<typeof drag.current>) => {
     pullRaw.current = raw;
-    pull.current = rubber(raw);
+    pull.current = Math.sign(raw) * rubber(Math.abs(raw));
     pushTrail();
 
     // нарастающая «лесенка» отклика: чем ближе к порогу, тем плотнее удар
-    const stepNow = Math.floor(clamp(raw / PULL_AT, 0, 1) * 6);
+    const stepNow = Math.floor(clamp(Math.abs(raw) / PULL_AT, 0, 1) * 6);
     if (stepNow !== g.step) {
       if (stepNow > g.step) tap(stepNow >= 6 ? 'heavy' : stepNow >= 5 ? 'medium' : stepNow >= 3 ? 'light' : 'soft');
       else tap('soft');
       g.step = stepNow;
     }
     paint();
+  };
+
+  const releaseSwipe = (g: NonNullable<typeof drag.current>) => {
+    const raw = pullRaw.current;
+    const sample = g.ys.find((item) => performance.now() - item[0] < 90);
+    const speed = sample ? Math.abs(g.lastY - sample[1]) / Math.max(8, performance.now() - sample[0]) : 0;
+
+    if (Math.abs(raw) >= PULL_AT || (speed > 1.1 && Math.abs(raw) > 28)) {
+      const direction = raw < 0 ? 'up' : 'down';
+      const at = mod(Math.round(pos.current), count);
+      // после исчезновения анкеты в центр встаёт следующая
+      lastIds[memory] = events[mod(at + 1, count)].id;
+      play(WAVE);
+      pull.current = direction === 'up' ? -700 : 700;
+      stageRef.current?.classList.add('is-leaving');
+      paint();
+      window.setTimeout(() => onSwipe?.(events[at].id, direction), 240);
+      return;
+    }
+
+    springBack(0);
   };
 
   const releasePull = (g: NonNullable<typeof drag.current>) => {
@@ -330,7 +369,7 @@ export function EventWheel<T extends Item>({
       if (g.ys.length > 6) g.ys.shift();
 
       if (g.pull) {
-        pullTo(Math.max(0, dy - 8), g);
+        pullTo(onSwipe ? dy - Math.sign(dy) * 8 : Math.max(0, dy - 8), g);
       } else {
         window.scrollBy(0, g.lastY - event.clientY);
       }
@@ -341,12 +380,14 @@ export function EventWheel<T extends Item>({
     if (!g.locked) {
       if (onStage && Math.abs(dy) >= 8 && Math.abs(dy) > Math.abs(dx)) {
         g.axis = 'y';
-        g.pull = dy > 0 && window.scrollY <= 1 && Math.abs(pull.current) < 2 && Boolean(onPull);
+        g.pull = onSwipe
+          ? Math.abs(pull.current) < 2
+          : dy > 0 && window.scrollY <= 1 && Math.abs(pull.current) < 2 && Boolean(onPull);
         skipClick.current = true;
         event.currentTarget.setPointerCapture(event.pointerId);
         if (g.pull) {
           cancelAnimationFrame(pullRaf.current);
-          pullTo(Math.max(0, dy - 8), g);
+          pullTo(onSwipe ? dy - Math.sign(dy) * 8 : Math.max(0, dy - 8), g);
         }
         g.lastY = event.clientY;
         return;
@@ -371,7 +412,8 @@ export function EventWheel<T extends Item>({
 
     if (g.axis === 'y') {
       if (g.pull) {
-        releasePull(g);
+        if (onSwipe) releaseSwipe(g);
+        else releasePull(g);
       } else {
         const sample = g.ys.find((item) => performance.now() - item[0] < 90);
         const speed = sample ? (sample[1] - g.lastY) / Math.max(8, performance.now() - sample[0]) : 0;
@@ -451,13 +493,12 @@ export function EventWheel<T extends Item>({
         })}
       </div>
 
-      {count > 1 && <canvas className="wheel-ruler" ref={rulerRef} aria-hidden="true" {...gestures} />}
+      {!onSwipe && count > 1 && <canvas className="wheel-ruler" ref={rulerRef} aria-hidden="true" {...gestures} />}
 
       {onPull && (
         <div className="wheel-hint" aria-hidden="true">
           <span className="wh-idle">
-            <ChevronDown size={15} />
-            Потяни карточку вниз — все события
+            
           </span>
           <span className="wh-go">Отпусти</span>
         </div>
