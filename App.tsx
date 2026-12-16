@@ -1,7 +1,7 @@
 import { plural } from './format';
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
-  Bell, CalendarDays, Check, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Home, ImagePlus, PackageSearch
+  Bell, CalendarDays, Check, Star, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Home, ImagePlus, PackageSearch
 } from 'lucide-react';
 import { AuroraBackground } from './aurora/AuroraBackground';
 import { GlassIconButton } from './aurora/ui';
@@ -26,7 +26,8 @@ import './eventUi.css';
 import { EventIcon } from './EventIcon';
 import { collapseEventPage, expandEventPage } from './eventTransition';
 import { collapsePersonPage, expandPersonPage, recentTapOrigin } from './personTransition';
-import { playEventsSheetIn } from './sheetTransition';
+import { collapseEventsPage, expandEventsPage } from './sheetTransition';
+import PersonDeck, { type DeckSlide } from './PersonDeck';
 import { INTRO, play, success, tick, WAVE } from './haptics';
 import { flushSync } from 'react-dom';
 import { readStartParam, shareLink, type ShareKind } from './shareLinks';
@@ -1444,6 +1445,38 @@ export default function App() {
     ),
     swipeCount
   );
+
+  const matchedPeople = matches
+    .map((match) => {
+      // Сервер уже передал профиль напрямую из документа мэтча.
+      if (match.profile) {
+        return toPerson(match.profile);
+      }
+
+      // Резервный вариант для старых записей.
+      const otherUid = match.memberUids.find(
+        (uid) => uid !== profile?.uid
+      );
+
+      return otherUid
+        ? allPeople.find((person) => person.uid === otherUid)
+        : undefined;
+    })
+    .filter(
+      (person): person is Person => Boolean(person)
+    );
+
+  // Вкладка «Люди»: сначала новые анкеты, в конце — те, с кем уже мэтч (их можно открыть и написать, смахнуть нельзя)
+  const matchedUidSet = new Set(matchedPeople.map((person) => person.uid));
+  const wheelPeople = [
+    ...swipePeople,
+    ...matchedPeople.filter(
+      (person, index, list) =>
+        !swipePeople.some((item) => item.uid === person.uid) &&
+        list.findIndex((item) => item.uid === person.uid) === index
+    ),
+  ];
+  const centerIsMatched = matchedUidSet.has(centerUid);
 
   const unreadCount = notifications.filter(
     (item) => !item.read
@@ -2926,10 +2959,10 @@ export default function App() {
     expandEventPage(card);
   };
 
-  // карточку на колесе потянули вниз: лист «Все события» выезжает снизу
-  const openEventsFromPull = () => {
+  // карточку на колесе потянули вниз: страница «Все события» разворачивается из неё
+  const openEventsFromPull = (card: HTMLElement | null) => {
     flushSync(() => setEventsOpen(true));
-    playEventsSheetIn();
+    expandEventsPage(card);
   };
 
   const openClub = (id: string) => {
@@ -3008,25 +3041,6 @@ export default function App() {
     setWalkOpen(true);
   };
 
-  const matchedPeople = matches
-    .map((match) => {
-      // Сервер уже передал профиль напрямую из документа мэтча.
-      if (match.profile) {
-        return toPerson(match.profile);
-      }
-
-      // Резервный вариант для старых записей.
-      const otherUid = match.memberUids.find(
-        (uid) => uid !== profile?.uid
-      );
-
-      return otherUid
-        ? allPeople.find((person) => person.uid === otherUid)
-        : undefined;
-    })
-    .filter(
-      (person): person is Person => Boolean(person)
-    );
 
   const detailPerson = detail?.type === 'person'
     ? allPeople.find((person) => person.uid === detail.uid) ||
@@ -3326,14 +3340,6 @@ export default function App() {
               </button>
             )}
 
-            <div className="home-head">
-              <h1>События</h1>
-              <button type="button" onClick={() => setEventsOpen(true)}>
-                Все
-                <ChevronRight size={16} />
-              </button>
-            </div>
-
             <EventWheel
               key={eventFilter}
               events={wheelEvents}
@@ -3434,17 +3440,19 @@ export default function App() {
               </>
             )}
 
-            {swipePeople.length > 0 ? (
+            {wheelPeople.length > 0 ? (
               <div className="people-wheel">
                 <EventWheel
                   key={wheelNonce}
                   memory="people"
-                  events={swipePeople.map((person) => ({ ...person, id: person.uid, title: person.name }))}
+                  events={wheelPeople.map((person) => ({ ...person, id: person.uid, title: person.name }))}
                   onOpen={(uid, card) => openPerson(uid, card)}
                   onSwipe={(uid, direction) => void swipeFromWheel(uid, direction)}
                   onCenter={setCenterUid}
+                  canSwipe={(uid) => !matchedUidSet.has(uid)}
                   renderCard={(person) => {
                     const match = scorePerson(profile, person);
+                    const isMatch = matchedUidSet.has(person.uid);
 
                     return (
                       <>
@@ -3474,19 +3482,25 @@ export default function App() {
                               </em>
                             ))}
                           </span>
-                          {match.percent > 0 && <span className="pw-match">{match.percent}% совпадение</span>}
+                          {isMatch ? (
+                            <span className="pw-match pw-is-match">Мэтч · можно писать</span>
+                          ) : (
+                            match.percent > 0 && <span className="pw-match">{match.percent}% совпадение</span>
+                          )}
                         </span>
-                        <span className="pw-stamp pw-yes">Интересно</span>
-                        <span className="pw-stamp pw-no">Пропуск</span>
+                        {!isMatch && <span className="pw-stamp pw-yes">Интересно</span>}
+                        {!isMatch && <span className="pw-stamp pw-no">Пропуск</span>}
                       </>
                     );
                   }}
                 />
-                <p className="pw-hint">Вверх — в компанию, вниз — пропустить</p>
+                <p className="pw-hint">
+                  {centerIsMatched ? 'У вас мэтч — открой анкету и напиши' : 'Вверх — в компанию, вниз — пропустить'}
+                </p>
               </div>
             ) : (
               <div className="section pw-empty">
-                <h2>{people.length === 0 ? 'Пока больше никого нет' : 'Никого не нашлось'}</h2>
+                <h2>{people.length === 0 && matchedPeople.length === 0 ? 'Пока больше никого нет' : 'Никого не нашлось'}</h2>
                 <p className="muted">Новые участники появятся здесь.</p>
               </div>
             )}
@@ -4960,7 +4974,7 @@ export default function App() {
 
       {detail?.type === 'person' && detailPerson && (
         <div
-          className="fs-screen person-screen has-banner"
+          className="fs-screen person-screen pc-screen"
           role="dialog"
           aria-modal="true"
           data-ptheme={detailPerson.prime?.theme}
@@ -4973,137 +4987,148 @@ export default function App() {
             <ChevronLeft size={22} />
           </button>
 
-          <div className="fs-inner">
-            <div className="fs-hero">
-              {detailPerson.prime?.banner ? (
-                <div className="fs-banner-bg">
-                  <ProfileBanner
-                    banner={detailPerson.prime.banner}
-                    decor={detailPerson.prime.decor}
-                  />
-                </div>
-              ) : (
-                <div className="fs-banner-bg fs-banner-default" aria-hidden="true" />
-              )}
+          {detailPerson.prime?.banner ? (
+            <div className="fs-banner-bg pc-sky">
+              <ProfileBanner
+                banner={detailPerson.prime.banner}
+                decor={detailPerson.prime.decor}
+              />
+            </div>
+          ) : (
+            <div className="fs-banner-bg fs-banner-default pc-sky" aria-hidden="true" />
+          )}
 
-              <div className="fs-gallery">
-                <div className={`fs-slide ${detailPerson.color}`}>
-                  {detailPerson.photoUrl ? (
-                    <img
-                      src={detailPerson.photoUrl}
-                      alt={detailPerson.name}
-                    />
-                  ) : (
-                    <div className="person-avatar large">
-                      {detailPerson.initials}
-                    </div>
+          <PersonDeck
+            key={detailPerson.uid}
+            initial={1}
+            footer={
+              <div className="pc-foot">
+                <h1 className="fs-name">
+                  {detailPerson.name}
+                  <span>, {detailPerson.age}</span>
+                </h1>
+
+                {(detailPerson.prime?.active || detailPerson.prime?.founderNo) && (
+                  <div className="fs-meta">
+                    <PrimeBadge prime={detailPerson.prime} />
+                  </div>
+                )}
+
+                <div className="fs-meta">
+                  <span className="online-pill">
+                    <i />
+                    {detailPerson.activity}
+                  </span>
+
+                  <span className="fs-chip">
+                    <MapPin size={12} />
+                    {detailPerson.city}
+                  </span>
+
+                  {detailMatch && detailMatch.percent > 0 && (
+                    <span className="fs-chip">
+                      <Sparkles size={12} />
+                      {detailMatch.percent}% совпадение
+                    </span>
+                  )}
+
+                  {detailPerson.username && (
+                    <span className="fs-chip">
+                      <Send size={12} />
+                      @{detailPerson.username}
+                    </span>
                   )}
                 </div>
-
-                {personPosts.uid === detailPerson.uid &&
-                  personPosts.posts.map((post) => (
-                    <div
-                      className={`fs-slide ${detailPerson.color}`}
-                      key={post.id}
-                    >
-                      <img
-                        src={post.photoUrl}
-                        alt={post.caption || 'Публикация'}
-                        loading="lazy"
-                      />
-                    </div>
-                  ))}
               </div>
-
-              <div className="fs-fade" />
-            </div>
-
-            <div className="fs-card">
-              <h1 className="fs-name">
-                {detailPerson.name}
-                <span>, {detailPerson.age}</span>
-              </h1>
-
-              {(detailPerson.prime?.active || detailPerson.prime?.founderNo) && (
-                <div className="fs-meta">
-                  <PrimeBadge prime={detailPerson.prime} />
-                </div>
-              )}
-
-              <div className="fs-meta">
-                <span className="online-pill">
-                  <i />
-                  {detailPerson.activity}
-                </span>
-
-                <span className="fs-chip">
-                  <MapPin size={12} />
-                  {detailPerson.city}
-                </span>
-
-                {detailMatch && detailMatch.percent > 0 && (
-                  <span className="fs-chip">
-                    <Sparkles size={12} />
-                    {detailMatch.percent}% совпадение
-                  </span>
-                )}
-
-                {detailPerson.username && (
-                  <span className="fs-chip">
-                    <Send size={12} />
-                    @{detailPerson.username}
-                  </span>
-                )}
-              </div>
-
-              <div className="fs-block">
-                <h3>О себе</h3>
-                <p>{detailPerson.bio}</p>
-              </div>
-
-              {detailPerson.interests.length > 0 && (
-                <div className="fs-block">
-                  <h3>Интересы</h3>
-
-                  <div className="tags">
-                    {detailPerson.interests.map((tag) => (
-                      <span
-                        key={tag}
-                        className={
-                          detailMatch?.shared.some(
-                            (shared) => sameInterest(shared, tag)
-                          )
-                            ? 'tag-shared'
-                            : ''
-                        }
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {personPosts.uid === detailPerson.uid &&
-                personPosts.posts.length > 0 && (
-                  <div className="fs-block">
-                    <h3>Публикации</h3>
-
-                    <div className="ig-grid">
-                      {personPosts.posts.map((post) => (
-                        <div className="ig-tile" key={post.id}>
-                          <img
-                            src={post.photoUrl}
-                            alt={post.caption || 'Публикация'}
-                            loading="lazy"
-                          />
+            }
+            slides={(() => {
+              const posts = personPosts.uid === detailPerson.uid ? personPosts.posts : [];
+              const deck: DeckSlide[] = [
+                {
+                  id: 'about',
+                  label: 'О себе',
+                  className: 'pc-about',
+                  content: (
+                    <>
+                      <span className="pc-kicker">О себе</span>
+                      <p className="pc-bio">
+                        {detailPerson.bio?.trim() || 'Пока ничего не рассказал о себе.'}
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  id: 'profile',
+                  label: 'Анкета',
+                  className: 'pc-hero',
+                  content: (
+                    <>
+                      <div className="pc-photo">
+                        <div className={`fs-slide ${detailPerson.color}`}>
+                          {detailPerson.photoUrl ? (
+                            <img src={detailPerson.photoUrl} alt={detailPerson.name} draggable={false} />
+                          ) : (
+                            <div className="person-avatar large">{detailPerson.initials}</div>
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-            </div>
-          </div>
+                      </div>
+
+                    </>
+                  ),
+                },
+                {
+                  id: 'interests',
+                  label: 'Интересы',
+                  className: 'pc-interests',
+                  content: (
+                    <>
+                      <span className="pc-kicker">Интересы</span>
+                      {detailPerson.interests.length > 0 ? (
+                        <div className="tags">
+                          {detailPerson.interests.map((tag) => (
+                            <span
+                              key={tag}
+                              className={
+                                detailMatch?.shared.some((shared) => sameInterest(shared, tag))
+                                  ? 'tag-shared'
+                                  : ''
+                              }
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="pc-bio">Интересы не указаны.</p>
+                      )}
+                    </>
+                  ),
+                },
+              ];
+
+              if (posts.length > 0) {
+                deck.push({
+                  id: 'posts',
+                  label: 'Фото',
+                  className: 'pc-posts',
+                  content: (
+                    <>
+                      <span className="pc-kicker">Публикации</span>
+                      <div className="ig-grid">
+                        {posts.map((post) => (
+                          <div className="ig-tile" key={post.id}>
+                            <img src={post.photoUrl} alt={post.caption || 'Публикация'} loading="lazy" draggable={false} />
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ),
+                });
+              }
+
+              return deck;
+            })()}
+          />
 
           <div className="fs-actions">
             {detailPerson.uid.startsWith('tg_') && (
@@ -5173,93 +5198,94 @@ export default function App() {
       )}
 
       {eventsOpen && (
-        <div
-          className="detail-backdrop"
-          onClick={() => setEventsOpen(false)}
-        >
-          <section
-            className="detail-sheet events-sheet"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="detail-handle" />
-
+        <section className="fs-screen events-page" role="dialog" aria-modal="true" aria-label="Все события">
+          <header className="ep2-head">
             <button
-              className="detail-close"
-              onClick={() => setEventsOpen(false)}
-              aria-label="Закрыть"
+              type="button"
+              className="ep2-back"
+              onClick={() => collapseEventsPage(() => setEventsOpen(false))}
+              aria-label="Назад"
             >
-              <X size={20} />
+              <ChevronLeft size={22} />
             </button>
 
-            <div className="detail-content">
-
+            <div className="ep2-title">
               <h1>Все события</h1>
-
-              <div className="chip-row">
-                {([
-                  ['all', 'Все'],
-                  ['near', 'Рядом'],
-                  ['you', 'Для тебя'],
-                  ['today', 'Сегодня'],
-                  ['week', '7 дней'],
-                ] as const).map(([id, label]) => (
-                  <button
-                    key={id}
-                    className={`chip ${eventFilter === id ? 'on' : ''}`}
-                    onClick={() => setEventFilter(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              {filteredEvents.length > 0 ? (
-                <div className="people-preview">
-                  {filteredEvents.map((event) => (
-                    <button
-                      className="mini-person"
-                      key={event.id}
-                      onClick={() => {
-                        setEventsOpen(false);
-                        openEvent(event.id);
-                      }}
-                    >
-                      <span className={`mini-avatar event-${event.color}`}>
-                        <CalendarDays size={18} />
-                      </span>
-
-                      <span>
-                        <b>
-                          {event.title}
-                          {event.forYou ? ' ★' : ''}
-                        </b>
-
-                        <small>
-                          {displayDate(event.date)} · {event.time} · {event.place} · {event.participantCount}/{event.capacity}
-                        </small>
-                      </span>
-
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="muted">
-                  Ничего не найдено. Попробуй другой фильтр или создай своё событие.
-                </p>
-              )}
-
-              <button
-                className="primary full"
-                onClick={() => {
-                  setEventsOpen(false);
-                  startCreate();
-                }}
-              >
-                Создать событие
-              </button>
+              <span>{filteredEvents.length > 0 ? `${filteredEvents.length} ${plural(filteredEvents.length, ['событие', 'события', 'событий'])}` : 'пока пусто'}</span>
             </div>
-          </section>
-        </div>
+          </header>
+
+          <div className="ep2-filters" role="tablist" data-no-back-swipe>
+            {([
+              ['all', 'Все'],
+              ['near', 'Рядом'],
+              ['you', 'Для тебя'],
+              ['today', 'Сегодня'],
+              ['week', '7 дней'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={eventFilter === id}
+                className={`ep2-chip${eventFilter === id ? ' on' : ''}`}
+                onClick={() => setEventFilter(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {filteredEvents.length > 0 ? (
+            <div className="ep2-list">
+              {filteredEvents.map((event) => (
+                <button
+                  type="button"
+                  className="ep2-row"
+                  key={event.id}
+                  onClick={() => {
+                    setEventsOpen(false);
+                    openEvent(event.id);
+                  }}
+                >
+                  <span className="ep2-cover">
+                    <CoverArt url={event.coverUrl} category={event.category} icon />
+                  </span>
+
+                  <span className="ep2-info">
+                    <b>
+                      {event.title}
+                      {event.forYou ? <i aria-label="Для тебя"><Star size={12} fill="currentColor" /></i> : null}
+                    </b>
+                    <small>{displayDate(event.date)} · {event.time}</small>
+                    <small>{event.place}</small>
+                  </span>
+
+                  <span className={`ep2-count${event.joined ? ' joined' : ''}`}>
+                    {event.joined ? <Check size={13} /> : null}
+                    {event.participantCount}/{event.capacity}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="ep2-empty">
+              Ничего не найдено. Попробуй другой фильтр или создай своё событие.
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="ep2-create"
+            onClick={() => {
+              setEventsOpen(false);
+              startCreate();
+            }}
+          >
+            <Plus size={18} />
+            Создать событие
+          </button>
+        </section>
       )}
 
       {viewPost && (
