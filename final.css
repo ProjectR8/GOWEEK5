@@ -1,0 +1,528 @@
+/* ======================================================================
+   Правки поверх всего остального (подключается последним):
+   главная без прокрутки, страница «Все события», мэтчи в «Людях»,
+   анкета-«барабан» и более спокойные нижние кнопки.
+   ====================================================================== */
+
+/* ---------- Главная: без заголовка и без прокрутки страницы ---------- */
+html:has(.app-shell[data-tab='home']),
+html:has(.app-shell[data-tab='home']) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.app-shell[data-tab='home'] {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: calc(var(--nav-h, 64px) + 22px + var(--sab, 0px));
+}
+
+.app-shell[data-tab='home'] > .main-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: 4px;
+  padding-bottom: 0;
+}
+
+.app-shell[data-tab='home'] .screen.screen-home {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* колесо занимает всё свободное место и подстраивает высоту карточек под него */
+.app-shell[data-tab='home'] .screen-home > .wheel {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.app-shell[data-tab='home'] .screen-home .wheel-stage {
+  --wheel-h: clamp(190px, calc(100dvh - 450px - var(--sat, 0px) - var(--sab, 0px)), 440px);
+}
+
+@supports (height: 1cqh) {
+  .app-shell[data-tab='home'] .screen-home > .wheel { container-type: size; }
+  .app-shell[data-tab='home'] .screen-home .wheel-stage {
+    --wheel-h: clamp(180px, calc(100cqh - 112px), 440px);
+  }
+}
+
+.app-shell[data-tab='home'] .home-quick { flex: none; margin-top: 0; padding-top: 10px; }
+
+@media (max-height: 660px) {
+  .app-shell[data-tab='home'] .quick-tile { min-height: 70px; padding: 10px 12px; }
+  .app-shell[data-tab='home'] .quick-art { width: 30px; height: 30px; }
+  .wheel-hint { height: 16px; }
+}
+
+.wheel-hint .wh-idle { gap: 5px; }
+.wheel-hint .wh-idle svg { opacity: .8; }
+
+/* ---------- Мэтч в колесе «Люди» ---------- */
+.pw-match.pw-is-match {
+  border: 1px solid rgba(134, 239, 172, .45);
+  background: linear-gradient(100deg, rgba(34, 197, 94, .38), rgba(20, 184, 166, .26));
+  color: #eafff2;
+}
+
+/* ---------- Страница «Все события» ---------- */
+.fs-screen.events-page {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: calc(12px + var(--sat, 0px));
+  background:
+    radial-gradient(90% 40% at 85% -6%, rgba(152, 116, 245, .34), transparent 70%),
+    radial-gradient(80% 36% at 0% 100%, rgba(242, 165, 160, .14), transparent 70%),
+    linear-gradient(180deg, #170f3c, #0d0a26 60%);
+}
+
+.ep2-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px;
+}
+
+.ep2-back {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(32, 22, 77, .62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 8px 20px rgba(6, 4, 24, .4);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .35s cubic-bezier(.3, 1.8, .4, 1);
+}
+.ep2-back:active { transform: scale(.88); }
+
+.ep2-title { display: grid; gap: 2px; }
+.ep2-title h1 { margin: 0; font-size: 26px; font-weight: 760; letter-spacing: -.03em; line-height: 1.1; color: #fff; }
+.ep2-title span { font-size: 12.5px; color: rgba(215, 197, 255, .7); font-weight: 600; }
+
+.ep2-filters {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 16px 16px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.ep2-filters::-webkit-scrollbar { display: none; }
+
+.ep2-chip {
+  flex: none;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  color: rgba(255, 255, 255, .78);
+  font-size: 14px;
+  font-weight: 650;
+  transition: background .25s, color .25s, border-color .25s, transform .3s cubic-bezier(.3, 1.8, .4, 1);
+}
+.ep2-chip:active { transform: scale(.94); }
+.ep2-chip.on {
+  border-color: rgba(215, 197, 255, .55);
+  background: linear-gradient(160deg, rgba(139, 92, 246, .75), rgba(88, 53, 184, .7));
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(88, 53, 184, .4);
+}
+
+.ep2-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 4px 16px calc(112px + var(--sab, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ep2-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 24px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .03));
+  color: #fff;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .3s cubic-bezier(.3, 1.8, .4, 1), background .2s;
+}
+.ep2-row:active { transform: scale(.975); background: rgba(255, 255, 255, .12); }
+
+.ep2-cover {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(140deg, #3b1f8f, #7a4df0);
+}
+.ep2-cover > .art, .ep2-cover > .cover-photo, .ep2-cover > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ep2-info { display: grid; gap: 2px; min-width: 0; }
+.ep2-info b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 720;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ep2-info b i { display: inline-flex; vertical-align: -1px; margin-left: 6px; font-style: normal; color: #e9d5ff; }
+.ep2-info small {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, .62);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ep2-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, .85);
+}
+.ep2-count.joined { background: rgba(34, 197, 94, .22); color: #bbf7d0; }
+
+.ep2-empty { margin: 40px 28px; text-align: center; color: rgba(255, 255, 255, .6); line-height: 1.5; }
+
+.ep2-create {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(18px + var(--sab, 0px));
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 24px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 999px;
+  background: linear-gradient(165deg, #7c5cf0, #4b2fb8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 10px 26px rgba(60, 30, 160, .55);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform .35s cubic-bezier(.3, 1.8, .4, 1);
+}
+.ep2-create:active { transform: translateX(-50%) scale(.94); }
+
+/* ---------- Анкета: «барабан» в пространстве ---------- */
+.fs-screen.person-screen.pc-screen {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #120b35, #0a0720 70%);
+}
+
+/* «небо» — баннер или мягкий градиент, растворяется к низу */
+.pc-screen .pc-sky {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 0;
+  height: 58%;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent);
+  mask-image: linear-gradient(180deg, #000 55%, transparent);
+}
+.pc-screen .pc-sky .pbanner {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+.pc {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(12px + var(--sat, 0px)) 0 calc(96px + var(--sab, 0px));
+}
+
+/* вкладки: ползунок едет за пальцем вместе с барабаном */
+.pc-tabs {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  height: 46px;
+  margin: 0 16px 0 70px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 999px;
+  background: rgba(20, 13, 58, .58);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+.pc-tabs button {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, .62);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color .25s;
+}
+.pc-tabs button.on { color: #fff; }
+.pc-ind {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--n, 3));
+  border-radius: 999px;
+  background: linear-gradient(165deg, rgba(139, 92, 246, .9), rgba(88, 53, 184, .85));
+  box-shadow: 0 4px 14px rgba(88, 53, 184, .5), inset 0 1px 0 rgba(255, 255, 255, .28);
+  will-change: transform;
+}
+
+.pc-stage {
+  --pc-w: min(74vw, 330px);
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 12px;
+  perspective: 900px;
+  perspective-origin: 50% 42%;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* карточки всегда 4:5, как была аватарка; на низких экранах сужаются, чтобы влезть по высоте */
+@supports (height: 1cqh) {
+  .pc-stage { container-type: size; --pc-w: min(74vw, 330px, 78cqh); }
+}
+
+/* свечение за центральной карточкой */
+.pc-stage::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150%;
+  height: 80%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(50% 50% at 50% 50%, rgba(152, 116, 245, .34), transparent 70%);
+  pointer-events: none;
+}
+
+/* звёзды: два слоя с разной скоростью — барабан «плывёт» в космосе */
+.pc-stars {
+  position: absolute;
+  inset: 0 -30% 0 -30%;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: pc-twinkle 4.6s ease-in-out infinite;
+}
+.pc-stars.a {
+  transform: translate3d(calc(var(--pos, 1) * -16px), 0, 0);
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 14%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 31% 66%, #e9d5ff, transparent),
+    radial-gradient(1.8px 1.8px at 58% 22%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 73% 80%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 90% 40%, #e9d5ff, transparent),
+    radial-gradient(1.2px 1.2px at 44% 92%, #fff, transparent);
+}
+.pc-stars.b {
+  animation-delay: -2.3s;
+  transform: translate3d(calc(var(--pos, 1) * -34px), 0, 0);
+  background-image:
+    radial-gradient(1px 1px at 20% 40%, #fff, transparent),
+    radial-gradient(1px 1px at 52% 8%, #fff, transparent),
+    radial-gradient(2px 2px at 82% 62%, #f5d0fe, transparent),
+    radial-gradient(1px 1px at 8% 86%, #fff, transparent),
+    radial-gradient(1px 1px at 66% 48%, #e9d5ff, transparent);
+}
+@keyframes pc-twinkle { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+.pc-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--pc-w);
+  height: calc(var(--pc-w) * 1.25);
+  margin-left: calc(var(--pc-w) / -2);
+  margin-top: calc(var(--pc-w) * -.625);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 32px;
+  background: linear-gradient(165deg, rgba(70, 46, 160, .66), rgba(20, 13, 58, .92));
+  box-shadow: 0 30px 60px rgba(4, 2, 22, .55), inset 0 1px 0 rgba(255, 255, 255, .2);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  cursor: grab;
+}
+.pc-card.is-active { cursor: default; }
+
+.pc-card-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* неактивные карточки приглушены; открытая — на полной яркости */
+.pc-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  background: #08051c;
+  opacity: calc((1 - var(--dim, 1)) * 1.15);
+  pointer-events: none;
+}
+
+.pc-kicker {
+  display: block;
+  margin-bottom: 14px;
+  color: #a78bfa;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
+.pc-about .pc-card-in,
+.pc-interests .pc-card-in,
+.pc-posts .pc-card-in {
+  padding: 26px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.pc-about .pc-card-in,
+.pc-posts .pc-card-in {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 30px), transparent);
+}
+.pc-about .pc-card-in::-webkit-scrollbar,
+.pc-interests .pc-card-in::-webkit-scrollbar,
+.pc-posts .pc-card-in::-webkit-scrollbar { display: none; }
+
+.pc-bio {
+  margin: 0;
+  color: rgba(255, 255, 255, .9);
+  font-size: 17px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.pc-interests .tags { gap: 8px; }
+.pc-interests .tags span { padding: 9px 15px; font-size: 15px; }
+
+.pc-posts .ig-grid { gap: 4px; margin: 0; }
+.pc-posts .ig-tile { border-radius: 12px; overflow: hidden; }
+
+/* центральная карточка: портрет на всю карточку, имя и чипы поверх */
+.pc-hero .pc-photo { position: absolute; inset: 0; }
+.pc-hero .pc-photo .fs-slide { position: absolute; inset: 0; width: 100%; height: 100%; flex: none; }
+.pc-hero .pc-photo .person-avatar.large { transform: scale(1.6); }
+/* имя и чипы — под барабаном, как раньше */
+.pc-foot {
+  flex: none;
+  padding: 10px 20px 0;
+  text-align: center;
+}
+.pc-foot .fs-name { font-size: 30px; line-height: 1.08; letter-spacing: -.03em; color: #fff; text-align: center; }
+.pc-foot .fs-meta { justify-content: center; margin-top: 10px; gap: 6px; }
+.pc-foot .fs-chip, .pc-foot .online-pill { font-size: 12px; }
+
+/* появление боковых карточек: выезжают из-за центральной */
+.pc[data-intro] .pc-card:not(.is-active) .pc-card-in { animation: pc-peek .7s .2s cubic-bezier(.22, 1, .28, 1) backwards; }
+@keyframes pc-peek { from { opacity: 0; } }
+
+@media (max-height: 640px) {
+  .pc-bio { font-size: 15px; }
+  .pc-foot .fs-name { font-size: 25px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-stars { animation: none; }
+  .pc[data-intro] .pc-card:not(.is-active) .pc-card-in { animation: none; }
+}
+.lite .pc-stars { animation: none; }
+
+/* ---------- Нижние кнопки анкеты: без пересвета ---------- */
+.app-shell .person-screen .fs-actions .primary {
+  border: 1px solid rgba(255, 255, 255, .2);
+  background: linear-gradient(165deg, #7a58ee, #4a2eb6);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), 0 8px 22px rgba(52, 28, 150, .55);
+}
+.app-shell .person-screen .fs-actions .primary:active:not(:disabled) { filter: brightness(1.06); }
+
+.app-shell .person-screen .fs-actions .ghost,
+.app-shell .person-screen .fs-back {
+  border: 1px solid rgba(255, 255, 255, .16);
+  background: rgba(28, 19, 72, .74);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 8px 20px rgba(6, 4, 24, .45);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.app-shell .person-screen .fs-actions .ghost:active:not(:disabled),
+.app-shell .person-screen .fs-back:active {
+  filter: brightness(1.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 0 0 5px rgba(139, 92, 246, .16), 0 8px 20px rgba(6, 4, 24, .45);
+}
+.app-shell .person-screen .fs-actions .ghost.bookmark-on {
+  background: rgba(88, 53, 184, .8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), 0 0 18px rgba(139, 92, 246, .5), 0 8px 20px rgba(6, 4, 24, .45);
+}
+.app-shell .person-screen .fs-actions .ghost::after,
+.app-shell .person-screen .fs-back::after { opacity: 0 !important; }
