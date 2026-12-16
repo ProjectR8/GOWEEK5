@@ -39,17 +39,20 @@ export function EventWheel<T extends Item>({
   renderCard,
   onSwipe,
   onCenter,
+  canSwipe,
   memory = 'events',
 }: {
   events: T[];
   /** card — нажатая карточка: из неё разворачивается экран события. */
   onOpen: (id: string, card: HTMLElement) => void;
-  /** Текущую карточку потянули вниз и отпустили — открыть список всех событий. */
-  onPull?: () => void;
+  /** Текущую карточку потянули вниз и отпустили — открыть список всех событий (card — из неё разворачивается страница). */
+  onPull?: (card: HTMLElement | null) => void;
   renderCard: (event: T) => ReactNode;
   /** Режим анкет: взмах центральной карточки вверх или вниз. */
   onSwipe?: (id: string, direction: 'up' | 'down') => void;
   onCenter?: (id: string) => void;
+  /** Можно ли смахнуть эту анкету (для мэтчей — нельзя: карточка только пружинит назад). */
+  canSwipe?: (id: string) => boolean;
   memory?: string;
 }) {
   const count = events.length;
@@ -254,7 +257,7 @@ export function EventWheel<T extends Item>({
     const step = (now: number) => {
       const dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000));
       last = now;
-      v += (-230 * pull.current - 15 * v) * dt;
+      v += (-230 * pull.current - 23 * v) * dt;
       pull.current += v * dt;
 
       if (Math.abs(pull.current) < 0.15 && Math.abs(v) < 4) {
@@ -270,7 +273,14 @@ export function EventWheel<T extends Item>({
     pullRaf.current = requestAnimationFrame(step);
   };
 
+  /** Карточка в центре, которую нельзя смахнуть (уже мэтч): тянется туго и возвращается. */
+  const centerLocked = () => {
+    if (!onSwipe || !canSwipe || !count) return false;
+    return !canSwipe(events[mod(Math.round(pos.current), count)].id);
+  };
+
   const pullTo = (raw: number, g: NonNullable<typeof drag.current>) => {
+    if (centerLocked()) raw *= 0.28;
     pullRaw.current = raw;
     pull.current = Math.sign(raw) * rubber(Math.abs(raw));
     pushTrail();
@@ -290,7 +300,7 @@ export function EventWheel<T extends Item>({
     const sample = g.ys.find((item) => performance.now() - item[0] < 90);
     const speed = sample ? Math.abs(g.lastY - sample[1]) / Math.max(8, performance.now() - sample[0]) : 0;
 
-    if (Math.abs(raw) >= PULL_AT || (speed > 1.1 && Math.abs(raw) > 28)) {
+    if (!centerLocked() && (Math.abs(raw) >= PULL_AT || (speed > 1.1 && Math.abs(raw) > 28))) {
       const direction = raw < 0 ? 'up' : 'down';
       const at = mod(Math.round(pos.current), count);
       // после исчезновения анкеты в центр встаёт следующая
@@ -313,8 +323,15 @@ export function EventWheel<T extends Item>({
 
     if (commit && onPull) {
       play(WAVE);
-      onPull();
-      springBack(520);
+      const card = stageRef.current?.querySelector<HTMLElement>('.wheel-card[data-offset="0"]') ?? null;
+      onPull(card);
+      // страница разворачивается поверх — карточка тихо встаёт на место уже под ней, без второй волны
+      pullRaw.current = 0;
+      window.setTimeout(() => {
+        pull.current = 0;
+        pushTrail();
+        paint();
+      }, 520);
     } else {
       if (pullRaw.current > 14) tap('soft');
       springBack(0);
@@ -460,7 +477,7 @@ export function EventWheel<T extends Item>({
           if (event.key === 'ArrowDown' && onPull) {
             event.preventDefault();
             play(WAVE);
-            onPull();
+            onPull(stageRef.current?.querySelector<HTMLElement>('.wheel-card[data-offset="0"]') ?? null);
             return;
           }
           if (count < 2 || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
@@ -498,7 +515,8 @@ export function EventWheel<T extends Item>({
       {onPull && (
         <div className="wheel-hint" aria-hidden="true">
           <span className="wh-idle">
-            
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+            Потяни вниз — все события
           </span>
           <span className="wh-go">Отпусти</span>
         </div>
