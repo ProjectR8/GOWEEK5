@@ -70,7 +70,7 @@ function frames(page: HTMLElement, cover: HTMLElement, snap: Snap) {
 }
 
 const parts = (page: HTMLElement) => ({
-  cover: page.querySelector<HTMLElement>('.fs-gallery'),
+  cover: page.querySelector<HTMLElement>('.pc-photo, .fs-gallery'),
   back: page.querySelector<HTMLElement>('.fs-back'),
   actions: page.querySelector<HTMLElement>('.fs-actions'),
   veils: Array.from(page.querySelectorAll<HTMLElement>('.fs-fade, .fs-banner-bg')),
@@ -94,6 +94,7 @@ export function expandPersonPage(card: HTMLElement | null) {
   // нашей и дёргали фото уже после раскрытия — разворачиванием управляем только отсюда
   cover.style.animation = 'none';
   page.querySelector<HTMLElement>('.fs-card')?.style.setProperty('animation', 'none');
+  page.querySelectorAll<HTMLElement>('.pc-card').forEach((el) => el.style.setProperty('animation', 'none'));
   page.scrollTop = 0;
   const from = frames(page, cover, snap);
   const options = { duration: 580, easing: EASE };
