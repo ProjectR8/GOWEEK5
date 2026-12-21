@@ -106,7 +106,7 @@ export default function ChatsScreen({
         <section>
           <h2>События</h2>
           {events.length === 0 ? (
-            <p className="chats-empty">Вступи в событие, и его чат появится здесь.</p>
+            <p className="chats-empty">Чат откроется, когда ты присоединишься к событию.</p>
           ) : (
             events.map((event, index) => (
               <button
