@@ -157,7 +157,7 @@ export default function WalkScreen({ myCity, onClose, onNotice, onOpenChat }: Pr
           </div>
         ) : (
           <div className="walk-me">
-            <div className="chip-label">На сколько часов</div>
+            <div className="chip-label">На сколько часов включить статус?</div>
 
             <div className="chip-row">
               {HOURS.map((value) => (
@@ -221,9 +221,9 @@ export default function WalkScreen({ myCity, onClose, onNotice, onOpenChat }: Pr
         {state && walkers.length === 0 && (
           <div className="empty-card">
             <Footprints size={26} />
-            <b>Пока никого нет</b>
+            <b>Пока никто не гуляет</b>
             <span>
-              Включи «Хочу гулять» — когда кто-то появится, он будет здесь.
+              Здесь появятся люди со статусом «Хочу гулять».
             </span>
           </div>
         )}

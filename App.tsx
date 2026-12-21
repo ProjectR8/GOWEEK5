@@ -1024,6 +1024,53 @@ function EventArt({ category, icon }: { category: string; icon?: boolean }) {
       <rect width="400" height="300" fill={`url(#art-bg-${key})`} />
       <rect width="400" height="300" fill={`url(#art-glow-${key})`} />
 
+      {icon && (
+        <g className="event-landscape">
+          <defs>
+            <linearGradient id={`sky-${key}`} x2="0" y2="1">
+              <stop stopColor={art.kind === 'field' ? '#1a4263' : art.a} />
+              <stop offset=".34" stopColor={art.kind === 'field' ? '#69b7c8' : art.b} />
+              <stop offset=".57" stopColor={art.kind === 'field' ? '#ffd6aa' : art.glow} />
+              <stop offset="1" stopColor="#0d1426" />
+            </linearGradient>
+          </defs>
+          <rect width="400" height="300" fill={`url(#sky-${key})`} />
+          <circle cx="226" cy="112" r="37" fill="#fff5da" />
+          <path fill="#fff" opacity=".34" d="M92 93l75-3 31 3zm122 27 60-5 36 5zm-84 6 36-4 55 4z"/>
+          {art.kind === 'field' && (<>
+          <path fill="#788da5" d="M0 173L126 109l25 16 24-19 35 33 19-9 24 11 45-36 102 66v90H0Z"/>
+          <path fill="#e0eef4" d="M150 126l25-20 35 33-27-18 3 8-14-14-5 10 1-7zM253 141l45-36-16 20 1-6z"/>
+          <path fill="#405e7e" d="M0 191l104-69 27 6 57 34 47-12 55-32 110 20v155H0Z"/>
+          <path fill="#acd5de" d="M92 164h220v70H92z"/>
+          <path fill="#fff3cd" d="M180 166h56l-28 2zm15 5h49l-33 2zm-6 7h44l-35 2z"/>
+          <path fill="#233952" d="M0 134l111 8 42 13 43 15-71 2 62 12-73 16H0zm400-6-121 17-52 17 42 6-37 12 168 19z"/>
+          <path fill="#102138" d="M0 143l115 35 63 18 115-27 107-3v134H0z"/>
+          <g fill="#102138">
+            {[109,121,130,135,144,157,259,269,278,285,293].map((x,i) => (
+              <path key={x} transform={`translate(${x} ${196-Math.abs(x-178)*.19}) scale(${.5+(i*7%5)*.23})`}
+                d="M0-41l-6 17h3l-6 12h4L-12 1h24L5-12h4L3-24h3Z" />
+            ))}
+          </g>
+          </>)}
+          {art.kind !== 'field' && (
+            <g>
+              <rect y="139" width="400" height="161" fill="#343050" />
+              {[28,52,36,19,12,25,42,66,34,25,47,51].map((h,i) => (
+                <g key={i} transform={`translate(${96+i*18} ${151-h})`}>
+                  <rect width="19" height={h+15} fill={i%2 ? '#373055' : '#504773'} />
+                  {Array.from({length:Math.floor(h/7)},(_,j) => (
+                    <path key={j} stroke="#ffe0ab" strokeWidth="2" opacity={(i+j)%3 ? .7 : .2}
+                      d={`M3 ${5+j*7}h3m4 0h4`} />
+                  ))}
+                </g>
+              ))}
+              <path fill="#181832" d="M0 140h130v-26h21v40h27v11h39v-7h29v-29h29v14h125v157H0z"/>
+              <path stroke="#a49cd4" strokeWidth="2" fill="none" d="M110 135q83 67 178-6M143 152v43m23-34v32m26-26v30m26-33v27m21-32v34m21-44v45"/>
+              <path fill="#0c1021" d="M0 174h400v126H0z"/>
+            </g>
+          )}
+        </g>
+      )}
       {icon && <EventIcon category={norm(category)} dark={art.a} />}
 
       {!icon && art.kind === 'crowd' && (
@@ -3334,7 +3381,7 @@ export default function App() {
                 <span>
                   <b>Заполни анкету</b>
                   <small>
-                    Так мы подберём людей и события по интересам и возрасту
+                    Укажи возраст и выбери интересы
                   </small>
                 </span>
               </button>
@@ -3500,8 +3547,8 @@ export default function App() {
               </div>
             ) : (
               <div className="section pw-empty">
-                <h2>{people.length === 0 && matchedPeople.length === 0 ? 'Пока больше никого нет' : 'Никого не нашлось'}</h2>
-                <p className="muted">Новые участники появятся здесь.</p>
+                <h2>{people.length === 0 && matchedPeople.length === 0 ? 'Новых анкет пока нет' : 'Нет подходящих анкет'}</h2>
+                
               </div>
             )}
           </section>
@@ -3517,7 +3564,7 @@ export default function App() {
                 </h1>
 
                 <p>
-                  Пять коротких шагов: название, участники, время, место и описание.
+                  Куда зовёшь и кто с тобой?
                 </p>
 
 
@@ -4911,7 +4958,7 @@ export default function App() {
                 </div>
               ) : (
                 <p className="muted">
-                  Пока нет событий. Создай первое для этого клуба.
+                  У клуба ещё нет встреч.
                 </p>
               )}
 
@@ -5270,7 +5317,7 @@ export default function App() {
             </div>
           ) : (
             <p className="ep2-empty">
-              Ничего не найдено. Попробуй другой фильтр или создай своё событие.
+              Нет событий по этим фильтрам.
             </p>
           )}
 
@@ -5505,8 +5552,7 @@ export default function App() {
                 </div>
               ) : (
                 <p className="muted">
-                  Пока уведомлений нет. Когда появится взаимное совпадение
-                  или важное событие, оно отобразится здесь.
+                  Новых уведомлений нет.
                 </p>
               )}
             </div>
