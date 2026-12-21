@@ -5,6 +5,7 @@ import './style.css';
 import './aurora/index.css';
 import './touchGuard.css';
 import './final.css';
+import './liquid.css';
 import { installTouchGuard } from './touchGuard';
 
 installTouchGuard();

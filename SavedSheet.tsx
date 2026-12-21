@@ -1,4 +1,5 @@
-import { Bookmark, X } from 'lucide-react';
+import Subpage from './Subpage';
+import { Bookmark } from 'lucide-react';
 import type { ApiProfile } from './goApi';
 import { NameLine, frameClass } from './PrimeKit';
 
@@ -15,19 +16,7 @@ type Props = {
 // Список сохранённых анкет. Лимит приходит с сервера (FREE 20, PRIME 100).
 export default function SavedSheet({ people, count, limit, loading, onClose, onOpen, onRemove }: Props) {
   return (
-    <div className="detail-backdrop" onClick={onClose}>
-      <section className="detail-sheet" onClick={(event) => event.stopPropagation()}>
-        <div className="detail-handle" />
-
-        <button className="detail-close" onClick={onClose} aria-label="Закрыть">
-          <X size={20} />
-        </button>
-
-        <div className="detail-content">
-          <div className="eyebrow">Закладки</div>
-
-          <h1>Сохранённые анкеты</h1>
-
+    <Subpage title="Сохранённые" onClose={onClose} variant="bookmarks">
           <p className="muted">
             {count}
             {limit !== null ? ` из ${limit}` : ''}
@@ -75,8 +64,6 @@ export default function SavedSheet({ people, count, limit, loading, onClose, onO
               </div>
             ))}
           </div>
-        </div>
-      </section>
-    </div>
+    </Subpage>
   );
 }

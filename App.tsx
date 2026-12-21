@@ -1,5 +1,8 @@
+import { lightAtTouch } from "./glass";
+import Subpage from './Subpage';
+import { makePreviews } from './previewCache';
 import { plural } from './format';
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   Bell, CalendarDays, Check, Star, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Home, ImagePlus, PackageSearch
 } from 'lucide-react';
@@ -86,7 +89,14 @@ const WalkScreen = lazy(() => import('./WalkScreen'));
 const PrimeScreen = lazy(() => import('./PrimeScreen'));
 const PrimeStudio = lazy(() => import('./PrimeStudio'));
 const PrimeInsights = lazy(() => import('./PrimeInsights'));
-const ChatsScreen = lazy(() => import('./ChatsScreen'));
+const loadChats = () => import('./ChatsScreen');
+const ChatsScreen = lazy(loadChats);
+
+function LoadingPage({group=false}:{group?:boolean}) {
+  return <div className={'fs-screen go-loading'+(group?' group-placeholder':'')} role="status" aria-label="Загрузка">
+    {[1,2,3,4].map(key=><div key={key} className="loading-row" aria-hidden="true"><i/><span/></div>)}
+  </div>;
+}
 const LocationPicker = lazy(() =>
   import('./MapScreen').then((module) => ({ default: module.LocationPicker }))
 );
@@ -1307,7 +1317,6 @@ export default function App() {
   const [globalChatOpen, setGlobalChatOpen] = useState(false);
   // Анкеты, которых нет в загруженных списках (открыты из чата и т.п.).
   const [remotePeople, setRemotePeople] = useState<Record<string, Person>>({});
-  const [eventTab, setEventTab] = useState<'about' | 'members'>('about');
   const [eventMenu, setEventMenu] = useState(false);
   const [clubCat, setClubCat] = useState('Все');
   const [greeted, setGreeted] = useState(false);
@@ -1391,8 +1400,34 @@ export default function App() {
   const [savedUids, setSavedUids] = useState<string[]>([]);
   const [savedLimit, setSavedLimit] = useState<number | null>(null);
   const [savedLoading, setSavedLoading] = useState(false);
+  const savedFetch = useRef(0);
 
   const loadedRef = useRef(false);
+  const previews = useMemo(() => makePreviews(), [profile?.uid, authStatus]);
+  useEffect(() => {
+    if (!profile?.uid || authStatus !== 'signed-in') return;
+    const connection = (navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    if(connection?.saveData || connection?.effectiveType?.includes('2g')) return;
+    const timer=window.setTimeout(()=>{
+      if(document.visibilityState==='visible') void loadChats().catch(()=>{});
+    },1200);
+    return ()=>window.clearTimeout(timer);
+  },[profile?.uid,authStatus]);
+  const pendingOps = useRef(new Set<string>());
+  const [optimistic, setOptimistic] = useState<Record<string,boolean>>({});
+  const begin = (key:string, value:boolean) => {
+    if(pendingOps.current.has(key)) return false;
+    pendingOps.current.add(key);
+    setOptimistic(old => ({...old,[key]:value}));
+    return true;
+  };
+  const finish = (key:string) => {
+    pendingOps.current.delete(key);
+    setOptimistic(old => { const next={...old}; delete next[key]; return next; });
+  };
+  const inClub = (id:string) => optimistic['club:'+id] ?? clubJoined.includes(id);
+  const bookmarked = (id:string) => optimistic['saved:'+id] ?? savedUids.includes(id);
+  const pushOn = optimistic.push ?? (profile?.pushEnabled !== false);
   const joinBusy = useRef(new Set<string>());
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const postInputRef = useRef<HTMLInputElement>(null);
@@ -1921,10 +1956,12 @@ export default function App() {
   };
 
   const loadSaved = async () => {
+    const request = ++savedFetch.current;
     setSavedLoading(true);
 
     try {
       const result = await goGetSaved();
+      if (request !== savedFetch.current) return;
 
       setSavedPeople(result.people);
       setSavedUids(result.uids);
@@ -1933,7 +1970,7 @@ export default function App() {
     } catch (error) {
       setNotice(`Не удалось загрузить закладки: ${errorMessage(error)}`);
     } finally {
-      setSavedLoading(false);
+      if (request === savedFetch.current) setSavedLoading(false);
     }
   };
 
@@ -1943,8 +1980,10 @@ export default function App() {
   };
 
   const toggleSaved = async (uid: string) => {
+    if (!begin('saved:'+uid, !savedUids.includes(uid))) return;
     try {
       const result = await goToggleSaved({ targetUid: uid });
+      if(savedLoading) void loadSaved();
 
       setSavedUids((old) =>
         result.saved ? [...old.filter((id) => id !== uid), uid] : old.filter((id) => id !== uid)
@@ -1955,6 +1994,8 @@ export default function App() {
       setNotice(result.saved ? 'Анкета сохранена' : 'Убрано из сохранённых');
     } catch (error) {
       setNotice(errorMessage(error), 'error');
+    } finally {
+      finish('saved:'+uid);
     }
   };
 
@@ -2632,6 +2673,7 @@ export default function App() {
       return;
     }
 
+    if (!begin('club:'+clubId, !clubJoined.includes(clubId))) return;
     try {
       const result = await goToggleClub({ clubId });
 
@@ -2655,6 +2697,8 @@ export default function App() {
       setNotice(
         `Не удалось изменить участие: ${errorMessage(error)}`
       );
+    } finally {
+      finish('club:'+clubId);
     }
   };
 
@@ -2740,6 +2784,7 @@ export default function App() {
       return;
     }
 
+    if (!begin('profile', true)) return;
     try {
       await goSaveProfile({
         name: profileForm.name.trim(),
@@ -2763,6 +2808,8 @@ export default function App() {
       setNotice(
         `Не удалось сохранить анкету: ${errorMessage(error)}`
       );
+    } finally {
+      finish('profile');
     }
   };
 
@@ -3059,9 +3106,10 @@ export default function App() {
 
     const next = profile.pushEnabled === false;
 
+    if (!begin('push', next)) return;
     try {
       await goSetPush({ enabled: next });
-      setProfile({ ...profile, pushEnabled: next });
+      setProfile(old => old ? {...old, pushEnabled: next} : old);
 
       setNotice(
         next
@@ -3070,6 +3118,8 @@ export default function App() {
       );
     } catch (error) {
       setNotice(`Не удалось изменить: ${errorMessage(error)}`);
+    } finally {
+      finish('push');
     }
   };
 
@@ -3279,7 +3329,7 @@ export default function App() {
   ];
 
   return (
-    <div className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
+    <div onPointerDownCapture={lightAtTouch} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
       <AuroraBackground tab={tab} />
       <header className="topbar">
         <button
@@ -3323,40 +3373,35 @@ export default function App() {
       </header>
 
       {brandMenu && (
-        <>
-          <button
-            className="brand-menu-backdrop"
-            aria-label="Закрыть меню"
-            onClick={() => setBrandMenu(false)}
-          />
-
-          <div className="brand-menu" role="menu">
-            <button role="menuitem" onClick={() => { setBrandMenu(false); changeTab('home'); }}>
+        <Subpage title="GO.WEEK" variant="brand-page" onClose={() => setBrandMenu(false)}>
+          <div className="go-emblem"><LogoMark size={62}/></div>
+          <div className="go-links">
+            <button onClick={() => { setBrandMenu(false); changeTab('home'); }}>
               <Compass size={17} />
               Главная
             </button>
 
-            <button role="menuitem" onClick={() => { setBrandMenu(false); setPrimeScreen('page'); }}>
+            <button onClick={() => { setBrandMenu(false); setPrimeScreen('page'); }}>
               <Sparkles size={17} />
               GO-PRIME
             </button>
 
-            <button role="menuitem" onClick={() => openAppLink(APP_LINKS.ads)}>
+            <button onClick={() => openAppLink(APP_LINKS.ads)}>
               <Megaphone size={17} />
               Купить рекламу
             </button>
 
-            <button role="menuitem" onClick={() => openAppLink(APP_LINKS.channel)}>
+            <button onClick={() => openAppLink(APP_LINKS.channel)}>
               <Send size={17} />
               Наш канал
             </button>
 
-            <button role="menuitem" onClick={() => openAppLink(APP_LINKS.admin)}>
+            <button onClick={() => openAppLink(APP_LINKS.admin)}>
               <Headset size={17} />
               Связь с админом
             </button>
           </div>
-        </>
+        </Subpage>
       )}
 
       {!firebaseConfigured && (
@@ -3559,6 +3604,7 @@ export default function App() {
             {!createStarted ? (
               <>
 
+                <div className="invite-art" aria-hidden="true"><span><Music2 size={30}/></span><span><MapPin size={30}/></span><span><CalendarDays size={38}/></span></div>
                 <h1 className="page-title">
                   Новое событие
                 </h1>
@@ -3933,77 +3979,6 @@ export default function App() {
               ))}
             </div>
 
-            {clubCreateOpen && (
-              <div className="form-preview community-create-form">
-                <CoverPicker
-                  blob={clubCover}
-                  disabled={clubCreating}
-                  onPick={(file) => void pickFormCover(file, setClubCover)}
-                  onClear={() => setClubCover(null)}
-                />
-
-                <label>
-                  Название сообщества
-                  <input
-                    value={clubForm.title}
-                    onChange={(event) =>
-                      setClubForm((old) => ({
-                        ...old,
-                        title: event.target.value,
-                      }))
-                    }
-                    placeholder="Например, любители кино"
-                    maxLength={40}
-                  />
-                </label>
-
-                <label>
-                  Категория
-                  <select
-                    value={clubForm.category}
-                    onChange={(event) =>
-                      setClubForm((old) => ({
-                        ...old,
-                        category: event.target.value,
-                      }))
-                    }
-                  >
-                    {CLUB_CATEGORIES.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label>
-                  Описание
-                  <textarea
-                    value={clubForm.description}
-                    onChange={(event) =>
-                      setClubForm((old) => ({
-                        ...old,
-                        description: event.target.value,
-                      }))
-                    }
-                    placeholder="Чем занимается сообщество и кого вы ищете?"
-                    rows={3}
-                    maxLength={300}
-                  />
-                </label>
-
-                <button
-                  className="primary full"
-                  onClick={() => void createClub()}
-                  disabled={clubCreating}
-                >
-                  {clubCreating
-                    ? 'Создаём…'
-                    : 'Опубликовать сообщество'}
-                </button>
-              </div>
-            )}
-
             <div className="community-list">
               {visibleClubs.map((club) => (
                 <div
@@ -4044,15 +4019,15 @@ export default function App() {
                   </span>
 
                   <GlassIconButton
-                    label={clubJoined.includes(club.id) ? 'Выйти из сообщества' : 'Вступить'}
+                    label={inClub(club.id) ? 'Выйти из сообщества' : 'Вступить'}
                     size="sm"
-                    className={clubJoined.includes(club.id) ? 'is-on' : ''}
+                    className={inClub(club.id) ? 'is-on' : ''}
                     onClick={(event) => {
                       event.stopPropagation();
                       void toggleClub(club.id);
                     }}
                   >
-                    {clubJoined.includes(club.id) ? (
+                    {inClub(club.id) ? (
                       <Check size={17} />
                     ) : (
                       <Plus size={17} />
@@ -4257,6 +4232,7 @@ export default function App() {
             ) : (
               <>
                 <h1 className="page-title pf-form-title">
+                  {profile && <button className="edit-back" aria-label="Назад" onClick={()=>setProfileEditing(false)}><ChevronLeft size={24}/></button>}
                   {profile ? 'Анкета' : 'Расскажи о себе'}
                 </h1>
 
@@ -4394,9 +4370,9 @@ export default function App() {
                   <button
                     className="primary"
                     onClick={() => void saveProfile()}
-                    disabled={photoBusy}
+                    disabled={photoBusy || optimistic.profile} aria-busy={!!optimistic.profile}
                   >
-                    Сохранить
+                    {optimistic.profile ? "Сохраняем…" : "Сохранить"}
                   </button>
 
                   {profile && (
@@ -4468,9 +4444,7 @@ export default function App() {
       {groupId && profile && (
         <Suspense
           fallback={
-            <div className="group-screen">
-              <div className="group-state">Загрузка…</div>
-            </div>
+            <LoadingPage group/>
           }
         >
           <GroupScreen
@@ -4503,7 +4477,7 @@ export default function App() {
       )}
 
       {findOpen && profile && (
-        <Suspense fallback={<div className="fs-screen find-screen" />}>
+        <Suspense fallback={<LoadingPage/>}>
           <FindScreen
             profile={{ uid: profile.uid, name: profile.name, city: profile.city || '' }}
             onClose={() => setFindOpen(false)}
@@ -4515,8 +4489,8 @@ export default function App() {
       )}
 
       {chatsOpen && (
-        <Suspense fallback={<div className="fs-screen chats-screen" />}>
-          <ChatsScreen
+        <Suspense fallback={<LoadingPage/>}>
+          <ChatsScreen key={profile?.uid} store={previews} paused={Boolean(groupId || globalChatOpen)}
             events={events.filter((event) => event.joined)}
             matches={matchedPeople}
             onClose={() => setChatsOpen(false)}
@@ -4541,7 +4515,7 @@ export default function App() {
       )}
 
       {walkOpen && (
-        <Suspense fallback={<div className="fs-screen walk-screen" />}>
+        <Suspense fallback={<LoadingPage/>}>
           <WalkScreen
             myCity={profile?.city}
             onClose={() => setWalkOpen(false)}
@@ -4595,9 +4569,7 @@ export default function App() {
       {globalChatOpen && profile && (
         <Suspense
           fallback={
-            <div className="group-screen">
-              <div className="group-state">Загрузка…</div>
-            </div>
+            <LoadingPage group/>
           }
         >
           <GroupScreen
@@ -4638,46 +4610,90 @@ export default function App() {
       )}
 
       {detail?.type === 'event' && detailEvent && (
-        <div className="fs-screen event-page">
-          <div className="ep-cover">
-            <CoverArt url={detailEvent.coverUrl} category={detailEvent.category} icon />
-            <div className="ep-shade" />
+        <div className="fs-screen event-page event-deck pc-screen" role="dialog" aria-modal="true" aria-label={detailEvent.title}>
+          <button className="fs-back" aria-label="Назад" onClick={()=>{
+            setEventMenu(false);
+            collapseEventPage(()=>setDetail(null));
+          }}><ChevronLeft size={23}/></button>
+          <div className="pc-sky fs-banner-default" aria-hidden="true"/>
+          <PersonDeck key={detailEvent.id} initial={1}
+            slides={[
+              {id:'details', label:'Детали', className:'meeting-text', content:(
+                <div className="meeting-scroll">
+                  <span className="meeting-label">{detailEvent.category}</span>
+                  <h2>{detailEvent.title}</h2>
+                  <p>{detailEvent.description}</p>
+                  <div className="meeting-line"><Clock3 size={17}/><span>{displayDate(detailEvent.date)} · {detailEvent.time}</span></div>
+                  <div className="meeting-line"><MapPin size={17}/><span>{[detailEvent.city,detailEvent.place].filter(Boolean).join(', ')}</span></div>
+                </div>
+              )},
+              {id:'cover', label:'Событие', className:'meeting-poster', content:(
+                <div className="ep-cover">
+                  <CoverArt url={detailEvent.coverUrl} category={detailEvent.category} icon />
+                  <DateBadge date={detailEvent.date}/>
+                  <div className="meeting-caption">
+                    <KindBadge kind={detailEvent.kind}/>
+                    <span><UsersRound size={16}/> {detailEvent.participantCount} из {detailEvent.capacity}</span>
+                  </div>
+                </div>
+              )},
+              {id:'members', label:'Участники', className:'meeting-text', content:(
+                <div className="meeting-scroll">
+                  <span className="meeting-label">Участники</span>
+                  <h2>{detailEvent.participantCount} из {detailEvent.capacity}</h2>
+                  <div className="fill-bar"><i style={{width:Math.min(100,100*detailEvent.participantCount/Math.max(1,detailEvent.capacity))+'%'}}/></div>
+                  <p>{detailEvent.joined ? 'Ты в списке. Все участники — в группе события.' : 'Список участников откроется после вступления в событие.'}</p>
+            {detailEvent.kind === 'drop' && detailEvent.joined && detailEvent.myTicket && (
+              <div className="ticket">
+                <Ticket size={18} />
+                <span>
+                  <small>Твой билет</small>
+                  <b>{ticketLabel(detailEvent.myTicket, detailEvent.capacity)}</b>
+                </span>
+              </div>
+            )}
 
-            <div className="ep-bar">
-              <button
-                className="ep-btn"
-                onClick={() => {
-                  setEventMenu(false);
-                  collapseEventPage(() => setDetail(null));
-                }}
-                aria-label="Назад"
-              >
-                <ChevronLeft size={22} />
-              </button>
 
-              <span className="ep-bar-right">
-                <button
-                  className="ep-btn"
-                  onClick={() => void shareEvent(detailEvent)}
-                  aria-label="Поделиться"
-                >
-                  <Share2 size={18} />
-                </button>
+                </div>
+              )}
+            ]}
+            footer={<div className="pc-foot">
+              <h1 className="fs-name">{detailEvent.title}</h1>
+              <div className="meeting-meta">
+                <span><Clock3 size={15}/>{displayDate(detailEvent.date)} · {detailEvent.time}</span>
+                <span><MapPin size={15}/><b>{detailEvent.place}</b></span>
+              </div>
+            </div>}
+          />
+          <div className="fs-actions">
+            <button className="ghost" aria-label="Поделиться" onClick={()=>void shareEvent(detailEvent)}><Share2 size={18}/></button>
+            <button className="ghost" aria-label="Ещё" aria-expanded={eventMenu} onClick={()=>setEventMenu(open=>!open)}><Ellipsis size={21}/></button>
+                {!detailEvent.joined && (
+                  <JoinButton
+                    event={detailEvent}
+                    onJoin={(id) => void joinEvent(id)}
+                  />
+                )}
 
-                <button
-                  className="ep-btn"
-                  onClick={() => setEventMenu((open) => !open)}
-                  aria-label="Ещё"
-                  aria-expanded={eventMenu}
-                >
-                  <Ellipsis size={20} />
-                </button>
-              </span>
-            </div>
+                {detailEvent.joined &&
+                  !detailEvent.id.startsWith('demo-') && (
+                    <button
+                      className="ep-cta"
+                      onClick={() => {
+                        if (joinBusy.current.has(detailEvent.id)) {
+                          setNotice('Подожди секунду — присоединяемся…');
+                          return;
+                        }
 
-            <DateBadge date={detailEvent.date} />
+                        setGroupId(detailEvent.id);
+                        setDetail(null);
+                      }}
+                    >
+                      <MessageCircle size={18} />
+                      Открыть группу
+                    </button>
+                  )}
           </div>
-
           <PopMenu open={eventMenu} onClose={() => setEventMenu(false)}>
             <button
               onClick={() => {
@@ -4749,135 +4765,6 @@ export default function App() {
               )}
           </PopMenu>
 
-          <div className="ep-body">
-            <div className="eyebrow">
-              {detailEvent.category}
-              <KindBadge kind={detailEvent.kind} />
-            </div>
-
-            <h1>{detailEvent.title}</h1>
-
-            <div className="ep-facts">
-              <span>
-                <MapPin size={16} />
-                {detailEvent.place}
-              </span>
-
-              <span>
-                <Clock3 size={16} />
-                {displayDate(detailEvent.date)} · {detailEvent.time}
-              </span>
-            </div>
-
-            <div className="ep-people">
-              <AvatarStack count={detailEvent.participantCount} />
-              <span>{detailEvent.people}</span>
-            </div>
-
-            <p className="ep-desc">{detailEvent.description}</p>
-
-            {detailEvent.kind === 'drop' && detailEvent.joined && detailEvent.myTicket && (
-              <div className="ticket">
-                <Ticket size={18} />
-                <span>
-                  <small>Твой билет</small>
-                  <b>{ticketLabel(detailEvent.myTicket, detailEvent.capacity)}</b>
-                </span>
-              </div>
-            )}
-
-            <div className="ep-tabs" role="tablist">
-              <button
-                role="tab"
-                aria-selected={eventTab === 'about'}
-                className={eventTab === 'about' ? 'on' : ''}
-                onClick={() => setEventTab('about')}
-              >
-                О событии
-              </button>
-
-              <button
-                role="tab"
-                aria-selected={eventTab === 'members'}
-                className={eventTab === 'members' ? 'on' : ''}
-                onClick={() => setEventTab('members')}
-              >
-                Участники
-              </button>
-            </div>
-
-            {eventTab === 'about' ? (
-              <div className="ep-panel ep-about">
-                {detailEvent.city && (
-                  <div className="ep-row">
-                    <Compass size={16} />
-                    <span>{detailEvent.city}</span>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="ep-panel">
-                <div className="fill-bar">
-                  <i
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round(
-                          (detailEvent.participantCount /
-                            Math.max(1, detailEvent.capacity)) *
-                            100
-                        )
-                      )}%`,
-                    }}
-                  />
-                </div>
-
-                <p className="muted">
-                  {detailEvent.joined
-                    ? 'Полный список участников — в группе события.'
-                    : 'Список участников откроется после вступления в событие.'}
-                </p>
-              </div>
-            )}
-
-            {(!detailEvent.joined || !detailEvent.id.startsWith('demo-')) && (
-              <div className="ep-sticky">
-                <div className="ep-sticky-info">
-                  <b>
-                    {detailEvent.participantCount} из {detailEvent.capacity}
-                  </b>
-                  <small>
-                    {detailEvent.joined ? 'ты в списке' : 'участников'}
-                  </small>
-                </div>
-                {!detailEvent.joined && (
-                  <JoinButton
-                    event={detailEvent}
-                    onJoin={(id) => void joinEvent(id)}
-                  />
-                )}
-
-                {detailEvent.joined &&
-                  !detailEvent.id.startsWith('demo-') && (
-                    <button
-                      className="ep-cta"
-                      onClick={() => {
-                        if (joinBusy.current.has(detailEvent.id)) {
-                          setNotice('Подожди секунду — присоединяемся…');
-                          return;
-                        }
-
-                        setGroupId(detailEvent.id);
-                        setDetail(null);
-                      }}
-                    >
-                      <MessageCircle size={18} />
-                      Открыть группу
-                    </button>
-                  )}
-              </div>
-            )}
-          </div>
         </div>
       )}
 
@@ -4999,10 +4886,10 @@ export default function App() {
 
             <div className="club-actions">
               <button
-                className={`primary club-join${clubJoined.includes(detailClub.id) ? ' is-leave' : ''}`}
+                className={`primary club-join${inClub(detailClub.id) ? ' is-leave' : ''}`}
                 onClick={() => void toggleClub(detailClub.id)}
               >
-                {clubJoined.includes(detailClub.id)
+                {inClub(detailClub.id)
                   ? 'Покинуть клуб'
                   : 'Вступить в клуб'}
               </button>
@@ -5190,18 +5077,18 @@ export default function App() {
 
             {detailPerson.uid.startsWith('tg_') && (
               <button
-                className={`ghost${savedUids.includes(detailPerson.uid) ? ' bookmark-on' : ''}`}
+                className={`ghost${bookmarked(detailPerson.uid) ? ' bookmark-on' : ''}`}
                 onClick={() => void toggleSaved(detailPerson.uid)}
                 aria-label={
-                  savedUids.includes(detailPerson.uid)
+                  bookmarked(detailPerson.uid)
                     ? 'Убрать из сохранённых'
                     : 'Сохранить анкету'
                 }
-                aria-pressed={savedUids.includes(detailPerson.uid)}
+                aria-pressed={bookmarked(detailPerson.uid)}
               >
                 <Bookmark
                   size={18}
-                  fill={savedUids.includes(detailPerson.uid) ? 'currentColor' : 'none'}
+                  fill={bookmarked(detailPerson.uid) ? 'currentColor' : 'none'}
                 />
               </button>
             )}
@@ -5337,7 +5224,7 @@ export default function App() {
 
       {viewPost && (
         <div
-          className="detail-backdrop"
+          className="detail-backdrop photo-page"
           onClick={() => setViewPost(null)}
         >
           <section
@@ -5379,27 +5266,85 @@ export default function App() {
         </div>
       )}
 
+      {tab === 'communities' && clubCreateOpen && (
+        <Subpage title="Новое сообщество" onClose={() => setClubCreateOpen(false)}>
+              <div className="form-preview community-create-form">
+                <CoverPicker
+                  blob={clubCover}
+                  disabled={clubCreating}
+                  onPick={(file) => void pickFormCover(file, setClubCover)}
+                  onClear={() => setClubCover(null)}
+                />
+
+                <label>
+                  Название сообщества
+                  <input
+                    value={clubForm.title}
+                    onChange={(event) =>
+                      setClubForm((old) => ({
+                        ...old,
+                        title: event.target.value,
+                      }))
+                    }
+                    placeholder="Например, любители кино"
+                    maxLength={40}
+                  />
+                </label>
+
+                <label>
+                  Категория
+                  <select
+                    value={clubForm.category}
+                    onChange={(event) =>
+                      setClubForm((old) => ({
+                        ...old,
+                        category: event.target.value,
+                      }))
+                    }
+                  >
+                    {CLUB_CATEGORIES.map((category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Описание
+                  <textarea
+                    value={clubForm.description}
+                    onChange={(event) =>
+                      setClubForm((old) => ({
+                        ...old,
+                        description: event.target.value,
+                      }))
+                    }
+                    placeholder="Чем занимается сообщество и кого вы ищете?"
+                    rows={3}
+                    maxLength={300}
+                  />
+                </label>
+
+                <button
+                  className="primary full"
+                  onClick={() => void createClub()}
+                  disabled={clubCreating}
+                >
+                  {clubCreating
+                    ? 'Создаём…'
+                    : 'Опубликовать сообщество'}
+                </button>
+              </div>
+        </Subpage>
+      )}
+
       {settingsOpen && profile && (
-        <div className="detail-backdrop settings-backdrop" onClick={() => setSettingsOpen(false)}>
-          <section
-            className="detail-sheet settings-sheet"
-            role="dialog"
-            aria-label="Настройки"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="detail-handle" />
-
-            <button
-              className="detail-close"
-              onClick={() => setSettingsOpen(false)}
-              aria-label="Закрыть"
-            >
-              <X size={20} />
-            </button>
-
-            <div className="detail-content">
-              <h1>Настройки</h1>
-
+        <Subpage title="Настройки" variant="preferences" onClose={() => setSettingsOpen(false)}>
+          <div className="pref-user">
+            <span>{profile.photoUrl ? <img src={profile.photoUrl} alt=""/> : profile.name.slice(0,1)}</span>
+            <div><b>{profile.name}</b><small>{profile.city}</small></div>
+          </div>
               <div className="settings-list">
                 <button
                   onClick={() => {
@@ -5444,18 +5389,16 @@ export default function App() {
                 <button
                   className="push-toggle"
                   onClick={() => void togglePush()}
-                  aria-pressed={profile.pushEnabled !== false}
+                  aria-pressed={pushOn} aria-busy={optimistic.push !== undefined}
                 >
                   <span className="settings-icon"><Bell size={17} /></span>
                   <b>Пуши в Telegram</b>
-                  <span className={`switch${profile.pushEnabled === false ? '' : ' on'}`} aria-hidden="true">
+                  <span className={`switch${pushOn ? ' on' : ''}`} aria-hidden="true">
                     <i />
                   </span>
                 </button>
               </div>
-            </div>
-          </section>
-        </div>
+        </Subpage>
       )}
 
       {savedOpen && (
@@ -5474,7 +5417,7 @@ export default function App() {
       )}
 
       {primeScreen === 'page' && (
-        <Suspense fallback={<div className="fs-screen prime-page" />}>
+        <Suspense fallback={<LoadingPage/>}>
           <PrimeScreen
             me={profile}
             onClose={() => setPrimeScreen('')}
@@ -5486,7 +5429,7 @@ export default function App() {
       )}
 
       {primeScreen === 'studio' && profile && (
-        <Suspense fallback={<div className="fs-screen prime-page" />}>
+        <Suspense fallback={<LoadingPage/>}>
           <PrimeStudio
             me={profile}
             onClose={() => setPrimeScreen('')}
@@ -5498,7 +5441,7 @@ export default function App() {
       )}
 
       {primeScreen === 'insights' && (
-        <Suspense fallback={<div className="fs-screen prime-page" />}>
+        <Suspense fallback={<LoadingPage/>}>
           <PrimeInsights
             onClose={() => setPrimeScreen('')}
             onOpenPrime={() => setPrimeScreen('page')}
@@ -5509,28 +5452,7 @@ export default function App() {
       )}
 
       {notificationsOpen && (
-        <div
-          className="detail-backdrop"
-          onClick={() => setNotificationsOpen(false)}
-        >
-          <section
-            className="detail-sheet"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="detail-handle" />
-
-            <button
-              className="detail-close"
-              onClick={() => setNotificationsOpen(false)}
-              aria-label="Закрыть"
-            >
-              <X size={20} />
-            </button>
-
-            <div className="detail-content">
-
-              <h1>Уведомления</h1>
-
+        <Subpage title="Уведомления" variant="alerts" onClose={() => setNotificationsOpen(false)}>
               {notifications.length > 0 ? (
                 <div className="people-preview">
                   {notifications.map((item) => (
@@ -5551,13 +5473,9 @@ export default function App() {
                   ))}
                 </div>
               ) : (
-                <p className="muted">
-                  Новых уведомлений нет.
-                </p>
+                <div className="go-empty"><Bell size={32}/><b>Новых уведомлений нет</b><span>Здесь появятся новости о встречах и мэтчах.</span></div>
               )}
-            </div>
-          </section>
-        </div>
+        </Subpage>
       )}
     </div>
   );
