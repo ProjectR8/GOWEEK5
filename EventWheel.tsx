@@ -36,7 +36,7 @@ export function EventWheel<T extends Item>({
   events,
   onOpen,
   onPull,
-  renderCard,
+  renderCard, bookmark,
   onSwipe,
   onCenter,
   canSwipe,
@@ -47,7 +47,8 @@ export function EventWheel<T extends Item>({
   onOpen: (id: string, card: HTMLElement) => void;
   /** Текущую карточку потянули вниз и отпустили — открыть список всех событий (card — из неё разворачивается страница). */
   onPull?: (card: HTMLElement | null) => void;
-  renderCard: (event: T) => ReactNode;
+  renderCard: (event: T, center:boolean) => ReactNode;
+  bookmark?: (event:T)=>ReactNode;
   /** Режим анкет: взмах центральной карточки вверх или вниз. */
   onSwipe?: (id: string, direction: 'up' | 'down') => void;
   onCenter?: (id: string) => void;
@@ -97,7 +98,7 @@ export function EventWheel<T extends Item>({
     const stage = stageRef.current;
     if (!stage) return;
     const width = cardWidth();
-    const radius = width * 3.15;
+    const radius = width * (bookmark?3.23:3.15);
     const progress = clamp(pull.current / PULL_VISUAL, 0, 1);
     const now = performance.now();
     const history = trail.current;
@@ -122,8 +123,8 @@ export function EventWheel<T extends Item>({
         : lagged(far * WAVE_LAG) * Math.pow(0.62, far);
 
       card.style.transform =
-        `translate3d(${radius * Math.sin(rad)}px, ${radius * (1 - Math.cos(rad)) * 0.8 - 8 * near + drop}px, ${-Math.min(far, 3) * 70}px) ` +
-        `rotateY(${Math.sign(d) * Math.min(far, 1) * 8}deg) rotateZ(${angle * 0.8}deg) ` +
+        `translate3d(${radius * Math.sin(rad)}px, ${radius * (1 - Math.cos(rad)) * (bookmark ? .15 : .8) - 8 * near + drop}px, ${-Math.min(far, 3) * 70}px) ` +
+        `rotateY(${Math.sign(d) * Math.min(far, 1) * (bookmark?29:8)}deg) rotateZ(${angle * (bookmark?0:.8)}deg) ` +
         `scale(${(1 - Math.min(far, 2) * 0.07) * (1 - progress * 0.07 * near)})`;
       card.style.opacity = String(clamp(3.4 - far, 0, 1));
       card.style.visibility = far > 3.4 ? 'hidden' : 'visible';
@@ -343,7 +344,7 @@ export function EventWheel<T extends Item>({
   };
 
   const down = (event: React.PointerEvent) => {
-    if (event.button > 0) return;
+    if (event.button > 0 || (event.target as Element).closest('.orbit-save')) return;
     cancelAnimationFrame(fling.current);
     // касание по крутящемуся колесу только останавливает его, как на iPhone
     skipClick.current = Boolean(anim.current) && Math.abs((anim.current?.to ?? 0) - pos.current) > 0.35;
@@ -480,6 +481,14 @@ export function EventWheel<T extends Item>({
           if (count === 1 && slot !== 0) return null;
           const item = events[mod(slot, count)];
 
+          if(bookmark) return <div key={slot} data-slot={slot} data-offset={offset}
+            className="wheel-card" aria-hidden={offset!==0}>
+            {renderCard(item,offset===0)}
+            <button type="button" className="orbit-open" aria-label={item.title}
+              tabIndex={offset===0?0:-1} onClick={e=>pick(slot,item.id,e.currentTarget.parentElement!)}/>
+            {offset===0&&bookmark(item)}
+            <span className="wheel-shade"/>
+          </div>;
           return (
             <button
               type="button"
@@ -492,7 +501,7 @@ export function EventWheel<T extends Item>({
               aria-label={item.title}
               onClick={(event) => pick(slot, item.id, event.currentTarget)}
             >
-              {renderCard(item)}
+              {renderCard(item,offset===0)}
               <span className="wheel-shade" />
             </button>
           );

@@ -24,7 +24,8 @@ import { EventWheel } from './EventWheel';
 import './people.css';
 import Splash from './Splash';
 import MatchPopup from './MatchPopup';
-import { WalkArt, ChatArt } from './HomeTiles';
+import { WalkPreview,OrbitInfo,useEventBookmarks } from './Orbit';
+import {Footprints, Map as MapIcon} from 'lucide-react';
 import './home.css';
 import { PopMenu } from './PopMenu';
 import './eventUi.css';
@@ -1156,23 +1157,6 @@ function AvatarStack({ count }: { count: number }) {
   );
 }
 
-function shortMonth(date: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(date)
-    ? new Date(`${date}T12:00:00`)
-        .toLocaleDateString('ru-RU', { month: 'short' })
-        .replace('.', '')
-    : '';
-}
-
-function DateBadge({ date }: { date: string }) {
-  return (
-    <div className="date-badge" aria-hidden="true">
-      <b>{Number(date.slice(8, 10)) || ''}</b>
-      <span>{shortMonth(date)}</span>
-    </div>
-  );
-}
-
 function withJoin(event: EventItem, joined: boolean, count: number): EventItem {
   const safe = Math.max(0, count);
 
@@ -1358,7 +1342,7 @@ export default function App() {
   const [viewPost, setViewPost] = useState<ApiPhotoPost | null>(null);
   const [kbOpen, setKbOpen] = useState(false);
   const [createStarted, setCreateStarted] = useState(false);
-  const [eventsOpen, setEventsOpen] = useState<false|true|'joined'>(false);
+  const [eventsOpen, setEventsOpen] = useState<false|true|'joined'|'saved'>(false);
   const [eventFilter, setEventFilter] = useState<'all' | 'you' | 'near' | 'today' | 'week' | 'gather' | 'drop'>('all');
   const [onlyMyCity, setOnlyMyCity] = useState(false);
   const [cityOther, setCityOther] = useState(false);
@@ -3171,7 +3155,10 @@ export default function App() {
   const eventMembers = useEventMembers(
     detailEvent?.joined && !joining.has(detailEvent.id) ? detailEvent.id : undefined
   );
-  const listedEvents=eventsOpen==='joined' ? events.filter(e=>e.joined).map(e=>({...e,forYou:false})) : filteredEvents;
+  const bookmarks=useEventBookmarks(profile?.uid);
+  const [orbitCenter,setOrbitCenter]=useState('');
+  const tone=Array.from(orbitCenter).reduce((n,c)=>n+c.charCodeAt(0),0)%5;
+  const listedEvents=eventsOpen==='saved'?events.filter(e=>bookmarks.ids.includes(e.id)).map(e=>({...e,forYou:false})):eventsOpen==='joined' ? events.filter(e=>e.joined).map(e=>({...e,forYou:false})) : filteredEvents;
   const wheelEvents = filteredEvents.slice(0, 10);
 
   const detailMatch = detailPerson
@@ -3344,6 +3331,7 @@ export default function App() {
   return (
     <div onPointerDownCapture={lightAtTouch} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
       <AuroraBackground tab={tab} />
+      {tab==='home'&&<div className="orbit-sky" aria-hidden><div key={tone} data-tone={tone}/></div>}
       <header className="topbar">
         <button
           className="brand"
@@ -3352,6 +3340,7 @@ export default function App() {
           aria-expanded={brandMenu}
         >
           <LogoMark size={42} className="brand-logo" />
+          {tab==='home'&&<b>GO.WEEK</b>}
         </button>
 
         <div className="top-actions">
@@ -3364,12 +3353,12 @@ export default function App() {
               <SlidersHorizontal size={20} />
             </GlassIconButton>
           )}
-          {authStatus === 'signed-in' && profile && (
+          {tab!=='home' && authStatus === 'signed-in' && profile && (
             <GlassIconButton label="GO FIND: потерянные и найденные вещи" className="find-entry" onClick={() => setFindOpen(true)}>
               <PackageSearch size={22} />
             </GlassIconButton>
           )}
-          {authStatus === 'signed-in' && (
+          {tab!=='home' && authStatus === 'signed-in' && (
             <GlassIconButton label="Карта" onClick={() => setMapOpen(true)}>
               <MapPin size={22} />
             </GlassIconButton>
@@ -3393,6 +3382,9 @@ export default function App() {
               <Compass size={17} />
               Главная
             </button>
+
+            <button onClick={()=>{setBrandMenu(false);setEventsOpen('saved');}}><Bookmark size={17}/>Сохранённые события</button>
+            {authStatus==='signed-in'&&profile&&<button onClick={()=>{setBrandMenu(false);setFindOpen(true);}}><PackageSearch size={17}/>GO FIND</button>}
 
             <button onClick={() => { setBrandMenu(false); setPrimeScreen('page'); }}>
               <Sparkles size={17} />
@@ -3445,27 +3437,28 @@ export default function App() {
               </button>
             )}
 
+            {authStatus==='signed-in' && profile && <WalkPreview key={profile.uid} city={profile.city} paused={walkOpen} open={openWalk}/>}
             <EventWheel
               key={eventFilter}
               events={wheelEvents}
+              onCenter={setOrbitCenter}
               onOpen={openEventFromWheel}
               onPull={openEventsFromPull}
-              renderCard={(event) => (
+              bookmark={event=>{
+                const saved=bookmarks.ids.includes(event.id);
+                return <button type="button" className="orbit-save" aria-pressed={saved}
+                  aria-label={saved?'Убрать из сохранённых':'Сохранить событие'}
+                  onClick={()=>{
+                    const persisted=bookmarks.toggle(event.id);
+                    tick();
+                    setNotice(!persisted?'Изменено только до выхода':saved?'Убрано из сохранённых':'Сохранено в меню GO.WEEK');
+                  }}><Bookmark size={23} fill={saved?'currentColor':'none'}/></button>;
+              }}
+              renderCard={(event,center) => (
                 <>
                   <CoverArt url={coverForEvent(event)} category={event.category} icon />
-                  <DateBadge date={event.date} />
-                  {event.joined && (
-                    <span className="wheel-joined" aria-label="Ты участвуешь">
-                      <Check size={15} />
-                    </span>
-                  )}
-                  <span className="wheel-body">
-                    {event.kind === 'drop' && <KindBadge kind={event.kind} />}
-                    <span className="wheel-title">{event.title}</span>
-                    <span className="wheel-meta">
-                      {[event.time, event.place].filter(Boolean).join(' · ')}
-                    </span>
-                  </span>
+                  {event.kind==='drop' && <KindBadge kind={event.kind}/>}
+                  <OrbitInfo item={event} today={todayStr()} center={center}/>
                 </>
               )}
             />
@@ -3486,8 +3479,8 @@ export default function App() {
                 onClick={openWalk}
                 aria-label="Хочу гулять"
               >
-                <WalkArt />
-                <b>Хочу гулять</b>
+                <Footprints size={24}/>
+                <b>Гулять</b>
               </button>
 
               {authStatus === 'signed-in' && profile && (
@@ -3496,10 +3489,13 @@ export default function App() {
                   onClick={() => setChatsOpen(true)}
                   aria-label="Чаты"
                 >
-                  <ChatArt />
+                  <MessageCircle size={24}/>
                   <b>Чаты</b>
                 </button>
               )}
+              {authStatus==='signed-in'&&<button className="quick-tile quick-map" aria-label="Карта" onClick={()=>setMapOpen(true)}>
+                <MapIcon size={24}/><b>Карта</b>
+              </button>}
             </div>
           </section>
         )}
@@ -5133,7 +5129,7 @@ export default function App() {
       )}
 
       {eventsOpen && (
-        <section className="fs-screen events-page" role="dialog" aria-modal="true" aria-label={eventsOpen==='joined'?'Мои события':'Все события'}>
+        <section className="fs-screen events-page" role="dialog" aria-modal="true" aria-label={eventsOpen==='saved'?'Сохранённые события':eventsOpen==='joined'?'Мои события':'Все события'}>
           <header className="ep2-head">
             <button
               type="button"
@@ -5145,12 +5141,12 @@ export default function App() {
             </button>
 
             <div className="ep2-title">
-              <h1>{eventsOpen==='joined'?'Мои события':'Все события'}</h1>
+              <h1>{eventsOpen==='saved'?'Сохранённые события':eventsOpen==='joined'?'Мои события':'Все события'}</h1>
               <span>{listedEvents.length > 0 ? `${listedEvents.length} ${plural(listedEvents.length, ['событие', 'события', 'событий'])}` : 'пока пусто'}</span>
             </div>
           </header>
 
-          {eventsOpen!=='joined' && <div className="ep2-filters" role="tablist" data-no-back-swipe>
+          {eventsOpen===true && <div className="ep2-filters" role="tablist" data-no-back-swipe>
             {([
               ['all', 'Все'],
               ['near', 'Рядом'],
@@ -5205,7 +5201,7 @@ export default function App() {
             </div>
           ) : (
             <p className="ep2-empty">
-              {eventsOpen==='joined'?'Ты пока не участвуешь в событиях.':'Нет событий по этим фильтрам.'}
+              {eventsOpen==='saved'?'Здесь появятся события, которые ты сохранишь на этом устройстве.':eventsOpen==='joined'?'Ты пока не участвуешь в событиях.':'Нет событий по этим фильтрам.'}
             </p>
           )}
 
