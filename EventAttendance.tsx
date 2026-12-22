@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { UsersRound } from 'lucide-react';
+import { UsersRound, ChevronRight } from 'lucide-react';
 import { goGetEventMembers, type ApiGroupMember } from './goApi';
 import { plural } from './format';
 
@@ -20,13 +20,15 @@ export function useEventMembers(eventId?: string) {
   return roster && roster.id===eventId ? roster.members : [];
 }
 
-export function EventAttendance({members,count,capacity}:{
+export function EventAttendance({members,count,capacity,onOpen}:{
+  onOpen:()=>void;
   members:ApiGroupMember[];count:number;capacity:number;
 }) {
   const faces=members.filter(m=>m.photoUrl).slice(0,3);
-  return <div className="attendance">
+  return <button className="attendance" type="button" onClick={onOpen}>
     {faces.length ? <span>{faces.map(m=>
       <img key={m.uid} src={m.photoUrl} alt=""/>)}</span> : <UsersRound size={20}/>}
     {count} из {capacity} {plural(capacity,['участника','участников','участников'])}
-  </div>;
+    <ChevronRight size={16}/>
+  </button>;
 }

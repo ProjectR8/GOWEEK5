@@ -59,7 +59,7 @@ export function EventWheel<T extends Item>({
   const startIndex = Math.max(0, events.findIndex((event) => event.id === lastIds[memory]));
 
   const stageRef = useRef<HTMLDivElement>(null);
-  const rulerRef = useRef<HTMLCanvasElement>(null);
+  const rulerRef = useRef<HTMLDivElement>(null);
   const pos = useRef(played[memory] || reduced() || count < 2 ? startIndex : startIndex - (onPull ? .45 : 4));
   const anim = useRef<{ to: number; tau: number; done?: () => void } | null>(null);
   const raf = useRef(0);
@@ -84,38 +84,13 @@ export function EventWheel<T extends Item>({
   const fling = useRef(0);
   const [center, setCenter] = useState(Math.round(pos.current));
 
-  const cardWidth = () => (stageRef.current?.querySelector<HTMLElement>('.wheel-card')?.offsetWidth || 220);
+  const lastCenter=useRef(center);
+  const measured=useRef(220);
+  const cardWidth=()=>measured.current;
 
   const paintRuler = () => {
-    const canvas = rulerRef.current;
-    const g = canvas?.getContext('2d');
-    if (!canvas || !g) return;
-
-    const ratio = window.devicePixelRatio || 1;
-    const width = canvas.clientWidth;
-    if (canvas.width !== Math.round(width * ratio)) {
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(44 * ratio);
-    }
-    g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    g.clearRect(0, 0, width, 44);
-
-    const first = Math.floor(pos.current * 5 - width / TICK / 2);
-    for (let k = first; k <= first + Math.ceil(width / TICK) + 2; k++) {
-      const x = width / 2 + (k - pos.current * 5) * TICK;
-      const fade = Math.max(0, 1 - Math.abs(x - width / 2) / (width / 2));
-      const major = mod(k, 5) === 0;
-      const height = (major ? 17 : 8) + (major ? 8 : 5) * Math.max(0, 1 - Math.abs(x - width / 2) / 40);
-      g.fillStyle = `rgba(215,197,255,${fade * (major ? 0.95 : 0.45)})`;
-      g.fillRect(x - 1, 22 - height / 2, 2, height);
-    }
-
-    g.fillStyle = '#F2A5A0';
-    g.beginPath();
-    g.moveTo(width / 2 - 5, 0);
-    g.lineTo(width / 2 + 5, 0);
-    g.lineTo(width / 2, 7);
-    g.fill();
+    const strip=rulerRef.current?.firstElementChild as HTMLElement | null;
+    if(strip) strip.style.transform='translate3d('+(-(pos.current%1)*5*TICK)+'px,0,0)';
   };
 
   const paint = () => {
@@ -153,7 +128,8 @@ export function EventWheel<T extends Item>({
       card.style.opacity = String(clamp(3.4 - far, 0, 1));
       card.style.visibility = far > 3.4 ? 'hidden' : 'visible';
       card.style.zIndex = String(100 - Math.round(far * 10));
-      card.style.setProperty('--shade', String(clamp(far * 0.3, 0, 0.68)));
+      const shade=card.lastElementChild as HTMLElement | null;
+      if(shade) shade.style.opacity=String(clamp(far * 0.3, 0, 0.68));
     });
 
     paintRuler();
@@ -171,10 +147,11 @@ export function EventWheel<T extends Item>({
   const sync = () => {
     paint();
     const next = Math.round(pos.current);
-    setCenter((prev) => {
-      if (prev !== next) tick();
-      return next;
-    });
+    if (lastCenter.current!==next) {
+      lastCenter.current=next;
+      setCenter(next);
+      tick();
+    }
   };
 
   const stop = () => {
@@ -212,17 +189,29 @@ export function EventWheel<T extends Item>({
     raf.current = requestAnimationFrame(tick);
   };
 
+  // Read layout only when the stage changes, before writing any transforms.
+  useLayoutEffect(()=>{
+    const stage=stageRef.current;
+    if(!stage) return;
+    const measure=()=>{
+      measured.current=stage.querySelector<HTMLElement>('.wheel-card')?.offsetWidth || 220;
+      paint();
+    };
+    measure();
+    const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(measure);
+    observer?.observe(stage);
+    window.addEventListener('resize',measure);
+    return ()=>{observer?.disconnect();window.removeEventListener('resize',measure);};
+  },[count]);
   useLayoutEffect(paint);
 
   useEffect(() => {
     if (pos.current !== startIndex && count > 1) go(startIndex, onPull ? .105 : .28);
     played[memory] = true;
-    window.addEventListener('resize', paint);
     return () => {
       stop();
       cancelAnimationFrame(pullRaf.current);
       cancelAnimationFrame(fling.current);
-      window.removeEventListener('resize', paint);
     };
   }, []);
 
@@ -510,7 +499,7 @@ export function EventWheel<T extends Item>({
         })}
       </div>
 
-      {!onSwipe && count > 1 && <canvas className="wheel-ruler" ref={rulerRef} aria-hidden="true" {...gestures} />}
+      {!onSwipe && count > 1 && <div className="wheel-ruler" ref={rulerRef} aria-hidden="true" {...gestures}><i/></div>}
 
       {onPull && (
         <button type="button" className="wheel-hint" aria-label="Все события"

@@ -1,4 +1,5 @@
 "use strict";
+const { createMutation, updates, messageFields, replyFields } = require("./messageActions");
 
 /**
  * Общий чат GO.
@@ -35,8 +36,9 @@ function createChatHandlers({
   const toMillis = (value) =>
     value && typeof value.toMillis === "function" ? value.toMillis() : null;
 
-  async function loadChat(uid) {
-    const profileSnap = await db.collection("profiles").doc(uid).get();
+  async function loadChat(uid, tx) {
+    const profileRef = db.collection("profiles").doc(uid);
+    const profileSnap = await (tx ? tx.get(profileRef) : profileRef.get());
 
     if (!profileSnap.exists) {
       throw new HttpsError(
@@ -52,6 +54,7 @@ function createChatHandlers({
   }
 
   const publicMessage = (data) => ({
+    ...messageFields(data),
     id: padSeq(data.seq),
     seq: data.seq,
     uid: data.uid,
@@ -109,6 +112,7 @@ function createChatHandlers({
         .map((doc) => publicMessage(doc.data()))
         .reverse(),
       hasMore: messagesSnap.docs.length === limit,
+      revision: chatSnap.data()?.revision || 0,
       latestSeq: chatSnap.exists ? Number(chatSnap.data().msgSeq || 0) : 0,
     };
   }
@@ -126,6 +130,7 @@ function createChatHandlers({
     const base = { latestSeq, participantCount: 0 };
 
     if (Number.isFinite(afterSeq)) {
+      Object.assign(base, await updates(chatRef, chatSnap.data() || {}, request.data?.revision, publicMessage));
       if (afterSeq >= latestSeq) {
         return { ...base, messages: [], hasMore: false };
       }
@@ -212,6 +217,7 @@ function createChatHandlers({
         const seq = (chatSnap.exists ? Number(chatSnap.data().msgSeq || 0) : 0) + 1;
 
         const stored = {
+          ...await replyFields(tx, chatRef, request.data?.replyTo, HttpsError),
           seq,
           uid,
           text,
@@ -243,7 +249,14 @@ function createChatHandlers({
     return { success: true, message };
   }
 
-  return { goGetGlobalChat, goGetGlobalMessages, goSendGlobalMessage };
+  const goMutateGlobalMessage = createMutation({
+    db, HttpsError, requireUser, cleanMessageText, publicMessage,
+    access: async (tx, uid) => {
+      const {chatRef} = await loadChat(uid, tx);
+      return {room: chatRef, meta: (await tx.get(chatRef)).data() || {}};
+    },
+  });
+  return { goMutateGlobalMessage, goGetGlobalChat, goGetGlobalMessages, goSendGlobalMessage };
 }
 
 module.exports = { createChatHandlers, MSG_MAX_LENGTH, PAGE_MAX };

@@ -1451,6 +1451,8 @@ exports.goGetEventMessages = onCall(
   { ...OPTS, maxInstances: 30 },
   safe(eventHandlers.goGetEventMessages)
 );
+exports.goMutateEventMessage = onCall(OPTS, safe(eventHandlers.goMutateEventMessage));
+exports.goMutateGlobalMessage = onCall(OPTS, safe(chatHandlers.goMutateGlobalMessage));
 exports.goSendEventMessage = onCall(
   { ...OPTS, maxInstances: 30 },
   safe(eventHandlers.goSendEventMessage)

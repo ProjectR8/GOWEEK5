@@ -5,8 +5,8 @@ type Panel = { id: string; label: string; className: string; content: ReactNode 
 
 // Each tab owns its full layout. Only the outgoing and incoming panes move,
 // including when a tap goes straight from the first to the last tab.
-export default function EventTabs({slides,footer}:{slides:Panel[];footer:ReactNode}) {
-  const [active,setActive]=useState(0);
+export default function EventTabs({slides,footer,initial=0}:{slides:Panel[];footer:(showMembers:()=>void)=>ReactNode;initial?:number}) {
+  const [active,setActive]=useState(initial);
   const id=useId();
   const viewport=useRef<HTMLDivElement>(null);
   const indicator=useRef<HTMLSpanElement>(null);
@@ -66,17 +66,17 @@ export default function EventTabs({slides,footer}:{slides:Panel[];footer:ReactNo
   }
   return <div className="pc" data-active={slides[active].id}>
     <div className="pc-tabs" role="tablist" data-no-back-swipe>
-      <span className="pc-ind" aria-hidden ref={indicator}/>
+      <span className="pc-ind" style={{transform:"translate3d("+initial*100+"%,0,0)"}} aria-hidden ref={indicator}/>
       {slides.map((slide,i)=><button type="button" key={slide.id} id={id+'-tab'+i}
         role="tab" aria-selected={i===active} aria-controls={id+'-pane'+i}
         className={i===active?'on':''} onClick={()=>select(i)}>{slide.label}</button>)}
     </div>
     <div className="event-viewport" ref={viewport} data-no-back-swipe
       onPointerDown={start} onPointerMove={swipe} onPointerUp={end} onPointerCancel={end}>
-      {slides.map((slide,i)=><div className="event-pane" key={slide.id} role="tabpanel"
+      {slides.map((slide,i)=><div className="event-pane" style={{transform:"translate3d("+Math.sign(i-initial)*100+"%,0,0)"}} key={slide.id} role="tabpanel"
         aria-labelledby={id+'-tab'+i} id={id+'-pane'+i} inert={i!==active}>
         <div className={'event-panel '+slide.className}>{slide.content}</div>
-        {i===0 && footer}
+        {i===0 && footer(()=>select(2))}
       </div>)}
     </div>
   </div>;

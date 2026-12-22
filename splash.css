@@ -22,9 +22,11 @@
 @keyframes entry-shine { to { background-position: -250% 0; } }
 
 .entry-bottom { position: absolute; left: 24px; right: 24px; bottom: calc(52px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 14px; }
-.entry-line { width: 120px; height: 2px; overflow: hidden; border-radius: 2px; background: rgba(255, 255, 255, .12); }
-.entry-line i { display: block; width: 45%; height: 100%; background: linear-gradient(90deg, transparent, #d7c5ff, transparent); animation: entry-load 1.3s ease-in-out infinite; }
-@keyframes entry-load { from { transform: translateX(-100%); } to { transform: translateX(240%); } }
+.entry-sky {display:flex;align-items:center;gap:12px;height:24px;}
+.entry-sky i {width:11px;height:11px;background:#d9ceff;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);animation:twinkle 1.65s ease-in-out infinite;}
+.entry-sky i:nth-child(2){width:18px;height:18px;background:white;animation-delay:-1.38s;}
+.entry-sky i:nth-child(3){animation-delay:-1.11s;}
+@keyframes twinkle {0%,72%,100%{opacity:.42;transform:scale(.75)}35%{opacity:1;transform:scale(1.12)}}
 .entry-retry { min-height: 46px; padding: 0 26px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; background: rgba(255, 255, 255, .08); color: #fff; font-size: 15px; font-weight: 650; }
 
 /* пролёт внутрь */

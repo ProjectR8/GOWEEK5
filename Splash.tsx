@@ -21,7 +21,7 @@ function greeting() {
 
 function userName() {
   const user = window.Telegram?.WebApp?.initDataUnsafe?.user;
-  return user?.username || user?.first_name || '';
+  return user?.first_name || user?.username || '';
 }
 
 export default function Splash({
@@ -155,8 +155,8 @@ export default function Splash({
         </div>
       ) : (
         <div className="entry-bottom">
-          <div className="entry-line" aria-label="Загрузка">
-            <i />
+          <div className="entry-sky" aria-label="Загрузка">
+            <i/><i/><i/>
           </div>
         </div>
       )}

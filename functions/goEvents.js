@@ -1,4 +1,5 @@
 "use strict";
+const { createMutation, updates, messageFields, replyFields } = require("./messageActions");
 
 /**
  * Серверная логика событий и их групп (чат + участники).
@@ -195,12 +196,13 @@ function createEventHandlers({
   }
 
   // Доступ к группе: только опубликованное событие + организатор или действующий участник.
-  async function loadAccess(uid, eventId) {
+  async function loadAccess(uid, eventId, tx) {
+    const read = ref => tx ? tx.get(ref) : ref.get();
     const eventRef = eventsCol().doc(eventId);
 
     const [eventSnap, participantSnap] = await Promise.all([
-      eventRef.get(),
-      eventRef.collection("participants").doc(uid).get(),
+      read(eventRef),
+      read(eventRef.collection("participants").doc(uid)),
     ]);
 
     if (!eventSnap.exists || eventSnap.data().status !== "published") {
@@ -273,6 +275,7 @@ function createEventHandlers({
   }
 
   const publicMessage = (data, event) => ({
+    ...messageFields(data),
     id: padSeq(data.seq),
     seq: data.seq,
     uid: data.uid,
@@ -828,6 +831,7 @@ function createEventHandlers({
       members,
       messages,
       hasMore: messagesSnap.docs.length === limit,
+      revision: event.revision || 0, pinnedSeq: event.pinnedSeq || 0,
       latestSeq: Number(event.msgSeq || 0),
     };
   }
@@ -845,6 +849,7 @@ function createEventHandlers({
 
     // Новые сообщения. Если новых нет — запрос к сообщениям вообще не делаем.
     if (Number.isFinite(afterSeq)) {
+      Object.assign(base, await updates(eventRef, event, request.data?.revision, publicMessage));
       if (afterSeq >= latestSeq) {
         return { ...base, messages: [], hasMore: false };
       }
@@ -923,7 +928,9 @@ function createEventHandlers({
 
       // Повторная отправка того же сообщения (retry) возвращает уже сохранённое.
       if (dedupeSnap.exists) {
-        return publicMessage(dedupeSnap.data(), event);
+        const saved = await tx.get(eventRef.collection("messages").doc(padSeq(dedupeSnap.data().seq)));
+        if (!saved.exists) throw new HttpsError("failed-precondition", "Сообщение недоступно");
+        return publicMessage(saved.data(), event);
       }
 
       const lastMsgAt = participantSnap.exists
@@ -941,6 +948,7 @@ function createEventHandlers({
       const seq = Number(event.msgSeq || 0) + 1;
 
       const stored = {
+        ...await replyFields(tx, eventRef, request.data?.replyTo, HttpsError),
         seq,
         uid,
         text,
@@ -951,7 +959,7 @@ function createEventHandlers({
       };
 
       tx.set(eventRef.collection("messages").doc(padSeq(seq)), stored);
-      tx.set(dedupeRef, stored);
+      tx.set(dedupeRef, { seq });
 
       tx.update(eventRef, {
         msgSeq: seq,
@@ -974,6 +982,13 @@ function createEventHandlers({
   }
 
   return {
+    goMutateEventMessage: createMutation({
+      db, HttpsError, requireUser, cleanMessageText, publicMessage, eventRoom: true,
+      access: async (tx, uid, request) => {
+        const {eventRef, event} = await loadAccess(uid, eventIdOf(request), tx);
+        return {room: eventRef, meta: event};
+      },
+    }),
     eventRows,
     goCreateEvent,
     goJoinEvent,

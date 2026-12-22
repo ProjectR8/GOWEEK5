@@ -1,5 +1,5 @@
 import {
-  useCallback,
+  useMemo, useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -7,11 +7,12 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
-  AlertCircle, Ellipsis, ArrowDown, CalendarDays, Check, ChevronLeft, Clock3, Crown, LogOut,
+  Reply, Pencil, Pin, PinOff, AlertCircle, Ellipsis, ArrowDown, CalendarDays, Check, ChevronLeft, Clock3, Crown, LogOut,
   MapPin, MessageCircle, RotateCcw, Send, Trash2, X,
 } from 'lucide-react';
 import {
   errorCode,
+  goMutateEventMessage, goMutateGlobalMessage, type MessageAction,
   goCheckInEvent,
   goGetEventGroup,
   goGetEventMembers,
@@ -27,6 +28,7 @@ import {
   type ApiProfile,
   type GroupRole,
 } from './goApi';
+import { MessageGesture, MessageMenu } from './MessageTools';
 import { markSeen } from './chatRead';
 import Mascot from './Mascot';
 import './chat.css';
@@ -71,6 +73,7 @@ const globalToGroup = (chat: ApiGlobalChat): ApiEventGroup => ({
   },
   role: 'member',
   members: [],
+  revision: chat.revision,
   messages: chat.messages,
   hasMore: chat.hasMore,
   latestSeq: chat.latestSeq,
@@ -129,15 +132,17 @@ function mergeMessages(
     else server.set(message.seq, message);
   }
 
-  for (const message of incoming) server.set(message.seq, message);
+  for (const message of incoming) {
+    if ((server.get(message.seq)?.revision || 0) <= (message.revision || 0)) server.set(message.seq, message);
+  }
 
   const confirmed = new Set(
-    [...server.values()].map((message) => message.clientId).filter(Boolean)
+    [...server.values()].map((message) => message.uid+":"+message.clientId)
   );
 
   return [
     ...[...server.values()].sort((a, b) => a.seq - b.seq),
-    ...pending.filter((message) => !confirmed.has(message.clientId)),
+    ...pending.filter((message) => !confirmed.has(message.uid+":"+message.clientId)),
   ];
 }
 
@@ -214,7 +219,57 @@ export default function GroupScreen({
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<'chat' | 'members'>('chat');
-  const [draft, setDraft] = useState('');
+  const [hasText,setHasText]=useState(false);
+  const [menuSeq,setMenuSeq]=useState(0);
+  const [composer,setComposer]=useState<{action:'reply'|'edit';seq:number;revision:number}>();
+  const [saving,setSaving]=useState(false);
+  const [notice,setNotice]=useState('');
+  const [sharedPin,setSharedPin]=useState(0);
+  // Older Functions accept a send but ignore replyTo. Wait for the new room schema.
+  const supportsActions=typeof group?.revision==='number';
+  const shared=supportsActions && !isGlobal && role==='organizer';
+  const pinKey='go:pin:'+me.uid+':'+(isGlobal?'global'+(me.age<18?0:1):eventId);
+  const [localPin,setLocalPin]=useState(()=>{
+    try {return Number(localStorage.getItem(pinKey))||0;} catch {return 0;}
+  });
+  const revision=useRef(0);
+  const pinGeneration=useRef(0);
+  const previousDraft=useRef('');
+  // Older pins and quoted messages live outside the paginated list.
+  const [extras,setExtras]=useState<ApiGroupMessage[]>([]);
+  const bySeq=useMemo(()=>{
+    const map=new Map<number,ApiGroupMessage>(extras.map(m=>[m.seq,m]));
+    for(const message of messages) if(message.seq) map.set(message.seq,message);
+    return map;
+  },[messages,extras]);
+  const remember=(message:ApiGroupMessage)=>setExtras(prev=>mergeMessages(prev,[message]));
+  const labels=useMemo(()=>messages.map(m=>({day:dayLabel(m.createdAt),time:timeOf(m.createdAt)})),[messages]);
+
+  const pinSeq=(!shared && localPin) || sharedPin;
+  const target=composer && bySeq.get(composer.seq);
+  const menu=bySeq.get(menuSeq);
+  const pinned=bySeq.get(pinSeq);
+  useEffect(()=>{
+    if(!notice) return;
+    const id=setTimeout(()=>setNotice(''),3200);
+    return ()=>clearTimeout(id);
+  },[notice]);
+  useEffect(()=>{
+    if(!pinSeq || bySeq.has(pinSeq) || !group) return;
+    let active=true;
+    const args={beforeSeq:pinSeq+1,limit:1};
+    void (isGlobal?goGetGlobalMessages(args):goGetEventMessages({...args,eventId})).then(page=>{
+      const match=page.messages.find(m=>m.seq===pinSeq);
+      if(active && match) remember(match);
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[pinSeq,group,isGlobal,eventId]);
+  useEffect(()=>{
+    if(localPin && pinned?.deleted) {
+      setLocalPin(0);
+      try {localStorage.removeItem(pinKey);} catch { /* private browsing */ }
+    }
+  },[localPin,pinned,pinKey]);
   const [unseen, setUnseen] = useState(0);
   // GO-ПАСПОРТ: кому организатор уже поставил штамп в этой сессии.
   const [attendedUids, setAttendedUids] = useState<string[]>([]);
@@ -307,6 +362,8 @@ export default function GroupScreen({
       .then((result) => {
         if (cancelled) return;
 
+        revision.current=result.revision||0;
+        setSharedPin(result.pinnedSeq||0);
         setGroup(result);
         setMembers(result.members);
         setRole(result.role);
@@ -383,15 +440,28 @@ export default function GroupScreen({
       let again = false;
 
       try {
+        const generation=pinGeneration.current;
         const page = isGlobal
-          ? await goGetGlobalMessages({ afterSeq: lastSeq.current })
+          ? await goGetGlobalMessages({ revision:revision.current, afterSeq: lastSeq.current })
           : await goGetEventMessages({
               eventId,
-              afterSeq: lastSeq.current,
+              revision:revision.current, afterSeq: lastSeq.current,
             });
 
         if (stopped) return;
 
+        revision.current=page.revision??revision.current;
+        if(generation===pinGeneration.current) setSharedPin(page.pinnedSeq||0);
+        const changes=page.changes;
+        if(changes?.length) {
+          const updateLoaded=(prev:ChatMessage[])=>{
+            const loadedSeqs=new Set(prev.map(m=>m.seq));
+            const delta=changes.filter(m=>loadedSeqs.has(m.seq));
+            return delta.length ? mergeMessages(prev,delta) : prev;
+          };
+          setExtras(updateLoaded);
+          setMessages(updateLoaded);
+        }
         if (page.messages.length > 0) {
           const last = page.messages[page.messages.length - 1];
 
@@ -410,7 +480,7 @@ export default function GroupScreen({
         }
 
         // Если страница была полной, забираем остальное сразу, без ожидания.
-        again = page.hasMore;
+        again = page.hasMore || Boolean(page.moreChanges);
 
         if (!isGlobal && page.participantCount !== memberCount.current) {
           memberCount.current = page.participantCount;
@@ -544,7 +614,7 @@ export default function GroupScreen({
     }
   };
 
-  const deliver = async (text: string, clientId: string) => {
+  const deliver = async (text: string, clientId: string, replyTo?: number) => {
     // Одно и то же сообщение не отправляется параллельно дважды.
     if (sending.current.has(clientId)) return;
 
@@ -552,8 +622,8 @@ export default function GroupScreen({
 
     try {
       const result = isGlobal
-        ? await goSendGlobalMessage({ text, clientId })
-        : await goSendEventMessage({ eventId, text, clientId });
+        ? await goSendGlobalMessage({ text, clientId, replyTo })
+        : await goSendEventMessage({ eventId, text, clientId, replyTo });
 
       activityAt.current = Date.now();
       setMessages((prev) => mergeMessages(prev, [result.message]));
@@ -569,7 +639,7 @@ export default function GroupScreen({
       const reason =
         code === 'resource-exhausted'
           ? 'Слишком часто'
-          : 'Не отправлено';
+          : code==='failed-precondition'?'Исходное сообщение удалено':'Не отправлено';
 
       setMessages((prev) =>
         prev.map((message) =>
@@ -586,18 +656,25 @@ export default function GroupScreen({
   const submit = () => {
     const text = draftRef.current.trim();
 
-    if (!text) return;
+    if (!text || saving) return;
+    if(composer?.action==='edit') {
+      if(target && !target.deleted) void mutate('edit',target,text);
+      return;
+    }
+    const replyTo=composer?.seq;
+    setComposer(undefined);
 
     const clientId = makeClientId();
 
     // Сразу очищаем поле: второй тап/Enter уже видит пустой текст.
     draftRef.current = '';
-    setDraft('');
+    setHasText(false);
+    if(inputRef.current) inputRef.current.value='';
     if (inputRef.current) inputRef.current.style.height = 'auto';
 
     const optimistic: ChatMessage = {
       id: `local-${clientId}`,
-      seq: 0,
+      seq: 0, replyTo,
       uid: me.uid,
       name: me.name,
       photoUrl: me.photoUrl || '',
@@ -610,7 +687,7 @@ export default function GroupScreen({
 
     forceBottom.current = true;
     setMessages((prev) => [...prev, optimistic]);
-    void deliver(text, clientId);
+    void deliver(text, clientId, replyTo);
   };
 
   const retry = (message: ChatMessage) => {
@@ -622,7 +699,7 @@ export default function GroupScreen({
       )
     );
 
-    void deliver(message.text, message.clientId);
+    void deliver(message.text, message.clientId, message.replyTo);
   };
 
   const discard = (message: ChatMessage) =>
@@ -643,16 +720,75 @@ export default function GroupScreen({
 
   const onChange = (value: string) => {
     draftRef.current = value;
-    setDraft(value);
+    setHasText(Boolean(value.trim()));
 
     const el = inputRef.current;
 
     if (el) {
+      if(el.value!==value) el.value=value;
       el.style.height = 'auto';
       el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
     }
   };
 
+  function cancelComposer(){
+    if(composer?.action==='edit') onChange(previousDraft.current);
+    setComposer(undefined);
+  }
+  function compose(action:'edit'|'reply',m:ChatMessage) {
+    if(saving || !supportsActions) return;
+    if(composer?.action==='edit') onChange(previousDraft.current);
+    if(action==='edit'){
+      previousDraft.current=draftRef.current;
+      onChange(m.text);
+    }
+    setComposer({action,seq:m.seq,revision:m.revision||0});
+    inputRef.current?.focus({preventScroll:true});
+  }
+  async function mutate(action:MessageAction,m:ApiGroupMessage,text?:string) {
+    if(saving) return;
+    if(!shared && (action==='pin'||action==='unpin')){
+      const seq=action==='pin'?m.seq:0;
+      setLocalPin(seq);
+      try {localStorage.setItem(pinKey,String(seq));} catch {setNotice('Закреплено только до выхода');}
+      return;
+    }
+    setSaving(true);
+    try {
+      const args={action,seq:m.seq,text,expectedRevision:composer?.revision};
+      const result=isGlobal?await goMutateGlobalMessage(args):await goMutateEventMessage({...args,eventId});
+      pinGeneration.current++;
+      setSharedPin(result.pinnedSeq);
+      const changed=result.message;
+      if(changed) {
+        setMessages(prev=>prev.some(item=>item.seq===changed.seq)?mergeMessages(prev,[changed]):prev);
+        if(extras.some(m=>m.seq===changed.seq)) remember(changed);
+      }
+      if(action==='edit'||(action==='delete'&&target?.seq===m.seq)) cancelComposer();
+      pollNow.current();
+    } catch (e) {
+      setNotice(errorCode(e)==='aborted'?'Сообщение изменилось. Открой его заново':'Не удалось сохранить. Попробуй ещё раз');
+      pollNow.current();
+    } finally {setSaving(false);}
+  }
+  async function jump(seq:number) {
+    const node=listRef.current?.querySelector<HTMLElement>('[data-seq="'+seq+'"]');
+    if(node){
+      const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+      node.scrollIntoView({block:'center',behavior:reduce?'instant':'smooth'});
+      if(!reduce) node.animate([{background:'#b68aff42'},{background:'transparent'}],{duration:1100});
+      return;
+    }
+    // Read one old quote without changing either paging cursor.
+    try {
+      const args={beforeSeq:seq+1,limit:1};
+      const page=isGlobal?await goGetGlobalMessages(args):await goGetEventMessages({...args,eventId});
+      const old=page.messages.find(m=>m.seq===seq);
+      if(!old || old.deleted) return setNotice('Сообщение удалено');
+      remember(old);
+      setMenuSeq(seq);
+    } catch {setNotice('Не удалось открыть сообщение');}
+  }
   const event = group?.event;
   const total = members.length || event?.participantCount || 0;
   const panel=useRef<HTMLDivElement>(null);
@@ -676,14 +812,14 @@ export default function GroupScreen({
         </button>
 
         {!isGlobal && <span className="conversation-face">{cover?<img src={cover} alt=""/>:fallbackTitle.slice(0,1)}</span>}
-        <div className="group-title">
+        <button type="button" className="group-title" disabled={isGlobal} onClick={()=>setTab(tab==='chat'?'members':'chat')}>
           <b>{event?.title || fallbackTitle}</b>
           <small>
             {isGlobal
               ? 'Все участники GO твоего возраста'
               : !group ? '\u00a0' : `${total} ${plural(total, ['участник', 'участника', 'участников'])}${role === 'organizer' ? ' · ты организатор' : ''}`}
           </small>
-        </div>
+        </button>
         {!isGlobal && <button className="group-back" onClick={()=>setTab(tab==='chat'?'members':'chat')}
           aria-label={tab==='chat'?'Участники и сведения':'Вернуться в чат'}>
           {tab==='chat'?<Ellipsis size={23}/>:<MessageCircle size={21}/>}
@@ -709,6 +845,12 @@ export default function GroupScreen({
 
       {group && tab === 'chat' && (
         <>
+          {pinned && !pinned.deleted && <div className="msg-strip">
+            <Pin size={18}/><button className="msg-excerpt" onClick={()=>void jump(pinSeq)}>
+              <b>{localPin===pinSeq?'Закреплено у тебя':'Закреплённое сообщение'}</b><span>{pinned.text}</span>
+            </button>
+            {(shared||localPin===pinSeq)&&<button aria-label="Открепить" onClick={()=>void mutate('unpin',pinned)}><PinOff size={18}/></button>}
+          </div>}
           <div className="chat-list" ref={listRef} onScroll={onScroll}>
             {hasMore && (
               <button
@@ -753,15 +895,22 @@ export default function GroupScreen({
                 const prev = messages[index - 1];
                 const mine = message.uid === me.uid;
                 const newDay =
-                  !prev || dayLabel(prev.createdAt) !== dayLabel(message.createdAt);
-                const grouped = Boolean(prev) && !newDay && prev.uid === message.uid;
+                  !prev || labels[index-1].day !== labels[index].day;
+                const grouped = Boolean(prev) && !prev.deleted && !newDay && prev.uid === message.uid;
+                const quote=message.replyTo && bySeq.get(message.replyTo);
+                if(message.deleted) return <div key={message.id}>
+                  {newDay && <div className="chat-day">{labels[index].day}</div>}
+                  <div className="msg-deleted">Сообщение удалено</div>
+                </div>;
 
                 return (
-                  <div key={message.clientId || message.id}>
+                  <div key={message.uid+":"+(message.clientId || message.id)} data-seq={message.seq}>
                     {newDay && (
-                      <div className="chat-day">{dayLabel(message.createdAt)}</div>
+                      <div className="chat-day">{labels[index].day}</div>
                     )}
 
+                    <MessageGesture disabled={Boolean(message.status)||saving} open={()=>setMenuSeq(message.seq)}
+                      reply={supportsActions?()=>compose('reply',message):undefined}>
                     <div
                       className={`chat-row${mine ? ' mine' : ''}${grouped ? ' grouped' : ''}`}
                     >
@@ -779,6 +928,9 @@ export default function GroupScreen({
                       )}
 
                       <div className="chat-bubble-wrap">
+                        <div
+                          className={`chat-bubble${message.status === 'failed' ? ' failed' : ''}${message.status === 'sending' ? ' pending' : ''}`}
+                        >
                         {!mine && !grouped && (
                           <div className={'chat-author tone-'+colorOf(message.uid)}>
                             <button
@@ -792,14 +944,15 @@ export default function GroupScreen({
                           </div>
                         )}
 
-                        <div
-                          className={`chat-bubble${message.status === 'failed' ? ' failed' : ''}${message.status === 'sending' ? ' pending' : ''}`}
-                        >
+                          {message.replyTo && <button className="msg-quote" onClick={()=>void jump(message.replyTo!)}>
+                            {quote && !quote.deleted && <b>{quote.name}</b>}
+                            <span>{quote?(quote.deleted?'Сообщение удалено':quote.text):'Открыть исходное сообщение'}</span>
+                          </button>}
                           <span className="chat-text">{message.text}</span>
-                          <span className="chat-time">
+                          <span className="chat-time">{message.edited && "изм. "}
                             {message.status === 'sending'
                               ? 'Отправка…'
-                              : timeOf(message.createdAt)}
+                              : labels[index].time}
                             {mine && !message.status && (
                               <Check size={11} className="chat-check" />
                             )}
@@ -824,6 +977,7 @@ export default function GroupScreen({
                         )}
                       </div>
                     </div>
+                    </MessageGesture>
                   </div>
                 );
               })
@@ -840,7 +994,21 @@ export default function GroupScreen({
         </>
       )}
 
-      {tab==='chat' && !loadError && (
+      {menu && !menu.deleted && <MessageMenu message={menu} supportsActions={supportsActions} mine={menu.uid===me.uid} shared={shared}
+        pinned={menu.seq===(shared?sharedPin:localPin)} close={()=>setMenuSeq(0)}
+        choose={action=>{
+          setMenuSeq(0);
+          if(action==='edit'||action==='reply') compose(action,menu);
+          else void mutate(action,menu);
+        }}/>}
+      {notice && <div className="msg-error" role="status">{notice}</div>}
+      {tab==='chat' && composer && <div className="msg-strip composing">
+        {composer.action==='reply'?<Reply size={19}/>:<Pencil size={18}/>}
+        <div className="msg-excerpt"><b>{composer.action==='edit'?'Редактирование':'Ответ · '+(target?.name||'')}</b>
+          <span>{!target || target.deleted?'Сообщение удалено':target.text}</span></div>
+        <button aria-label="Отменить" disabled={saving} onClick={cancelComposer}><X size={19}/></button>
+      </div>}
+      {tab==='chat' && loaded && !loadError && (
           <form
             className="chat-input" 
             onSubmit={(event) => {
@@ -849,10 +1017,11 @@ export default function GroupScreen({
             }}
           >
             <textarea
-              disabled={!loaded}
+              key={composer?.action==='edit' && saving?'saving':'draft'}
+              readOnly={saving && composer?.action==='edit'}
               ref={inputRef}
               rows={1}
-              value={draft}
+              defaultValue={draftRef.current}
               maxLength={MAX_LENGTH}
               enterKeyHint="send"
               placeholder="Сообщение…"
@@ -863,10 +1032,10 @@ export default function GroupScreen({
             <button
               type="submit"
               className="chat-send"
-              disabled={!loaded || !draft.trim()}
-              aria-label="Отправить"
+              disabled={!loaded || !hasText || saving || !!(composer && (!target || target.deleted))}
+              aria-label={composer?.action==="edit"?"Сохранить":"Отправить"}
             >
-              <Send size={18} />
+              {composer?.action==='edit'?<Check size={20}/>:<Send size={18} />}
             </button>
           </form>
       )}

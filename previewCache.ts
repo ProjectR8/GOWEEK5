@@ -21,7 +21,7 @@ export function makePreviews() {
     if(fresh && Date.now()-fresh.time<20000) return Promise.resolve(fresh.value);
     const running=pending.get(id);
     if(running) return running;
-    const task=(id==='global' ? goGetGlobalMessages({limit:1}) : goGetEventMessages({eventId:id,limit:1}))
+    const task=(id==='global' ? goGetGlobalMessages({beforeSeq:Number.MAX_SAFE_INTEGER,limit:1}) : goGetEventMessages({eventId:id,beforeSeq:Number.MAX_SAFE_INTEGER,limit:1}))
       .then(({messages})=>{
         const value=messages.at(-1);
         if(pending.get(id)===task) {

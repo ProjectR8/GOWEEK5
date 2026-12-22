@@ -120,6 +120,10 @@ export type ApiGroupMember = {
 };
 
 export type ApiGroupMessage = {
+  replyTo?: number;
+  deleted?: boolean;
+  edited?: boolean;
+  revision?: number;
   id: string;
   seq: number;
   uid: string;
@@ -134,6 +138,8 @@ export type ApiGroupMessage = {
 export type ApiGroupEvent = Omit<ApiEvent, 'joined'>;
 
 export type ApiEventGroup = {
+  revision?: number;
+  pinnedSeq?: number;
   event: ApiGroupEvent;
   role: GroupRole;
   members: ApiGroupMember[];
@@ -143,6 +149,10 @@ export type ApiEventGroup = {
 };
 
 export type ApiMessagesPage = {
+  changes?: ApiGroupMessage[];
+  moreChanges?: boolean;
+  revision?: number;
+  pinnedSeq?: number;
   messages: ApiGroupMessage[];
   hasMore: boolean;
   latestSeq: number;
@@ -424,6 +434,7 @@ export const goGetEventMembers = call<
 export const goGetEventMessages = call<
   {
     eventId: string;
+    revision?: number;
     afterSeq?: number;
     beforeSeq?: number;
     limit?: number;
@@ -435,6 +446,7 @@ export const goSendEventMessage = call<
   {
     eventId: string;
     text: string;
+    replyTo?: number;
     clientId: string;
   },
   {
@@ -452,6 +464,8 @@ export const errorCode = (error: unknown) =>
 // ---------- Общий чат ----------
 
 export type ApiGlobalChat = {
+  revision?: number;
+  pinnedSeq?: number;
   messages: ApiGroupMessage[];
   hasMore: boolean;
   latestSeq: number;
@@ -466,6 +480,7 @@ export const goGetGlobalChat = call<
 
 export const goGetGlobalMessages = call<
   {
+    revision?: number;
     afterSeq?: number;
     beforeSeq?: number;
     limit?: number;
@@ -476,6 +491,7 @@ export const goGetGlobalMessages = call<
 export const goSendGlobalMessage = call<
   {
     text: string;
+    replyTo?: number;
     clientId: string;
   },
   {
@@ -778,3 +794,9 @@ export const errorReason = (error: unknown) => {
     ? String((details as { reason?: unknown }).reason || '')
     : '';
 };
+
+export type MessageAction = 'edit'|'delete'|'pin'|'unpin';
+type Mutation = { seq:number; action:MessageAction; text?:string; expectedRevision?:number };
+type MutationResult = { message?:ApiGroupMessage; pinnedSeq:number };
+export const goMutateEventMessage = call<Mutation & {eventId:string}, MutationResult>('goMutateEventMessage');
+export const goMutateGlobalMessage = call<Mutation, MutationResult>('goMutateGlobalMessage');

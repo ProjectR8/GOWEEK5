@@ -194,8 +194,8 @@ type Club = {
 };
 
 type Detail =
-  | { type: 'person'; uid: string }
-  | { type: 'event'; id: string }
+  | { type: 'person'; uid: string; fromEvent?:string }
+  | { type: 'event'; id: string; members?:boolean }
   | { type: 'club'; id: string };
 
 type ProfileForm = {
@@ -879,7 +879,7 @@ function CoverArt({ url, category, icon }: { url?: string; category: string; ico
 
   return (
     <>
-      <EventArt category={category} icon={icon && (!url || state === 'failed')} />
+      {(!url || state !== 'ready') && <EventArt category={category} icon={icon && (!url || state === 'failed')} />}
 
       {url && state !== 'failed' && (
         <img
@@ -1321,7 +1321,7 @@ export default function App() {
   const [eventMenu, setEventMenu] = useState(false);
   const [clubCat, setClubCat] = useState('Все');
   const [greeted, setGreeted] = useState(false);
-  const [chatsOpen, setChatsOpen] = useState(false);
+  const [chatsOpen, setChatsOpen] = useState<false|true|'matches'>(false);
   const [matchPopup, setMatchPopup] = useState<string | null>(null);
   const [wheelNonce, setWheelNonce] = useState(0);
   const [centerUid, setCenterUid] = useState('');
@@ -1358,7 +1358,7 @@ export default function App() {
   const [viewPost, setViewPost] = useState<ApiPhotoPost | null>(null);
   const [kbOpen, setKbOpen] = useState(false);
   const [createStarted, setCreateStarted] = useState(false);
-  const [eventsOpen, setEventsOpen] = useState(false);
+  const [eventsOpen, setEventsOpen] = useState<false|true|'joined'>(false);
   const [eventFilter, setEventFilter] = useState<'all' | 'you' | 'near' | 'today' | 'week' | 'gather' | 'drop'>('all');
   const [onlyMyCity, setOnlyMyCity] = useState(false);
   const [cityOther, setCityOther] = useState(false);
@@ -2057,9 +2057,16 @@ export default function App() {
     (tab === 'profile' && profileEditing && Boolean(profile)) ||
     (tab === 'communities' && clubCreateOpen);
 
+  const closePerson = () => setDetail(current=>current?.type==='person' && current.fromEvent
+    ? {type:'event',id:current.fromEvent,members:true}:null);
   const goBack = () => {
     if (matchPopup) {
       setMatchPopup(null);
+      return;
+    }
+    const messageMenu=document.querySelector<HTMLDialogElement>('.msg-menu[open]');
+    if (messageMenu) {
+      messageMenu.dispatchEvent(new Event('cancel',{cancelable:true}));
       return;
     }
 
@@ -2072,6 +2079,8 @@ export default function App() {
       if (!findBackRef.current?.()) setFindOpen(false);
     } else if (pickerOpen) {
       setPickerOpen(false);
+    } else if (detail?.type==='person' && detail.fromEvent) {
+      closePerson();
     } else if (detail?.type === 'person' && (groupId || globalChatOpen || chatsOpen)) {
       // Анкета открыта поверх чата: сначала закрываем её.
       setDetail(null);
@@ -2982,11 +2991,12 @@ export default function App() {
     // из карточки анкета разворачивается, как событие из колеса; открыли из чата,
     // списка участников или «Сохранённых» — разворачиваем из того, по чему нажали
     const from = origin ?? recentTapOrigin();
+    const fromEvent=detail?.type==='event'?detail.id:undefined;
 
     if (from) {
-      flushSync(() => setDetail({ type: 'person', uid }));
+      flushSync(() => setDetail({ type: 'person', uid, fromEvent }));
     } else {
-      setDetail({ type: 'person', uid });
+      setDetail({ type: 'person', uid, fromEvent });
     }
 
     expandPersonPage(from);
@@ -3032,7 +3042,7 @@ export default function App() {
       })
       .catch(() => {
         setDetail((current) =>
-          current?.type === 'person' && current.uid === uid ? null : current
+          current?.type === 'person' && current.uid === uid ? (current.fromEvent?{type:'event',id:current.fromEvent,members:true}:null) : current
         );
 
         setNotice('Анкета недоступна');
@@ -3161,6 +3171,7 @@ export default function App() {
   const eventMembers = useEventMembers(
     detailEvent?.joined && !joining.has(detailEvent.id) ? detailEvent.id : undefined
   );
+  const listedEvents=eventsOpen==='joined' ? events.filter(e=>e.joined).map(e=>({...e,forYou:false})) : filteredEvents;
   const wheelEvents = filteredEvents.slice(0, 10);
 
   const detailMatch = detailPerson
@@ -4150,20 +4161,20 @@ export default function App() {
                 </div>
 
                 <div className="ig-stats">
-                  <div>
+                  <button type="button" onClick={()=>setChatsOpen('matches')}>
                     <b>{matches.length}</b>
                     <span>{plural(matches.length, ['Совпадение', 'Совпадения', 'Совпадений'])}</span>
-                  </div>
+                  </button>
 
-                  <div>
+                  <button type="button" onClick={()=>setEventsOpen('joined')}>
                     <b>{events.filter((event) => event.joined).length}</b>
                     <span>{plural(events.filter((event) => event.joined).length, ['Событие', 'События', 'Событий'])}</span>
-                  </div>
+                  </button>
 
-                  <div>
+                  <button type="button" onClick={()=>photoPosts[0]?setViewPost(photoPosts[0]):postInputRef.current?.click()}>
                     <b>{photoPosts.length}</b>
                     <span>Фото</span>
-                  </div>
+                  </button>
                 </div>
 
                 <button
@@ -4486,7 +4497,7 @@ export default function App() {
       )}
 
       {chatsOpen && (
-        <ChatsScreen key={profile?.uid} userId={profile?.uid} store={previews} paused={Boolean(groupId || globalChatOpen)}
+        <ChatsScreen matchesOnly={chatsOpen==='matches'} key={profile?.uid} userId={profile?.uid} store={previews} paused={Boolean(groupId || globalChatOpen)}
           events={events.filter((event) => event.joined)}
           matches={matchedPeople}
           onClose={() => setChatsOpen(false)}
@@ -4605,7 +4616,7 @@ export default function App() {
             collapseEventPage(()=>setDetail(null));
           }}><ChevronLeft size={23}/></button>
           <div className="pc-sky fs-banner-default" aria-hidden="true"/>
-          <EventTabs key={detailEvent.id}
+          <EventTabs key={detailEvent.id} initial={detail.members?2:0}
             slides={[
               {id:'cover', label:'Событие', className:'meeting-poster', content:(
                 <div className="ep-cover">
@@ -4636,22 +4647,22 @@ export default function App() {
                       </span>
                     </div>
                   )}
-                  {eventMembers.map(member=><div className="guest-row" key={member.uid}>
+                  {eventMembers.map(member=><button type="button" className="guest-row" key={member.uid} onClick={e=>openPerson(member.uid,e.currentTarget)}>
                     <span>{member.photoUrl?<img alt="" loading="lazy" src={member.photoUrl}/>:member.name.slice(0,1)}</span>
                     <b>{member.name}</b>
-                    {member.role==='organizer' && <small>Организатор</small>}
-                  </div>)}
+                    {member.role==='organizer' && <small>Организатор</small>}<ChevronRight size={16}/>
+                  </button>)}
                 </div>
               )}
             ]}
-            footer={<div className="pc-foot meeting-summary">
+            footer={showMembers=><div className="pc-foot meeting-summary">
               <h1 className="fs-name">{detailEvent.title}</h1>
               <div className="meeting-line"><CalendarDays size={18}/>{/^\d{4}-\d{2}-\d{2}$/.test(detailEvent.date)
                 ? new Date(detailEvent.date+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'})
                 : detailEvent.date}, {detailEvent.time}</div>
               <div className="meeting-line"><MapPin size={18}/>{detailEvent.place}</div>
               {detailEvent.description && <p>{detailEvent.description}</p>}
-              <EventAttendance members={eventMembers} count={detailEvent.participantCount} capacity={detailEvent.capacity}/>
+              <EventAttendance onOpen={showMembers} members={eventMembers} count={detailEvent.participantCount} capacity={detailEvent.capacity}/>
             </div>}
           />
           <div className="fs-actions">
@@ -4905,7 +4916,7 @@ export default function App() {
         >
           <button
             className="fs-back"
-            onClick={() => collapsePersonPage(() => setDetail(null))}
+            onClick={() => collapsePersonPage(closePerson)}
             aria-label="Назад"
           >
             <ChevronLeft size={22} />
@@ -5122,7 +5133,7 @@ export default function App() {
       )}
 
       {eventsOpen && (
-        <section className="fs-screen events-page" role="dialog" aria-modal="true" aria-label="Все события">
+        <section className="fs-screen events-page" role="dialog" aria-modal="true" aria-label={eventsOpen==='joined'?'Мои события':'Все события'}>
           <header className="ep2-head">
             <button
               type="button"
@@ -5134,12 +5145,12 @@ export default function App() {
             </button>
 
             <div className="ep2-title">
-              <h1>Все события</h1>
-              <span>{filteredEvents.length > 0 ? `${filteredEvents.length} ${plural(filteredEvents.length, ['событие', 'события', 'событий'])}` : 'пока пусто'}</span>
+              <h1>{eventsOpen==='joined'?'Мои события':'Все события'}</h1>
+              <span>{listedEvents.length > 0 ? `${listedEvents.length} ${plural(listedEvents.length, ['событие', 'события', 'событий'])}` : 'пока пусто'}</span>
             </div>
           </header>
 
-          <div className="ep2-filters" role="tablist" data-no-back-swipe>
+          {eventsOpen!=='joined' && <div className="ep2-filters" role="tablist" data-no-back-swipe>
             {([
               ['all', 'Все'],
               ['near', 'Рядом'],
@@ -5158,11 +5169,11 @@ export default function App() {
                 {label}
               </button>
             ))}
-          </div>
+          </div>}
 
-          {filteredEvents.length > 0 ? (
+          {listedEvents.length > 0 ? (
             <div className="ep2-list">
-              {filteredEvents.map((event) => (
+              {listedEvents.map((event) => (
                 <button
                   type="button"
                   className="ep2-row"
@@ -5194,7 +5205,7 @@ export default function App() {
             </div>
           ) : (
             <p className="ep2-empty">
-              Нет событий по этим фильтрам.
+              {eventsOpen==='joined'?'Ты пока не участвуешь в событиях.':'Нет событий по этим фильтрам.'}
             </p>
           )}
 
