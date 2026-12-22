@@ -1,80 +1,85 @@
-/** Карточка колеса разворачивается в экран события и складывается обратно. */
-let busy = false;
+/** Expand from the selected wheel card with a single timeline. */
 const origins = new WeakMap<HTMLElement, HTMLElement>();
-
 const FULL = 'inset(0px 0px 0px 0px round 0px)';
-const EASE = 'cubic-bezier(.22,1,.28,1)';
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function frames(page: HTMLElement, cover: HTMLElement, card: HTMLElement) {
-  const r = card.getBoundingClientRect();
-  const p = page.getBoundingClientRect();
-  const c = cover.getBoundingClientRect();
-  const scale = [r.width / c.width, r.height / c.height];
-
-  return {
-    clip: `inset(${r.top - p.top}px ${p.right - r.right}px ${p.bottom - r.bottom}px ${r.left - p.left}px round 28px)`,
-    cover: `translate(${r.left + r.width / 2 - (c.left + c.width / 2)}px, ${r.top + r.height / 2 - (c.top + c.height / 2)}px) scale(${scale[0]},${scale[1]})`,
-  };
+// A second img with the same URL can still spend a few frames decoding in WebView.
+// Keep the wheel's decoded pixels over the fallback until the detail image can paint.
+function bridgeCover(page:HTMLElement,card:HTMLElement) {
+  const source=card.querySelector<HTMLImageElement>('img.cover-photo.is-ready');
+  const target=page.querySelector<HTMLImageElement>('.meeting-poster img.cover-photo');
+  if(!source?.naturalWidth || !target || target.src!==source.src || target.complete) return;
+  const layer=document.createElement('canvas');
+  const scale=Math.min(1,960/Math.max(source.naturalWidth,source.naturalHeight));
+  layer.width=Math.round(source.naturalWidth*scale);
+  layer.height=Math.round(source.naturalHeight*scale);
+  const ctx=layer.getContext('2d');
+  if(!ctx) return;
+  ctx.drawImage(source,0,0,layer.width,layer.height);
+  layer.className='cover-photo is-ready';
+  layer.setAttribute('aria-hidden','true');
+  target.after(layer);
+  const clear=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>layer.remove()));
+  target.addEventListener('load',clear,{once:true});
+  target.addEventListener('error',clear,{once:true});
 }
 
-export function expandEventPage(card: HTMLElement) {
-  const page = document.querySelector<HTMLElement>('.event-page');
-  const cover = page?.querySelector<HTMLElement>('.pc-card.is-active');
-  if (page) origins.set(page, card);
-  if (!page || !cover || still()) return;
-
-  page.style.animation = 'none';
-  page.scrollTop = 0;
-  const from = frames(page, cover, card);
-  const options = { duration: 420, easing: EASE };
-
-  page.animate([{ clipPath: from.clip }, { clipPath: FULL }], options);
-  cover.animate([{ transform: from.cover }, { transform: 'none' }], options);
-
-  Array.from(page.querySelectorAll(':scope > :not(.pc), .pc-tabs, .pc-foot, .pc-card:not(.is-active)'))
-    .forEach((child, index) => {
-      child.animate(
-        [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }],
-        { duration: 300, delay: 55 + index * 12, easing: EASE, fill: 'backwards' },
-      );
-    });
+function transition(page:HTMLElement, card:HTMLElement, closing:boolean) {
+  const panel = page.querySelector<HTMLElement>('.meeting-poster')!;
+  const from = card.getBoundingClientRect();
+  const to = panel.getBoundingClientRect();
+  const bounds = page.getBoundingClientRect();
+  const clip = 'inset('+[from.top-bounds.top,bounds.right-from.right,bounds.bottom-from.bottom,
+    from.left-bounds.left].map(d=>d+'px').join(' ')+' round 24px)';
+  const dx=from.left+from.width/2-to.left-to.width/2;
+  const dy=from.top+from.height/2-to.top-to.height/2;
+  const sx=from.width/to.width, sy=from.height/to.height;
+  const shift='translate3d('+dx+'px,'+dy+'px,0) scale('+sx+','+sy+')';
+  const opts:KeyframeAnimationOptions = {
+    duration:closing?285:360, easing:closing?'cubic-bezier(.42,0,.68,1)':'cubic-bezier(.22,.78,.22,1)',
+    fill:closing?'forwards':'none',
+  };
+  const play=(el:Element,frames:Keyframe[])=>el.animate(closing?frames.reverse():frames,opts);
+  // Keep layout fixed. Compensate for the changing crop on the inner photo,
+  // so its aspect ratio stays constant as the portrait becomes a landscape.
+  const art=panel.querySelector<HTMLElement>('.ep-cover')!;
+  play(art,[{transform:shift},{transform:'none'}]);
+  const crops=Array.from({length:13},(_,i)=>{
+    const x=sx+(1-sx)*i/12, y=sy+(1-sy)*i/12;
+    const k=Math.max(x,y);
+    return {transform:'scale('+(k/x)+','+(k/y)+')'};
+  });
+  art.querySelectorAll('.cover-photo,.art').forEach(el=>play(el,[...crops]));
+  page.querySelectorAll(':scope > :not(.pc), .pc-tabs, .pc-foot').forEach(el=>{
+    const hidden={opacity:0,translate:'0 10px'};
+    play(el,[hidden,hidden,{opacity:1,translate:'0 0'}]);
+  });
+  return play(page,[{clipPath:clip},{clipPath:FULL}]);
 }
 
-/** done() вызывается, когда экран сложился (или сразу, если открывали не из колеса). */
-export function collapseEventPage(done: () => void) {
-  const page = document.querySelector<HTMLElement>('.event-page');
-  const cover = page?.querySelector<HTMLElement>('.pc-card.is-active');
-  if (busy) return;
-  const card = page && origins.get(page);
-  if (page) origins.delete(page);
-  if (!page || !cover || !card?.isConnected || still()) {
-    done();
-    return;
-  }
+export function expandEventPage(card:HTMLElement) {
+  const page=document.querySelector<HTMLElement>('.event-page');
+  if(!page) return;
+  origins.set(page,card);
+  bridgeCover(page,card);
+  if(reduced()) return;
+  page.style.animation='none';
+  transition(page,card,false);
+}
 
-  busy = true;
-  page.scrollTop = 0;
-  const to = frames(page, cover, card);
-  const start = getComputedStyle(cover).transform;
-  const options: KeyframeAnimationOptions = { duration: 310, easing: 'cubic-bezier(.4,0,.15,1)', fill: 'forwards' };
-
-  Array.from(page.querySelectorAll(':scope > :not(.pc), .pc-tabs, .pc-foot, .pc-card:not(.is-active)'))
-    .forEach((child) => child.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, fill: 'forwards' }));
-
-  cover.animate([{ transform: start }, { transform: to.cover }], options);
-  const shrink = page.animate(
-    [{ clipPath: 'inset(0px 0px 0px 0px round 28px)' }, { clipPath: to.clip }],
-    options,
-  );
-
-  const finish = () => {
-    busy = false;
-    done();
-  };
-
-  shrink.finished
-    .then(() => page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).finished)
-    .then(finish, finish);
+export function collapseEventPage(done:()=>void) {
+  const page=document.querySelector<HTMLElement>('.event-page');
+  if(!page || reduced()) return done();
+  if(page.dataset.closing) return;
+  page.dataset.closing='true';
+  page.style.pointerEvents='none';
+  const card=origins.get(page);
+  const onCover=page.querySelector('.pc')?.getAttribute('data-active')==='cover';
+  const moving=page.getAnimations().length || page.querySelector('.event-pane')?.getAnimations().length;
+  const motion=card?.isConnected && onCover && !moving
+    ? transition(page,card,true)
+    : page.animate([{transform:getComputedStyle(page).transform},{transform:'translateX(100%)'}],
+        {duration:230,easing:'cubic-bezier(.36,0,.7,.5)',fill:'forwards'});
+  const finish=()=>{if(page.isConnected) done();};
+  motion.finished.then(finish,finish);
 }

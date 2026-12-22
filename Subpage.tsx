@@ -23,8 +23,8 @@ export default function Subpage({title, onClose, children, variant = ''}: {
     if (!el || leaving.current) return;
     if (!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose();
     leaving.current = true;
-    el.animate([{transform:'translateX(0)'},{transform:'translateX(100%)'}],
-      {duration:185,easing:'cubic-bezier(.36,0,.7,.5)',fill:'forwards'}).onfinish=()=>{
+    el.animate([{transform:getComputedStyle(el).transform},{transform:'translateX(100%)'}],
+      {duration:225,easing:'cubic-bezier(.36,0,.7,.5)',fill:'forwards'}).onfinish=()=>{
         if (el.isConnected) onClose();
       };
   };

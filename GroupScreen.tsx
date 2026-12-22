@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
-  AlertCircle, ArrowDown, CalendarDays, Check, ChevronLeft, Clock3, Crown, LogOut,
+  AlertCircle, Ellipsis, ArrowDown, CalendarDays, Check, ChevronLeft, Clock3, Crown, LogOut,
   MapPin, MessageCircle, RotateCcw, Send, Trash2, X,
 } from 'lucide-react';
 import {
@@ -27,6 +27,7 @@ import {
   type ApiProfile,
   type GroupRole,
 } from './goApi';
+import { markSeen } from './chatRead';
 import Mascot from './Mascot';
 import './chat.css';
 import { plural, shortDay } from './format';
@@ -40,6 +41,7 @@ type ChatMessage = ApiGroupMessage & {
 type Props = {
   eventId: string;
   fallbackTitle: string;
+  cover?: string;
   me: ApiProfile;
   onClose: () => void;
   onAccessLost: (message: string) => void;
@@ -193,6 +195,7 @@ function OrganizerBadge() {
 export default function GroupScreen({
   eventId,
   fallbackTitle,
+  cover,
   me,
   onClose,
   onAccessLost,
@@ -459,6 +462,18 @@ export default function GroupScreen({
     };
   }, [eventId, loaded, me.uid, refreshMembers, isGlobal]);
 
+  const latest = messages.at(-1)?.status ? undefined : messages.at(-1)?.seq;
+  const readBottom = useCallback(()=>{
+    const list=listRef.current;
+    if (tab==='chat' && latest && list && list.scrollHeight-list.clientHeight-list.scrollTop < 6)
+      markSeen(me.uid,eventId,latest);
+  },[me.uid,eventId,latest,tab]);
+  useEffect(()=>{
+    readBottom();
+    document.addEventListener('visibilitychange',readBottom);
+    return ()=>document.removeEventListener('visibilitychange',readBottom);
+  },[readBottom]);
+
   // Прокрутка: к низу при открытии и своих сообщениях, иначе сохраняем позицию.
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -479,6 +494,7 @@ export default function GroupScreen({
   }, [messages, tab, loaded]);
 
   const onScroll = () => {
+    readBottom();
     const el = listRef.current;
 
     if (!el) return;
@@ -639,51 +655,44 @@ export default function GroupScreen({
 
   const event = group?.event;
   const total = members.length || event?.participantCount || 0;
+  const panel=useRef<HTMLDivElement>(null);
+  const close=()=>{
+    if(tab==='members') return setTab('chat');
+    const page=panel.current;
+    if(!page || matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose();
+    if(page.dataset.closing) return;
+    page.dataset.closing='true';
+    page.animate([{transform:getComputedStyle(page).transform},{transform:'translateX(100%)'}],
+      {duration:225,easing:'cubic-bezier(.36,0,.7,.5)',fill:'forwards'}).finished.then(()=>{
+        if(page.isConnected) onClose();
+      },()=>{delete page.dataset.closing;});
+  };
 
   return (
-    <div className="fs-screen group-screen" role="dialog" aria-modal="true">
+    <div ref={panel} className="fs-screen group-screen" role="dialog" aria-modal="true">
       <header className="group-head">
-        <button className="group-back" onClick={onClose} aria-label="Назад">
+        <button className="group-back" onClick={close} aria-label="Назад">
           <ChevronLeft size={22} />
         </button>
 
+        {!isGlobal && <span className="conversation-face">{cover?<img src={cover} alt=""/>:fallbackTitle.slice(0,1)}</span>}
         <div className="group-title">
           <b>{event?.title || fallbackTitle}</b>
           <small>
             {isGlobal
               ? 'Все участники GO твоего возраста'
-              : `${total} ${plural(total, ['участник', 'участника', 'участников'])}${role === 'organizer' ? ' · ты организатор' : ''}`}
+              : !group ? '\u00a0' : `${total} ${plural(total, ['участник', 'участника', 'участников'])}${role === 'organizer' ? ' · ты организатор' : ''}`}
           </small>
         </div>
+        {!isGlobal && <button className="group-back" onClick={()=>setTab(tab==='chat'?'members':'chat')}
+          aria-label={tab==='chat'?'Участники и сведения':'Вернуться в чат'}>
+          {tab==='chat'?<Ellipsis size={23}/>:<MessageCircle size={21}/>}
+        </button>}
       </header>
 
-      {!isGlobal && (
-      <div className="group-tabs" role="tablist">
-        <button
-          role="tab"
-          aria-selected={tab === 'chat'}
-          className={tab === 'chat' ? 'on' : ''}
-          onClick={() => setTab('chat')}
-        >
-          <MessageCircle size={15} />
-          Чат
-        </button>
-
-        <button
-          role="tab"
-          aria-selected={tab === 'members'}
-          className={tab === 'members' ? 'on' : ''}
-          onClick={() => setTab('members')}
-        >
-          Участники · {total}
-        </button>
-      </div>
-      )}
-
       {!group && !loadError && (
-        <div className="group-state">
+        <div className="chat-wait" role="status" aria-label="Загружаем сообщения">
           <span className="spinner" aria-hidden="true" />
-          <span>Открываем группу…</span>
         </div>
       )}
 
@@ -771,7 +780,7 @@ export default function GroupScreen({
 
                       <div className="chat-bubble-wrap">
                         {!mine && !grouped && (
-                          <div className="chat-author">
+                          <div className={'chat-author tone-'+colorOf(message.uid)}>
                             <button
                               type="button"
                               className="profile-link name"
@@ -828,14 +837,19 @@ export default function GroupScreen({
             </button>
           )}
 
+        </>
+      )}
+
+      {tab==='chat' && !loadError && (
           <form
-            className="chat-input"
+            className="chat-input" 
             onSubmit={(event) => {
               event.preventDefault();
               submit();
             }}
           >
             <textarea
+              disabled={!loaded}
               ref={inputRef}
               rows={1}
               value={draft}
@@ -849,13 +863,12 @@ export default function GroupScreen({
             <button
               type="submit"
               className="chat-send"
-              disabled={!draft.trim()}
+              disabled={!loaded || !draft.trim()}
               aria-label="Отправить"
             >
               <Send size={18} />
             </button>
           </form>
-        </>
       )}
 
       {group && tab === 'members' && event && (

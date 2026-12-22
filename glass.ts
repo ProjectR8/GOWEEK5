@@ -1,7 +1,7 @@
 // A single touch sample, no scroll or animation-frame listeners.
 export function lightAtTouch(event:React.PointerEvent<HTMLElement>) {
   if(!(event.target instanceof Element))return;
-  const lens=event.target.closest<HTMLElement>('.bottom-nav,.quick-tile,.g-icon,.settings-list,.go-links,.wizard-actions');
+  const lens=event.target.closest<HTMLElement>('.bottom-nav,.quick-tile,.g-icon,.inbox-search,.chat-input,.inbox-global,.settings-list,.go-links,.wizard-actions');
   if(!lens || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const bounds=lens.getBoundingClientRect();
   const x=Math.max(0,Math.min(100,100*(event.clientX-bounds.left)/bounds.width));

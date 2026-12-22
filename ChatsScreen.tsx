@@ -1,6 +1,8 @@
 /** «Чаты»: мэтчи с переходом в Telegram, общий чат и чаты событий, где ты участвуешь. */
-import { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Send, Search } from 'lucide-react';
+import { unreadCount } from "./chatRead";
+import { eventCover } from "./eventCover";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MessageCircle, ChevronRight, Send, Search } from 'lucide-react';
 import type { ApiGroupMessage } from './goApi';
 
 
@@ -17,46 +19,56 @@ function clock(ms:number|null|undefined) {
     ?d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})
     :d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
 }
-function Row({item,store,open,eligible}:{item?:ChatEvent;store:Store;open:()=>void;eligible:boolean}) {
+function Row({item,store,open,eligible,userId,record}:{userId?:string;record:(id:string,time:number)=>void;item?:ChatEvent;store:Store;open:()=>void;eligible:boolean}) {
   const ref=useRef<HTMLButtonElement>(null);
   const [last,setLast]=useState<ApiGroupMessage>();
   const id=item?.id??'global';
-  const warm=()=>{void import('./GroupScreen').catch(()=>{});};
+  const cover=item && eventCover(item);
+  const unread=last && userId && last.uid!==userId ? unreadCount(userId,id,last.seq) : 0;
   useEffect(()=>{
-    if(!eligible)return;
+    if(!eligible || !item)return;
     let stop:(()=>void)|undefined;
-    const load=()=>{stop=store.watch(id,setLast);};
+    const load=()=>{stop=store.watch(id,message=>{setLast(message);record(id,message?.createdAt??0);});};
     if(!('IntersectionObserver' in window)){load();return ()=>stop?.();}
     const observer=new IntersectionObserver(entries=>{
       if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load();}
     },{rootMargin:'48px'});
     observer.observe(ref.current!);
     return ()=>{observer.disconnect();stop?.();};
-  },[store,id,eligible]);
+  },[store,id,eligible,record]);
   const hue=[252,190,325,212,159,24][Array.from(id).reduce((a,c)=>a+c.charCodeAt(0),0)%6];
-  return <button ref={ref} onPointerDown={warm} className="thread" onClick={()=>{store.reset(id);open();}}>
+  if(!item) return <button className="inbox-global" onClick={()=>{store.reset(id);open();}}>
+    <MessageCircle size={23}/>Общий чат<ChevronRight size={19}/>
+  </button>;
+  return <button ref={ref} className="thread" onClick={()=>{store.reset(id);open();}}>
     <span className="thread-face" style={item?{background:'linear-gradient(145deg,hsl('+hue+' 62% 65%),hsl('+hue+' 56% 39%))'}:undefined}>
-      {!item?<MessageCircle size={23}/>:item.coverUrl?<img alt="" loading="lazy" src={item.coverUrl}/>:item.title.slice(0,1).toUpperCase()}
+      {cover?<img alt="" loading="lazy" src={cover}/>:item.title.slice(0,1).toUpperCase()}
     </span>
-    <span className="thread-text"><b>{item?.title??'Глобальный чат'}</b>
+    <span className={unread?"thread-text unread":"thread-text"}><b>{item.title}</b>
       <time>{clock(last?.createdAt)}</time>
-      <small>{last?<><strong>{last.name}: </strong>{last.text}</>:item?
-        item.participantCount+' '+plural(item.participantCount,['участник','участника','участников']):'Все участники GO твоего возраста'}</small>
+      <small>{last?<><strong>{last.name}: </strong>{last.text}</>:
+        item.participantCount+' '+plural(item.participantCount,['участник','участника','участников'])}</small>
+      {unread>0 && <span className="unread-count" aria-label={'Непрочитанных: '+unread}>{unread>99?'99+':unread}</span>}
     </span>
   </button>;
 }
-export default function ChatsScreen({events,matches,onClose,onOpenGlobal,onOpenEvent,onOpenPerson,onWrite,store,paused}:{
-  paused:boolean; events:ChatEvent[]; matches:ChatMatch[]; onClose:()=>void; onOpenGlobal:()=>void;
+export default function ChatsScreen({userId,events,matches,onClose,onOpenGlobal,onOpenEvent,onOpenPerson,onWrite,store,paused}:{
+  userId?:string; paused:boolean; events:ChatEvent[]; matches:ChatMatch[]; onClose:()=>void; onOpenGlobal:()=>void;
   onOpenEvent:(id:string)=>void; onOpenPerson:(uid:string,origin?:HTMLElement|null)=>void;
   onWrite:(username:string)=>void;store:Store;
 }) {
   const [query,setQuery]=useState('');
+  const [times,setTimes]=useState<Record<string,number>>({});
+  const record=useCallback((id:string,time:number)=>{
+    setTimes(old=>old[id]===time?old:{...old,[id]:time});
+  },[]);
   const q=query.trim().toLowerCase();
   const people=matches.filter(m=>(m.name+' '+(m.username||'')).toLowerCase().includes(q));
   const rows=events.filter(e=>e.title.toLowerCase().includes(q));
-  const global='глобальный чат'.includes(q);
+  rows.sort((a,b)=>(times[b.id]||0)-(times[a.id]||0));
+  const global='общий чат глобальный чат'.includes(q);
   return <Subpage title="Чаты" onClose={onClose} variant="inbox">
-    <label className="inbox-search"><Search size={17}/><input aria-label="Поиск чатов" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Поиск по чатам и мэтчам"/></label>
+    <label className="inbox-search"><Search size={17}/><input aria-label="Поиск чатов" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Поиск"/></label>
     {!!people.length&&<section><h2>Мэтчи</h2><div className="contacts" data-no-back-swipe>
       {people.map((p,i)=><div key={p.uid} className="contact">
         <button aria-label={'Анкета: '+p.name+', '+p.age} onClick={e=>onOpenPerson(p.uid,e.currentTarget)}>
@@ -65,9 +77,9 @@ export default function ChatsScreen({events,matches,onClose,onOpenGlobal,onOpenE
         {p.username&&<button className="contact-write" onClick={()=>onWrite(p.username!)} aria-label={'Написать в Telegram: '+p.name}><Send size={12}/></button>}
       </div>)}
     </div></section>}
-    {global&&<Row store={store} open={onOpenGlobal} eligible={!paused}/>}
+    {global&&<Row record={record} store={store} open={onOpenGlobal} eligible={!paused}/>}
     {!!rows.length&&<h2>События</h2>}
-    {rows.map(item=><Row key={item.id} item={item} store={store} eligible={!paused&&events.indexOf(item)<12} open={()=>onOpenEvent(item.id)}/>)}
+    {rows.map(item=><Row userId={userId} record={record} key={item.id} item={item} store={store} eligible={!paused} open={()=>onOpenEvent(item.id)}/>)}
     {!q&&!events.length&&<p className="muted">Здесь появятся чаты событий, в которых ты участвуешь.</p>}
     {q&&!rows.length&&!people.length&&!global&&<p className="muted">Ничего не найдено</p>}
   </Subpage>;

@@ -109,6 +109,12 @@ export default function PersonDeck({
 
   const settle = (target: number, v0 = 0) => {
     cancelAnimationFrame(raf.current);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      pos.current = target;
+      vel.current = 0;
+      paint();
+      return;
+    }
     vel.current = v0;
     let last = performance.now();
 

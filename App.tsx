@@ -1,3 +1,5 @@
+import { eventCover as coverForEvent } from './eventCover';
+import {EventAttendance, useEventMembers} from './EventAttendance';
 import { lightAtTouch } from "./glass";
 import Subpage from './Subpage';
 import { makePreviews } from './previewCache';
@@ -82,18 +84,19 @@ import {
   withSpotlight,
 } from './primeConfig';
 
-const GroupScreen = lazy(() => import('./GroupScreen'));
+import GroupScreen from './GroupScreen';
+import ChatsScreen from './ChatsScreen';
+import EventTabs from './EventTabs';
 const MapScreen = lazy(() => import('./MapScreen'));
 const FindScreen = lazy(() => import('./find/FindScreen'));
 const WalkScreen = lazy(() => import('./WalkScreen'));
 const PrimeScreen = lazy(() => import('./PrimeScreen'));
 const PrimeStudio = lazy(() => import('./PrimeStudio'));
 const PrimeInsights = lazy(() => import('./PrimeInsights'));
-const loadChats = () => import('./ChatsScreen');
-const ChatsScreen = lazy(loadChats);
 
-function LoadingPage({group=false}:{group?:boolean}) {
-  return <div className={'fs-screen go-loading'+(group?' group-placeholder':'')} role="status" aria-label="Загрузка">
+
+function LoadingPage() {
+  return <div className="fs-screen go-loading" role="status" aria-label="Загрузка">
     {[1,2,3,4].map(key=><div key={key} className="loading-row" aria-hidden="true"><i/><span/></div>)}
   </div>;
 }
@@ -626,9 +629,7 @@ function JoinButton({
           ? `Дроп откроется через ${countdownLabel(opensIn)}`
           : event.kind === 'drop'
             ? 'Забрать место'
-            : event.kind === 'gather'
-              ? 'Я с вами'
-              : 'Присоединиться'}
+            : <><MessageCircle size={19}/> Присоединиться</>}
     </button>
   );
 }
@@ -886,7 +887,7 @@ function CoverArt({ url, category, icon }: { url?: string; category: string; ico
           src={url}
           alt=""
           loading={icon ? 'eager' : 'lazy'}
-          decoding="async"
+          decoding={state === 'ready' ? 'sync' : 'async'}
           onLoad={() => {
             readyCovers.add(url);
             setState('ready');
@@ -1404,15 +1405,6 @@ export default function App() {
 
   const loadedRef = useRef(false);
   const previews = useMemo(() => makePreviews(), [profile?.uid, authStatus]);
-  useEffect(() => {
-    if (!profile?.uid || authStatus !== 'signed-in') return;
-    const connection = (navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
-    if(connection?.saveData || connection?.effectiveType?.includes('2g')) return;
-    const timer=window.setTimeout(()=>{
-      if(document.visibilityState==='visible') void loadChats().catch(()=>{});
-    },1200);
-    return ()=>window.clearTimeout(timer);
-  },[profile?.uid,authStatus]);
   const pendingOps = useRef(new Set<string>());
   const [optimistic, setOptimistic] = useState<Record<string,boolean>>({});
   const begin = (key:string, value:boolean) => {
@@ -1429,6 +1421,7 @@ export default function App() {
   const bookmarked = (id:string) => optimistic['saved:'+id] ?? savedUids.includes(id);
   const pushOn = optimistic.push ?? (profile?.pushEnabled !== false);
   const joinBusy = useRef(new Set<string>());
+  const [joining, setJoining] = useState<Set<string>>(new Set());
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const postInputRef = useRef<HTMLInputElement>(null);
   const founderTried = useRef(false);
@@ -1437,13 +1430,13 @@ export default function App() {
   const impressionBuf = useRef<string[]>([]);
   const impressionSeen = useRef(new Set<string>());
 
-  const rankedPeople = [...people]
+  const rankedPeople = useMemo(() => people
     .map((person) => ({
       person,
       score: scorePerson(profile, person).score,
     }))
     .sort((a, b) => b.score - a.score)
-    .map((item) => item.person);
+    .map((item) => item.person), [people, profile]);
 
   const upcomingEvents: EventItem[] = events
     .filter((event) => isUpcoming(event.date))
@@ -2306,6 +2299,7 @@ export default function App() {
 
     // Оптимистичное обновление: интерфейс отвечает сразу, при ошибке откатываем.
     joinBusy.current.add(eventId);
+    setJoining(new Set(joinBusy.current));
 
     setEvents((old) =>
       old.map((event) =>
@@ -2344,6 +2338,7 @@ export default function App() {
       );
     } finally {
       joinBusy.current.delete(eventId);
+      setJoining(new Set(joinBusy.current));
     }
   };
 
@@ -2786,18 +2781,22 @@ export default function App() {
 
     if (!begin('profile', true)) return;
     try {
-      await goSaveProfile({
-        name: profileForm.name.trim(),
+      const changes = {
+        name: profileForm.name.trim().slice(0,40),
         age,
-        city: profileForm.city.trim(),
-        bio: profileForm.bio.trim(),
-        interests: profileForm.interests
-          .split(/[,;\n]/)
-          .map((item) => item.trim())
-          .filter(Boolean),
-      });
-
-      await refreshData();
+        city: profileForm.city.trim().slice(0,60),
+        bio: profileForm.bio.trim().slice(0,300),
+        interests: [...new Set(profileForm.interests.split(/[,;\n]/)
+          .map(item=>item.trim().slice(0,30)).filter(Boolean))].slice(0,10),
+      };
+      await goSaveProfile(changes);
+      // Age and city affect the available audience. Reload that data only when needed.
+      if (!profile || profile.age!==age || profile.city!==changes.city) {
+        await refreshData();
+      } else {
+        setProfile(old=>old?.uid===profile.uid ? {...old,...changes,tgSync:false} : old);
+        setProfileForm({...changes,age:String(age),interests:changes.interests.join(', ')});
+      }
 
       setNotice(
         'Анкета сохранена. Теперь тебя могут найти другие участники GO.'
@@ -2848,7 +2847,7 @@ export default function App() {
         photoUrl,
       });
 
-      await refreshData();
+      setProfile(old=>old?.uid===profile.uid ? {...old,photoUrl} : old);
 
       setNotice('Фото профиля обновлено');
     } catch (error) {
@@ -3159,6 +3158,9 @@ export default function App() {
       )
     : [];
 
+  const eventMembers = useEventMembers(
+    detailEvent?.joined && !joining.has(detailEvent.id) ? detailEvent.id : undefined
+  );
   const wheelEvents = filteredEvents.slice(0, 10);
 
   const detailMatch = detailPerson
@@ -3439,7 +3441,7 @@ export default function App() {
               onPull={openEventsFromPull}
               renderCard={(event) => (
                 <>
-                  <CoverArt url={event.coverUrl} category={event.category} icon />
+                  <CoverArt url={coverForEvent(event)} category={event.category} icon />
                   <DateBadge date={event.date} />
                   {event.joined && (
                     <span className="wheel-joined" aria-label="Ты участвуешь">
@@ -3447,7 +3449,7 @@ export default function App() {
                     </span>
                   )}
                   <span className="wheel-body">
-                    <KindBadge kind={event.kind} />
+                    {event.kind === 'drop' && <KindBadge kind={event.kind} />}
                     <span className="wheel-title">{event.title}</span>
                     <span className="wheel-meta">
                       {[event.time, event.place].filter(Boolean).join(' · ')}
@@ -4442,38 +4444,33 @@ export default function App() {
       </nav>
 
       {groupId && profile && (
-        <Suspense
-          fallback={
-            <LoadingPage group/>
+        <GroupScreen
+          eventId={groupId}
+          cover={coverForEvent(events.find(e=>e.id===groupId) ?? {title:''})}
+          fallbackTitle={
+            events.find((event) => event.id === groupId)?.title ||
+            'Событие'
           }
-        >
-          <GroupScreen
-            eventId={groupId}
-            fallbackTitle={
-              events.find((event) => event.id === groupId)?.title ||
-              'Событие'
-            }
-            me={profile}
-            onClose={() => setGroupId(null)}
-            onAccessLost={(message) => {
-              setGroupId(null);
-              setNotice(message, 'error');
-              void syncEvents();
-            }}
-            onLeave={() => setConfirm({ kind: 'leave', id: groupId })}
-            onDelete={() => setConfirm({ kind: 'delete', id: groupId })}
-            onOpenProfile={openPerson}
-            onCountChange={(eventId, count) =>
-              setEvents((old) =>
-                old.map((event) =>
-                  event.id === eventId
-                    ? { ...event, participantCount: count, people: `${count} из ${event.capacity} участников` }
-                    : event
-                )
+          me={profile}
+          onClose={() => setGroupId(null)}
+          onAccessLost={(message) => {
+            setGroupId(null);
+            setNotice(message, 'error');
+            void syncEvents();
+          }}
+          onLeave={() => setConfirm({ kind: 'leave', id: groupId })}
+          onDelete={() => setConfirm({ kind: 'delete', id: groupId })}
+          onOpenProfile={openPerson}
+          onCountChange={(eventId, count) =>
+            setEvents((old) =>
+              old.map((event) =>
+                event.id === eventId
+                  ? { ...event, participantCount: count, people: `${count} из ${event.capacity} участников` }
+                  : event
               )
-            }
-          />
-        </Suspense>
+            )
+          }
+        />
       )}
 
       {findOpen && profile && (
@@ -4489,17 +4486,15 @@ export default function App() {
       )}
 
       {chatsOpen && (
-        <Suspense fallback={<LoadingPage/>}>
-          <ChatsScreen key={profile?.uid} store={previews} paused={Boolean(groupId || globalChatOpen)}
-            events={events.filter((event) => event.joined)}
-            matches={matchedPeople}
-            onClose={() => setChatsOpen(false)}
-            onOpenGlobal={() => setGlobalChatOpen(true)}
-            onOpenEvent={(id) => setGroupId(id)}
-            onOpenPerson={openPerson}
-            onWrite={openTelegramChat}
-          />
-        </Suspense>
+        <ChatsScreen key={profile?.uid} userId={profile?.uid} store={previews} paused={Boolean(groupId || globalChatOpen)}
+          events={events.filter((event) => event.joined)}
+          matches={matchedPeople}
+          onClose={() => setChatsOpen(false)}
+          onOpenGlobal={() => setGlobalChatOpen(true)}
+          onOpenEvent={(id) => setGroupId(id)}
+          onOpenPerson={openPerson}
+          onWrite={openTelegramChat}
+        />
       )}
 
       {popupPerson && profile && (
@@ -4567,27 +4562,21 @@ export default function App() {
       )}
 
       {globalChatOpen && profile && (
-        <Suspense
-          fallback={
-            <LoadingPage group/>
-          }
-        >
-          <GroupScreen
-            global
-            eventId="global"
-            fallbackTitle="Общий чат"
-            me={profile}
-            onClose={() => setGlobalChatOpen(false)}
-            onAccessLost={(message) => {
-              setGlobalChatOpen(false);
-              setNotice(message, 'error');
-            }}
-            onLeave={() => undefined}
-            onDelete={() => undefined}
-            onCountChange={() => undefined}
-            onOpenProfile={openPerson}
-          />
-        </Suspense>
+        <GroupScreen
+          global
+          eventId="global"
+          fallbackTitle="Общий чат"
+          me={profile}
+          onClose={() => setGlobalChatOpen(false)}
+          onAccessLost={(message) => {
+            setGlobalChatOpen(false);
+            setNotice(message, 'error');
+          }}
+          onLeave={() => undefined}
+          onDelete={() => undefined}
+          onCountChange={() => undefined}
+          onOpenProfile={openPerson}
+        />
       )}
 
       {confirm && (
@@ -4616,53 +4605,53 @@ export default function App() {
             collapseEventPage(()=>setDetail(null));
           }}><ChevronLeft size={23}/></button>
           <div className="pc-sky fs-banner-default" aria-hidden="true"/>
-          <PersonDeck key={detailEvent.id} initial={1}
+          <EventTabs key={detailEvent.id}
             slides={[
+              {id:'cover', label:'Событие', className:'meeting-poster', content:(
+                <div className="ep-cover">
+                  <CoverArt url={coverForEvent(detailEvent)} category={detailEvent.category} icon />
+                </div>
+              )},
               {id:'details', label:'Детали', className:'meeting-text', content:(
                 <div className="meeting-scroll">
-                  <span className="meeting-label">{detailEvent.category}</span>
+                  <span className="meeting-label">{KIND_LABEL[detailEvent.kind]} · {detailEvent.category}</span>
                   <h2>{detailEvent.title}</h2>
                   <p>{detailEvent.description}</p>
                   <div className="meeting-line"><Clock3 size={17}/><span>{displayDate(detailEvent.date)} · {detailEvent.time}</span></div>
                   <div className="meeting-line"><MapPin size={17}/><span>{[detailEvent.city,detailEvent.place].filter(Boolean).join(', ')}</span></div>
                 </div>
               )},
-              {id:'cover', label:'Событие', className:'meeting-poster', content:(
-                <div className="ep-cover">
-                  <CoverArt url={detailEvent.coverUrl} category={detailEvent.category} icon />
-                  <DateBadge date={detailEvent.date}/>
-                  <div className="meeting-caption">
-                    <KindBadge kind={detailEvent.kind}/>
-                    <span><UsersRound size={16}/> {detailEvent.participantCount} из {detailEvent.capacity}</span>
-                  </div>
-                </div>
-              )},
               {id:'members', label:'Участники', className:'meeting-text', content:(
                 <div className="meeting-scroll">
-                  <span className="meeting-label">Участники</span>
+                  <span className="meeting-label">{detailEvent.title}</span>
                   <h2>{detailEvent.participantCount} из {detailEvent.capacity}</h2>
                   <div className="fill-bar"><i style={{width:Math.min(100,100*detailEvent.participantCount/Math.max(1,detailEvent.capacity))+'%'}}/></div>
-                  <p>{detailEvent.joined ? 'Ты в списке. Все участники — в группе события.' : 'Список участников откроется после вступления в событие.'}</p>
-            {detailEvent.kind === 'drop' && detailEvent.joined && detailEvent.myTicket && (
-              <div className="ticket">
-                <Ticket size={18} />
-                <span>
-                  <small>Твой билет</small>
-                  <b>{ticketLabel(detailEvent.myTicket, detailEvent.capacity)}</b>
-                </span>
-              </div>
-            )}
-
-
+                  {!eventMembers.length && <p>{detailEvent.joined ? 'Ты в списке. Все участники — в группе события.' : 'Список участников откроется после вступления в событие.'}</p>}
+                  {detailEvent.kind === 'drop' && detailEvent.joined && detailEvent.myTicket && (
+                    <div className="ticket">
+                      <Ticket size={18} />
+                      <span>
+                        <small>Твой билет</small>
+                        <b>{ticketLabel(detailEvent.myTicket, detailEvent.capacity)}</b>
+                      </span>
+                    </div>
+                  )}
+                  {eventMembers.map(member=><div className="guest-row" key={member.uid}>
+                    <span>{member.photoUrl?<img alt="" loading="lazy" src={member.photoUrl}/>:member.name.slice(0,1)}</span>
+                    <b>{member.name}</b>
+                    {member.role==='organizer' && <small>Организатор</small>}
+                  </div>)}
                 </div>
               )}
             ]}
-            footer={<div className="pc-foot">
+            footer={<div className="pc-foot meeting-summary">
               <h1 className="fs-name">{detailEvent.title}</h1>
-              <div className="meeting-meta">
-                <span><Clock3 size={15}/>{displayDate(detailEvent.date)} · {detailEvent.time}</span>
-                <span><MapPin size={15}/><b>{detailEvent.place}</b></span>
-              </div>
+              <div className="meeting-line"><CalendarDays size={18}/>{/^\d{4}-\d{2}-\d{2}$/.test(detailEvent.date)
+                ? new Date(detailEvent.date+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'})
+                : detailEvent.date}, {detailEvent.time}</div>
+              <div className="meeting-line"><MapPin size={18}/>{detailEvent.place}</div>
+              {detailEvent.description && <p>{detailEvent.description}</p>}
+              <EventAttendance members={eventMembers} count={detailEvent.participantCount} capacity={detailEvent.capacity}/>
             </div>}
           />
           <div className="fs-actions">
@@ -4679,6 +4668,7 @@ export default function App() {
                   !detailEvent.id.startsWith('demo-') && (
                     <button
                       className="ep-cta"
+                      disabled={joining.has(detailEvent.id)}
                       onClick={() => {
                         if (joinBusy.current.has(detailEvent.id)) {
                           setNotice('Подожди секунду — присоединяемся…');
@@ -4690,7 +4680,7 @@ export default function App() {
                       }}
                     >
                       <MessageCircle size={18} />
-                      Открыть группу
+                      {joining.has(detailEvent.id) ? 'Вступаем…' : 'Открыть группу'}
                     </button>
                   )}
           </div>
@@ -5183,7 +5173,7 @@ export default function App() {
                   }}
                 >
                   <span className="ep2-cover">
-                    <CoverArt url={event.coverUrl} category={event.category} icon />
+                    <CoverArt url={coverForEvent(event)} category={event.category} icon />
                   </span>
 
                   <span className="ep2-info">

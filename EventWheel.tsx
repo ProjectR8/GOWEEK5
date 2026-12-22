@@ -60,7 +60,7 @@ export function EventWheel<T extends Item>({
 
   const stageRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLCanvasElement>(null);
-  const pos = useRef(played[memory] || reduced() || count < 2 ? startIndex : startIndex - 4);
+  const pos = useRef(played[memory] || reduced() || count < 2 ? startIndex : startIndex - (onPull ? .45 : 4));
   const anim = useRef<{ to: number; tau: number; done?: () => void } | null>(null);
   const raf = useRef(0);
   const drag = useRef<{
@@ -215,7 +215,7 @@ export function EventWheel<T extends Item>({
   useLayoutEffect(paint);
 
   useEffect(() => {
-    if (!played[memory] && count > 1) go(startIndex, 0.28);
+    if (pos.current !== startIndex && count > 1) go(startIndex, onPull ? .105 : .28);
     played[memory] = true;
     window.addEventListener('resize', paint);
     return () => {
@@ -513,13 +513,14 @@ export function EventWheel<T extends Item>({
       {!onSwipe && count > 1 && <canvas className="wheel-ruler" ref={rulerRef} aria-hidden="true" {...gestures} />}
 
       {onPull && (
-        <div className="wheel-hint" aria-hidden="true">
+        <button type="button" className="wheel-hint" aria-label="Все события"
+          onClick={()=>onPull(stageRef.current?.querySelector<HTMLElement>('.wheel-card[data-offset="0"]') ?? null)}>
           <span className="wh-idle">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-            Все события · потяни вниз
+            Все события
           </span>
           <span className="wh-go">Отпусти</span>
-        </div>
+        </button>
       )}
     </div>
   );
