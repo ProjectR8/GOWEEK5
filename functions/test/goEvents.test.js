@@ -466,3 +466,25 @@ test("отметка пришедших: заранее (событие дале
   await call("goJoinEvent", "tg_b", { eventId: id });
   await fails(call("goCheckInEvent", "tg_org", { eventId: id, uids: ["tg_b"] }), "failed-precondition");
 });
+
+test("организатор меняет событие без потери группы и сообщений", async()=>{
+  const {call,createEvent,sendMsg,ev,parts,fails}=setup();
+  const eventId=await createEvent();
+  for(const uid of ["tg_b","tg_c"]) await call("goJoinEvent",uid,{eventId});
+  await sendMsg("tg_b",eventId,"Привет","message_12345678");
+  const coverUrl="https://firebasestorage.googleapis.com/v0/b/demo/o/covers%2Ftg_org%2Fa.jpg?alt=media";
+  const data={eventId,previousCover:"",title:"Каток",date:"2099-01-03",time:"19:20",description:"У входа",category:"Спорт",place:"Арена",capacity:3,frame:{zoom:2,x:30,y:0},coverUrl};
+  const edit=(patch={},uid="tg_org")=>call("goUpdateEvent",uid,{...data,...patch});
+  await fails(edit({},"tg_b"),"permission-denied");
+  await fails(edit({capacity:2}),"failed-precondition");
+  for(const patch of [{date:"2099-02-31"},{time:"30:05"},{frame:{zoom:8,x:0,y:50}},{coverUrl:coverUrl.replace("tg_org","tg_b")}])await fails(edit(patch),"invalid-argument");
+  await edit({createdBy:"tg_b",participantUids:[]});
+  assert.equal(ev(eventId).createdBy,"tg_org");
+  assert.deepEqual(parts(eventId),["tg_b","tg_c","tg_org"]);
+  assert.deepEqual(ev(eventId).frame,data.frame);
+  assert.equal(ev(eventId).title,"Каток");
+  assert.equal(ev(eventId).msgSeq,1);
+  await fails(edit(),"aborted");
+  await edit({previousCover:coverUrl,coverUrl:""});
+  assert.equal(ev(eventId).frame,null);
+});

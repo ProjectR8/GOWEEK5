@@ -21,12 +21,14 @@ function clock(ms:number|null|undefined) {
 }
 function Row({item,store,open,eligible,userId,record}:{userId?:string;record:(id:string,time:number)=>void;item?:ChatEvent;store:Store;open:()=>void;eligible:boolean}) {
   const ref=useRef<HTMLButtonElement>(null);
-  const [last,setLast]=useState<ApiGroupMessage>();
   const id=item?.id??'global';
+  const [last,setLast]=useState<ApiGroupMessage|undefined>(()=>store.peek(id));
   const cover=item && eventCover(item);
   const unread=last && userId && last.uid!==userId ? unreadCount(userId,id,last.seq) : 0;
   useEffect(()=>{
     if(!eligible || !item)return;
+    const current=store.peek(id);
+    if(current){setLast(current);record(id,current.createdAt??0);}
     let stop:(()=>void)|undefined;
     const load=()=>{stop=store.watch(id,message=>{setLast(message);record(id,message?.createdAt??0);});};
     if(!('IntersectionObserver' in window)){load();return ()=>stop?.();}
@@ -37,11 +39,11 @@ function Row({item,store,open,eligible,userId,record}:{userId?:string;record:(id
     return ()=>{observer.disconnect();stop?.();};
   },[store,id,eligible,record]);
   const hue=[252,190,325,212,159,24][Array.from(id).reduce((a,c)=>a+c.charCodeAt(0),0)%6];
-  if(!item) return <button className="inbox-global" onClick={()=>{store.reset(id);open();}}>
+  if(!item) return <button className="inbox-global" onClick={open}>
     <span className="thread-face"><Globe2 size={26}/></span>
     <span className="thread-text"><b>Общий чат</b><small>Участники GO твоего возраста</small></span><ChevronRight size={17}/>
   </button>;
-  return <button ref={ref} className="thread" onClick={()=>{store.reset(id);open();}}>
+  return <button ref={ref} className="thread" onClick={open}>
     <span className="thread-face" style={item?{background:'linear-gradient(145deg,hsl('+hue+' 62% 65%),hsl('+hue+' 56% 39%))'}:undefined}>
       {cover?<img alt="" loading="lazy" src={cover}/>:item.title.slice(0,1).toUpperCase()}
     </span>
@@ -59,7 +61,7 @@ export default function ChatsScreen({matchesOnly,userId,events,matches,onClose,o
   onWrite:(username:string)=>void;store:Store;
 }) {
   const [query,setQuery]=useState('');
-  const [times,setTimes]=useState<Record<string,number>>({});
+  const [times,setTimes]=useState<Record<string,number>>(()=>Object.fromEntries(events.map(e=>[e.id,store.peek(e.id)?.createdAt??0])));
   const record=useCallback((id:string,time:number)=>{
     setTimes(old=>old[id]===time?old:{...old,[id]:time});
   },[]);

@@ -41,6 +41,7 @@ type ChatMessage = ApiGroupMessage & {
 };
 
 type Props = {
+  store: ReturnType<typeof import('./previewCache').makePreviews>;
   eventId: string;
   fallbackTitle: string;
   cover?: string;
@@ -198,6 +199,7 @@ function OrganizerBadge() {
 }
 
 export default function GroupScreen({
+  store,
   eventId,
   fallbackTitle,
   cover,
@@ -210,11 +212,13 @@ export default function GroupScreen({
   onOpenProfile,
   global: isGlobal = false,
 }: Props) {
-  const [group, setGroup] = useState<ApiEventGroup | null>(null);
-  const [members, setMembers] = useState<ApiGroupMember[]>([]);
-  const [role, setRole] = useState<GroupRole>('member');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [hasMore, setHasMore] = useState(false);
+  const [cached]=useState(()=>store.room(eventId));
+  const initial=cached?.group;
+  const [group, setGroup] = useState<ApiEventGroup | null>(initial??null);
+  const [members, setMembers] = useState<ApiGroupMember[]>(initial?.members??[]);
+  const [role, setRole] = useState<GroupRole>(initial?.role??'member');
+  const [messages, setMessages] = useState<ChatMessage[]>(initial?.messages??[]);
+  const [hasMore, setHasMore] = useState(initial?.hasMore??false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -224,7 +228,7 @@ export default function GroupScreen({
   const [composer,setComposer]=useState<{action:'reply'|'edit';seq:number;revision:number}>();
   const [saving,setSaving]=useState(false);
   const [notice,setNotice]=useState('');
-  const [sharedPin,setSharedPin]=useState(0);
+  const [sharedPin,setSharedPin]=useState(initial?.pinnedSeq??0);
   // Older Functions accept a send but ignore replyTo. Wait for the new room schema.
   const supportsActions=typeof group?.revision==='number';
   const shared=supportsActions && !isGlobal && role==='organizer';
@@ -232,7 +236,7 @@ export default function GroupScreen({
   const [localPin,setLocalPin]=useState(()=>{
     try {return Number(localStorage.getItem(pinKey))||0;} catch {return 0;}
   });
-  const revision=useRef(0);
+  const revision=useRef(initial?.revision??0);
   const pinGeneration=useRef(0);
   const previousDraft=useRef('');
   // Older pins and quoted messages live outside the paginated list.
@@ -279,22 +283,32 @@ export default function GroupScreen({
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const draftRef = useRef('');
-  const lastSeq = useRef(0);
+  const lastSeq = useRef(cached?.after??0);
   const stick = useRef(true);
   const inFlight = useRef(false);
   const membersInFlight = useRef(false);
   const activityAt = useRef(Date.now());
   const sending = useRef(new Set<string>());
   const pollNow = useRef<() => void>(() => undefined);
-  const memberCount = useRef(0);
+  const memberCount = useRef(initial?.event.participantCount??0);
   const restoreScroll = useRef<number | null>(null);
-  const forceBottom = useRef(false);
+  const forceBottom = useRef(Boolean(cached));
 
   // Колбэки родителя держим в ref, чтобы подписка не пересоздавалась при каждом рендере.
   const cb = useRef({ onAccessLost, onCountChange });
   cb.current = { onAccessLost, onCountChange };
 
   const loaded = group !== null;
+  useLayoutEffect(()=>{
+    if(!group)return;
+    const committed=messages.filter(m=>!m.status && m.seq>0);
+    store.remember(eventId,{
+      ...group,members,role,messages:committed.slice(-30),
+      event:{...group.event,participantCount:memberCount.current},
+      hasMore:hasMore||committed.length>30,pinnedSeq:sharedPin,
+      revision:supportsActions?revision.current:undefined,
+    },lastSeq.current);
+  },[store,eventId,group,members,role,messages,hasMore,sharedPin,supportsActions]);
 
   const refreshMembers = useCallback(async () => {
     if (isGlobal || membersInFlight.current) return;
@@ -351,12 +365,13 @@ export default function GroupScreen({
   useEffect(() => {
     let cancelled = false;
 
+    if(cached && !attempt)return;
     setGroup(null);
     setLoadError('');
 
-    const request: Promise<ApiEventGroup> = isGlobal
+    const request = store.open(eventId,()=>isGlobal
       ? goGetGlobalChat({ limit: 30 }).then(globalToGroup)
-      : goGetEventGroup({ eventId, limit: 30 });
+      : goGetEventGroup({ eventId, limit: 30 }));
 
     request
       .then((result) => {
@@ -522,7 +537,7 @@ export default function GroupScreen({
     };
 
     document.addEventListener('visibilitychange', onVisible);
-    schedule();
+    if(cached) void tick(); else schedule();
 
     return () => {
       stopped = true;

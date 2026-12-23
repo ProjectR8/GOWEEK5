@@ -56,6 +56,15 @@ function createEventHandlers({
   const eventsCol = () => db.collection("events");
   const cleanCover = makeCoverCleaner(HttpsError);
 
+  function frameOf(frame) {
+    if (frame == null) return {zoom:1,x:50,y:50};
+    const {zoom,x,y} = frame;
+    if (![zoom,x,y].every(Number.isFinite) || zoom<1 || zoom>4 || x<0 || x>100 || y<0 || y>100) {
+      throw new HttpsError("invalid-argument","Некорректный масштаб или позиция фото");
+    }
+    return {zoom,x,y};
+  }
+
   function eventIdOf(request) {
     const id = cleanString(request.data?.eventId, 150);
 
@@ -165,6 +174,7 @@ function createEventHandlers({
         capacity: Number(event.capacity || 30),
         ...pointOf(event),
         coverUrl: event.coverUrl || "",
+        frame: event.frame || null,
         kind: kindOf(event),
         dropAt: dropAtOf(event),
         myTicket: Number(event.tickets?.[uid]) || null,
@@ -189,6 +199,7 @@ function createEventHandlers({
       capacity: Number(event.capacity || 30),
       ...pointOf(event),
       coverUrl: event.coverUrl || "",
+        frame: event.frame || null,
       kind: kindOf(event),
       dropAt: dropAtOf(event),
       status: event.status || "published",
@@ -388,7 +399,7 @@ function createEventHandlers({
       city,
       capacity,
       ...(point || {}),
-      ...(coverUrl ? { coverUrl } : {}),
+      ...(coverUrl ? { coverUrl, frame:frameOf(data.frame) } : {}),
       kind,
       ...(kind === "drop"
         ? { dropAt, ticketSeq: 1, tickets: { [uid]: 1 } }
@@ -588,6 +599,44 @@ function createEventHandlers({
   }
 
   // ---------- удаление организатором ----------
+  async function goUpdateEvent(request) {
+    const uid = requireUser(request);
+    const eventId = eventIdOf(request);
+    const data = request.data;
+    const patch = {};
+    for (const [field,max] of Object.entries({title:70,description:500,category:30,place:100,date:10,time:5})) {
+      if (typeof data[field] !== "string" || !data[field].trim() || data[field].trim().length>max) {
+        throw new HttpsError("invalid-argument","Проверь поля события");
+      }
+      patch[field] = cleanString(data[field],max);
+    }
+    const day = new Date(patch.date+"T00:00:00Z");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(patch.date) || !Number.isFinite(+day) ||
+        day.toISOString().slice(0,10)!==patch.date || !/^([01]\d|2[0-3]):[0-5]\d$/.test(patch.time)) {
+      throw new HttpsError("invalid-argument","Проверь дату и время");
+    }
+    const capacity = data.capacity;
+    if (!Number.isInteger(capacity) || capacity<2 || capacity>200) {
+      throw new HttpsError("invalid-argument","Укажи от 2 до 200 мест");
+    }
+    const ref = eventsCol().doc(eventId);
+    await db.runTransaction(async tx=>{
+      const snap = await tx.get(ref);
+      if (!snap.exists || snap.data().status!=="published") throw new HttpsError("not-found","Событие недоступно");
+      const current = snap.data();
+      if (current.createdBy!==uid) throw new HttpsError("permission-denied","Редактировать может только организатор");
+      if ((current.coverUrl||"")!==data.previousCover) throw new HttpsError("aborted","Обложка уже изменилась. Открой событие заново");
+      const participants = await readParticipantUids(tx,ref,current);
+      if (capacity<Math.max(participants.length,current.participantCount||0)) {
+        throw new HttpsError("failed-precondition","Мест меньше, чем участников");
+      }
+      const coverUrl = data.coverUrl===undefined ? current.coverUrl||"" : cleanCover(data.coverUrl,uid);
+      tx.update(ref,{...patch,capacity,coverUrl,frame:coverUrl?frameOf(data.frame):null,
+        ...(patch.place!==current.place ? {lat:null,lng:null} : {})});
+    });
+    return {success:true};
+  }
+
   async function goDeleteEvent(request) {
     const uid = requireUser(request);
     const eventId = eventIdOf(request);
@@ -991,6 +1040,7 @@ function createEventHandlers({
     }),
     eventRows,
     goCreateEvent,
+    goUpdateEvent,
     goJoinEvent,
     goLeaveEvent,
     goDeleteEvent,

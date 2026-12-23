@@ -1,3 +1,5 @@
+import {EventEditor,EventPhoto,centered,frameStyle,type EditedEvent} from './EventEditor';
+import {goUpdateEvent,type CoverFrame} from './goApi';
 import { eventCover as coverForEvent } from './eventCover';
 import {EventAttendance, useEventMembers} from './EventAttendance';
 import { lightAtTouch } from "./glass";
@@ -157,6 +159,7 @@ type Person = {
 };
 
 type EventItem = {
+  frame?:CoverFrame|null;
   id: string;
   title: string;
   category: string;
@@ -540,6 +543,7 @@ function toEvent(event: GoData['events'][number]): EventItem {
     lat: event.lat ?? null,
     lng: event.lng ?? null,
     coverUrl: event.coverUrl || '',
+    frame:event.frame,
     kind: event.kind || 'meetup',
     dropAt: event.dropAt ?? null,
     myTicket: event.myTicket ?? null,
@@ -810,7 +814,8 @@ async function prepareImage(file: File, max = 1280): Promise<Blob> {
 
 // Обложка: центральная обрезка 16:9. Именно этот кадр видно в превью,
 // в карточках и в шапке события, поэтому сюрпризов после публикации нет.
-async function prepareCover(file: File): Promise<Blob> {
+const prepareEventPhoto=(file:File)=>prepareCover(file,true);
+async function prepareCover(file: File, full=false): Promise<Blob> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Нужен файл-картинка');
   }
@@ -829,7 +834,7 @@ async function prepareCover(file: File): Promise<Blob> {
 
   const WIDTH = 1280;
   const HEIGHT = 720;
-  const ratio = WIDTH / HEIGHT;
+  const ratio = full ? bmp.width/bmp.height : WIDTH / HEIGHT;
 
   let sw = bmp.width;
   let sh = bmp.height;
@@ -842,7 +847,7 @@ async function prepareCover(file: File): Promise<Blob> {
 
   const sx = Math.round((bmp.width - sw) / 2);
   const sy = Math.round((bmp.height - sh) / 2);
-  const k = Math.min(1, WIDTH / sw);
+  const k = Math.min(1, full ? 1920/Math.max(sw,sh) : WIDTH / sw);
 
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(sw * k);
@@ -870,7 +875,7 @@ async function prepareCover(file: File): Promise<Blob> {
 // уже загруженные обложки показываем сразу, без повторного проявления
 const readyCovers = new Set<string>();
 
-function CoverArt({ url, category, icon }: { url?: string; category: string; icon?: boolean }) {
+function CoverArt({ url, category, icon, frame }: { frame?:CoverFrame|null; url?: string; category: string; icon?: boolean }) {
   const initial = () => (url && readyCovers.has(url) ? 'ready' : 'loading');
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>(initial);
 
@@ -884,6 +889,7 @@ function CoverArt({ url, category, icon }: { url?: string; category: string; ico
 
       {url && state !== 'failed' && (
         <img
+          style={frameStyle(frame)}
           className={`cover-photo${state === 'ready' ? ' is-ready' : ''}`}
           src={url}
           alt=""
@@ -1323,6 +1329,8 @@ export default function App() {
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [clubCreateOpen, setClubCreateOpen] = useState(false);
   const [clubCreating, setClubCreating] = useState(false);
+  const [editingEvent,setEditingEvent]=useState<EventItem|null>(null);
+  const [eventFrame,setEventFrame]=useState(centered);
   const [eventCover, setEventCover] = useState<Blob | null>(null);
   const [clubCover, setClubCover] = useState<Blob | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -1388,7 +1396,8 @@ export default function App() {
   const savedFetch = useRef(0);
 
   const loadedRef = useRef(false);
-  const previews = useMemo(() => makePreviews(), [profile?.uid, authStatus]);
+  const previews = useMemo(() => makePreviews(), [profile?.uid, profile?.age, authStatus]);
+  useEffect(()=>{previews.retain(new Set(events.filter(e=>e.joined).map(e=>e.id)));},[previews,events]);
   const pendingOps = useRef(new Set<string>());
   const [optimistic, setOptimistic] = useState<Record<string,boolean>>({});
   const begin = (key:string, value:boolean) => {
@@ -2044,6 +2053,7 @@ export default function App() {
   const closePerson = () => setDetail(current=>current?.type==='person' && current.fromEvent
     ? {type:'event',id:current.fromEvent,members:true}:null);
   const goBack = () => {
+    if(editingEvent){if(!coverBusy)setEditingEvent(null);return;}
     if (matchPopup) {
       setMatchPopup(null);
       return;
@@ -2493,6 +2503,29 @@ export default function App() {
     }
   };
 
+  const saveChanges=async ({photo,frame,...fields}:EditedEvent)=>{
+    if(!editingEvent||coverBusy)return;
+    const {id,coverUrl:previousCover=''}=editingEvent;
+    setCoverBusy(true);
+    let uploaded='';
+    try{
+      if(photo)uploaded=await uploadCover(photo);
+      const coverUrl=photo===undefined?previousCover:uploaded;
+      await goUpdateEvent({eventId:id,previousCover,...fields,frame,...(photo!==undefined?{coverUrl}:{})});
+      setEvents(old=>old.map(e=>e.id===id?{...e,...fields,coverUrl,frame,
+        people:e.participantCount+' из '+fields.capacity+' участников',color:eventColor(fields.category),
+        ...(fields.place!==e.place?{lat:null,lng:null}:{})}:e)
+        .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)));
+      if(previousCover && coverUrl!==previousCover)void dropCover(previousCover);
+      setEditingEvent(null);
+      setNotice('Событие обновлено');
+    }catch(error){
+      const code=(error as {code?:string})?.code;
+      if(uploaded && ['functions/invalid-argument','functions/permission-denied','functions/failed-precondition','functions/aborted'].includes(code??''))void dropCover(uploaded);
+      throw new Error(errorMessage(error));
+    }finally{setCoverBusy(false);}
+  };
+
   const createEvent = async () => {
     if (
       !eventForm.title.trim() ||
@@ -2551,11 +2584,12 @@ export default function App() {
         ...(eventForm.lat !== null && eventForm.lng !== null
           ? { lat: eventForm.lat, lng: eventForm.lng }
           : {}),
-        ...(coverUrl ? { coverUrl } : {}),
+        ...(coverUrl ? { coverUrl,frame:eventFrame } : {}),
       });
 
       created = true;
       setEventCover(null);
+      setEventFrame(centered);
 
       setEventForm({
         title: '',
@@ -3269,16 +3303,10 @@ export default function App() {
     }
   }, [authStatus, dataLoading, profile, introSeen, setNotice]);
 
-  if (showSplash) {
-    return (
-      <Splash
-        error={bootError}
-        ready={initialLoaded}
-        onRetry={retryBoot}
-        onDone={() => setGreeted(true)}
-      />
-    );
-  }
+  // Keep the splash mounted while the first screen paints underneath it.
+  const splash = showSplash && <Splash key="launch" error={bootError}
+    ready={initialLoaded} onRetry={retryBoot} onDone={()=>setGreeted(true)}/>;
+  if (showSplash && (!initialLoaded || !introSeen || bootError)) return <>{splash}</>;
 
   if (!introSeen && authStatus === 'signed-in') {
     return (
@@ -3329,7 +3357,8 @@ export default function App() {
   ];
 
   return (
-    <div onPointerDownCapture={lightAtTouch} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
+    <>{splash}
+    <div inert={showSplash} onPointerDownCapture={lightAtTouch} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
       <AuroraBackground tab={tab} />
       {tab==='home'&&<div className="orbit-sky" aria-hidden><div key={tone} data-tone={tone}/></div>}
       <header className="topbar">
@@ -3340,7 +3369,6 @@ export default function App() {
           aria-expanded={brandMenu}
         >
           <LogoMark size={42} className="brand-logo" />
-          {tab==='home'&&<b>GO.WEEK</b>}
         </button>
 
         <div className="top-actions">
@@ -3456,7 +3484,7 @@ export default function App() {
               }}
               renderCard={(event,center) => (
                 <>
-                  <CoverArt url={coverForEvent(event)} category={event.category} icon />
+                  <CoverArt frame={event.frame} url={coverForEvent(event)} category={event.category} icon />
                   {event.kind==='drop' && <KindBadge kind={event.kind}/>}
                   <OrbitInfo item={event} today={todayStr()} center={center}/>
                 </>
@@ -3892,12 +3920,8 @@ export default function App() {
                         Что будете делать и кому подойдёт встреча?
                       </p>
 
-                      <CoverPicker
-                        blob={eventCover}
-                        disabled={coverBusy}
-                        onPick={(file) => void pickFormCover(file, setEventCover)}
-                        onClear={() => setEventCover(null)}
-                      />
+                      <EventPhoto blob={eventCover} frame={eventFrame} disabled={coverBusy}
+                        onPhoto={setEventCover} onFrame={setEventFrame} prepare={prepareEventPhoto} onBusy={setCoverBusy}/>
 
                       <label>
                         Описание
@@ -4451,7 +4475,7 @@ export default function App() {
       </nav>
 
       {groupId && profile && (
-        <GroupScreen
+        <GroupScreen store={previews} key={groupId+profile.uid}
           eventId={groupId}
           cover={coverForEvent(events.find(e=>e.id===groupId) ?? {title:''})}
           fallbackTitle={
@@ -4461,6 +4485,7 @@ export default function App() {
           me={profile}
           onClose={() => setGroupId(null)}
           onAccessLost={(message) => {
+            previews.forget(groupId);
             setGroupId(null);
             setNotice(message, 'error');
             void syncEvents();
@@ -4569,13 +4594,14 @@ export default function App() {
       )}
 
       {globalChatOpen && profile && (
-        <GroupScreen
+        <GroupScreen store={previews} key={profile.uid+":"+profile.age}
           global
           eventId="global"
           fallbackTitle="Общий чат"
           me={profile}
           onClose={() => setGlobalChatOpen(false)}
           onAccessLost={(message) => {
+            previews.forget('global');
             setGlobalChatOpen(false);
             setNotice(message, 'error');
           }}
@@ -4616,7 +4642,10 @@ export default function App() {
             slides={[
               {id:'cover', label:'Событие', className:'meeting-poster', content:(
                 <div className="ep-cover">
-                  <CoverArt url={coverForEvent(detailEvent)} category={detailEvent.category} icon />
+                  {detailEvent.coverUrl && detailEvent.frame ? <>
+                    <img className="frame-backdrop" alt="" src={detailEvent.coverUrl}/>
+                    <div className="frame-portrait"><CoverArt frame={detailEvent.frame} url={detailEvent.coverUrl} category={detailEvent.category} icon /></div>
+                  </> : <CoverArt url={coverForEvent(detailEvent)} category={detailEvent.category} icon />}
                 </div>
               )},
               {id:'details', label:'Детали', className:'meeting-text', content:(
@@ -4719,32 +4748,10 @@ export default function App() {
 
             {Boolean(profile?.uid) &&
               detailEvent.createdBy === profile?.uid && (
-                <>
-                  <button
-                    disabled={coverBusy}
-                    onClick={() => {
-                      setEventMenu(false);
-                      coverTargetRef.current = { kind: 'event', id: detailEvent.id };
-                      coverEditRef.current?.click();
-                    }}
-                  >
-                    <ImagePlus size={15} />
-                    {detailEvent.coverUrl ? 'Сменить обложку' : 'Добавить обложку'}
-                  </button>
-
-                  {detailEvent.coverUrl && (
-                    <button
-                      disabled={coverBusy}
-                      onClick={() => {
-                        setEventMenu(false);
-                        void applyCover('event', detailEvent.id, null);
-                      }}
-                    >
-                      <X size={15} />
-                      Убрать обложку
-                    </button>
-                  )}
-                </>
+                <button disabled={coverBusy} onClick={()=>{
+                  setEventMenu(false);
+                  setEditingEvent(detailEvent);
+                }}><Pencil size={15}/>Изменить событие</button>
               )}
 
             {Boolean(profile?.uid) &&
@@ -4764,6 +4771,11 @@ export default function App() {
 
         </div>
       )}
+
+      {editingEvent && detailEvent?.id===editingEvent.id && profile?.uid===detailEvent.createdBy &&
+        <EventEditor item={{...editingEvent,participantCount:detailEvent.participantCount}}
+          busy={coverBusy} setBusy={setCoverBusy} close={()=>setEditingEvent(null)} save={saveChanges}
+          prepare={prepareEventPhoto} categories={CATEGORIES}/>}
 
       {detail?.type === 'club' && detailClub && (
         <div
@@ -5180,7 +5192,7 @@ export default function App() {
                   }}
                 >
                   <span className="ep2-cover">
-                    <CoverArt url={coverForEvent(event)} category={event.category} icon />
+                    <CoverArt frame={event.frame} url={coverForEvent(event)} category={event.category} icon />
                   </span>
 
                   <span className="ep2-info">
@@ -5474,6 +5486,6 @@ export default function App() {
               )}
         </Subpage>
       )}
-    </div>
+    </div></>
   );
 }

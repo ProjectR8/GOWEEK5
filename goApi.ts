@@ -82,7 +82,9 @@ export type ApiPhotoPost = {
 
 export type EventKind = 'meetup' | 'gather' | 'drop';
 
+export type CoverFrame = { zoom:number; x:number; y:number };
 export type ApiEvent = {
+  frame?: CoverFrame | null;
   id: string;
   title: string;
   description: string;
@@ -314,6 +316,7 @@ export const goSetCover = call<
 
 export const goCreateEvent = call<
   {
+    frame?: CoverFrame;
     title: string;
     description: string;
     category: string;
@@ -333,6 +336,11 @@ export const goCreateEvent = call<
     kind?: EventKind;
   }
 >('goCreateEvent');
+
+export type EventChanges = Pick<ApiEvent,'title'|'description'|'category'|'date'|'time'|'place'|'capacity'>;
+export const goUpdateEvent = call<EventChanges & {
+  eventId:string; previousCover:string; coverUrl?:string; frame:CoverFrame;
+},{success:boolean}>('goUpdateEvent');
 
 export const goJoinEvent = call<
   {

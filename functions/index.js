@@ -1410,6 +1410,7 @@ exports.goReport = onCall(OPTS, safe(async (request) => {
 
 // ---------- События и группы событий ----------
 // Логика вынесена в goEvents.js (транзакции, проверка прав, чат).
+exports.goUpdateEvent = onCall(OPTS, safe(eventHandlers.goUpdateEvent));
 exports.goCreateEvent = onCall(OPTS, safe(eventHandlers.goCreateEvent));
 
 exports.goJoinEvent = onCall(
@@ -1771,6 +1772,7 @@ exports.goSetCover = onCall(OPTS, safe(async (request) => {
 
   await ref.update({
     coverUrl: coverUrl || FieldValue.delete(),
+    ...(data.kind === "event" ? {frame:null} : {}),
     updatedAt: FieldValue.serverTimestamp(),
   });
 
