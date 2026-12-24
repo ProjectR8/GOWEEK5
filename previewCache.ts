@@ -1,4 +1,4 @@
-import { goGetEventMessages, goGetGlobalMessages, type ApiEventGroup, type ApiGroupMessage } from './goApi';
+import { goGetEventMembers, type ApiGroupMember, goGetEventMessages, goGetGlobalMessages, type ApiEventGroup, type ApiGroupMessage } from './goApi';
 
 type Last = ApiGroupMessage | undefined;
 
@@ -7,6 +7,26 @@ export function makePreviews() {
   const cache = new Map<string,{time:number;value:Last}>();
   const opening=new Map<string,Promise<ApiEventGroup>>();
   const rooms = new Map<string,{time:number;group:ApiEventGroup;after:number}>();
+  // Same lifetime as this signed-in user's room previews. No persistent roster.
+  const rosters=new Map<string,{time:number;members:ApiGroupMember[]}>();
+  const fetching=new Map<string,Promise<ApiGroupMember[]>>();
+  function roster(id:string){
+    const row=rosters.get(id);
+    return row && Date.now()-row.time<60000 ? row.members : undefined;
+  }
+  function loadRoster(id:string){
+    const known=roster(id);
+    if(known)return Promise.resolve(known);
+    const task=fetching.get(id);
+    if(task)return task;
+    const job=goGetEventMembers({eventId:id}).then(({members})=>{
+      if(fetching.get(id)!==job)return [];
+      rosters.set(id,{members,time:Date.now()});
+      return members;
+    }).finally(()=>{if(fetching.get(id)===job)fetching.delete(id);});
+    fetching.set(id,job);
+    return job;
+  }
   const pending = new Map<string,Promise<Last>>();
   const queue = new Map<string,()=>void>();
   let active=0;
@@ -36,6 +56,7 @@ export function makePreviews() {
     return task;
   }
   return {
+    roster,loadRoster,
     open(id:string,fetchRoom:()=>Promise<ApiEventGroup>){
       const pendingRoom=opening.get(id);
       if(pendingRoom)return pendingRoom;
@@ -53,13 +74,17 @@ export function makePreviews() {
       if(rooms.size>=8) rooms.delete(rooms.keys().next().value!);
       const time=Date.now();
       rooms.set(id,{time,group,after});
+      if(id!=='global' && group.members.length && group.members!==rosters.get(id)?.members){
+        fetching.delete(id);
+        rosters.set(id,{time,members:group.members});
+      }
       pending.delete(id);
       if(cache.size>=24) cache.delete(cache.keys().next().value!);
       cache.set(id,{time,value:group.messages.at(-1)});
     },
-    forget(id:string){opening.delete(id);cache.delete(id);pending.delete(id);rooms.delete(id);},
+    forget(id:string){rosters.delete(id);fetching.delete(id);opening.delete(id);cache.delete(id);pending.delete(id);rooms.delete(id);},
     retain(ids:Set<string>){
-      for(const id of [...opening.keys(),...rooms.keys(),...cache.keys(),...pending.keys()]){
+      for(const id of [...rosters.keys(),...fetching.keys(),...opening.keys(),...rooms.keys(),...cache.keys(),...pending.keys()]){
         if(id!=='global'&&!ids.has(id)) this.forget(id);
       }
     },

@@ -18,7 +18,34 @@ function greeting() {
 
 function userName() {
   const user = window.Telegram?.WebApp?.initDataUnsafe?.user;
-  return user?.first_name || user?.username || '';
+  const handle=user?.username?.trim().replace(/^@/,'');
+  return handle?'@'+handle:user?.first_name?.trim()||'';
+}
+
+// Keep short names on one line. Long Telegram handles wrap inside the arch.
+function Signature({name}:{name:string}){
+  const box=useRef<HTMLSpanElement>(null);
+  const label=useRef<HTMLSpanElement>(null);
+  useLayoutEffect(()=>{
+    const area=box.current!, text=label.current!;
+    const fit=()=>{
+      const k=Math.min(1,area.clientWidth/text.offsetWidth,area.clientHeight/text.offsetHeight);
+      text.style.transform='scale('+k+')';
+    };
+    fit();
+    const observer=new ResizeObserver(fit);
+    observer.observe(area);observer.observe(text);
+    return ()=>observer.disconnect();
+  },[name]);
+  const chars=typeof Intl.Segmenter==='function'
+    ? Array.from(new Intl.Segmenter().segment(name),item=>item.segment)
+    : Array.from(name);
+  const cut=chars.length>14?Math.ceil(chars.length/2):chars.length;
+  return <span className="entry-inscription" ref={box}>
+    <span ref={label} className="entry-name" dir="auto">
+      {chars.slice(0,cut).join('')}{chars.length>cut&&<><br/>{chars.slice(cut).join('')}</>}
+    </span>
+  </span>;
 }
 
 export default function Splash({
@@ -28,6 +55,7 @@ export default function Splash({
   const mark=useRef<HTMLDivElement>(null);
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const object=useRef<HTMLCanvasElement>(null);
+  const plane=useRef<HTMLDivElement>(null);
   const orbit=useRef<HTMLCanvasElement>(null);
   const exitTime=useRef(0);
   const done=useRef(onDone);
@@ -63,8 +91,11 @@ export default function Splash({
     const canvas=canvasRef.current!, emblem=object.current!, path=orbit.current!;
     const g=canvas.getContext('2d'), front=path.getContext('2d');
     if(!g||!front)return;
+    const surface=plane.current!;
     const quiet=reduce();
     const ratio=Math.min(2,window.devicePixelRatio||1);
+    const shade=g.createRadialGradient(0,0,0,0,0,1);
+    shade.addColorStop(0,'black');shade.addColorStop(.64,'black');shade.addColorStop(1,'transparent');
     let speed=.12, frame=0, start=0,last=0;
     let width=0,height=0,reach=0,size=0,cx=0,cy=0,captionY=0;
     const resize=()=>{
@@ -73,12 +104,16 @@ export default function Splash({
       width=canvas.clientWidth; height=canvas.clientHeight;
       reach=Math.hypot(width,height)/2;
       size=r.width;cx=r.left+size/2;cy=r.top+size/2;
-      captionY=cy+size*.422+root.current.querySelector('h1')!.clientHeight*.5;
+      const label=root.current.querySelector('h1')!.getBoundingClientRect();
+      captionY=label.top+label.height/2;
       canvas.width=width*ratio;canvas.height=height*ratio;
       path.width=path.height=size*ratio;
       g.setTransform(ratio,0,0,ratio,0,0);
       front.setTransform(ratio,0,0,ratio,0,0);
-      emblem.width=emblem.height=Math.round(emblem.clientWidth*ratio);
+      const side=emblem.clientWidth;
+      emblem.width=emblem.height=Math.round(side*ratio);
+      // Match the glass vertex shader's perspective and origin.
+      surface.style.setProperty('--lens',side*.849/(2*.19)+'px');
       if(quiet && start)frame=requestAnimationFrame(draw);
     };
     resize();
@@ -98,7 +133,11 @@ export default function Splash({
     };
     const reset=()=>{tx=ty=0;};
     path.addEventListener('pointermove',tilt);
-    path.addEventListener('pointerdown',tilt);
+    const nudge=(e:PointerEvent)=>{
+      tilt(e);
+      if(!quiet && !exitTime.current){x=tx+(tx<0?-.44:.44);y=ty-.14;}
+    };
+    path.addEventListener('pointerdown',nudge);
     path.addEventListener('pointerleave',reset);
     path.addEventListener('pointerup',reset);
     path.addEventListener('pointercancel',reset);
@@ -114,6 +153,16 @@ export default function Splash({
       last=now;
       x+=(tx-x)*Math.min(1,dt*9); y+=(ty-y)*Math.min(1,dt*9);
       const live=model?.draw(t,x,y,Math.min(1,out*1.6));
+      let legible=1;
+      if(live){
+        // CSS has a downward Y axis. Flip pitch and roll to follow the WebGL mesh.
+        const {pitch,yaw,roll}=live;
+        surface.style.transform='perspective(var(--lens)) rotateZ('+(-roll)+'rad) rotateY('+yaw+'rad) rotateX('+(-pitch)+'rad)';
+        legible=Math.max(0,Math.min(1,(Math.cos(yaw)*Math.cos(pitch)-.38)*3.5));
+      }else if(emblem.dataset.live){
+        surface.style.transform='none';
+      }
+      surface.style.opacity=String(legible*Math.max(0,1-out*5));
       if(live && !emblem.dataset.live)emblem.dataset.live='true';
       if(!live && emblem.dataset.live)delete emblem.dataset.live;
       speed+=((out?1.9:.12)-speed)*Math.min(1,dt*4);
@@ -139,13 +188,22 @@ export default function Splash({
         g.translate(cx,cy);front.translate(size/2,size/2);
         drawOrbit(g,front,size,t,x,y,Math.max(0,1-out*2.2));
         g.restore();front.restore();
+        // Keep stars and the distant arc from shining through the lettering.
+        if(surface.childElementCount && size>0){
+          g.save();
+          g.translate(cx,cy-size*.12);g.scale(size*.235,size*.119);
+          g.globalCompositeOperation='destination-out';
+          g.globalAlpha=Math.max(0,1-out*3);
+          g.fillStyle=shade;g.fillRect(-1,-1,2,2);
+          g.restore();
+        }
       }
       if(!quiet)frame=requestAnimationFrame(draw);
     };
     frame=requestAnimationFrame(draw);
     return ()=>{
       cancelAnimationFrame(frame);model?.dispose();observer.disconnect();
-      path.removeEventListener('pointermove',tilt);path.removeEventListener('pointerdown',tilt);
+      path.removeEventListener('pointermove',tilt);path.removeEventListener('pointerdown',nudge);
       path.removeEventListener('pointerleave',reset);path.removeEventListener('pointerup',reset);
       path.removeEventListener('pointercancel',reset);
     };
@@ -155,23 +213,22 @@ export default function Splash({
     <div className="entry-space"/>
     <canvas ref={canvasRef} className="entry-stars" aria-hidden/>
     <div className="entry-center">
+      <h1 aria-label={greeting()+(name?', '+name:'')}><span>{greeting()}{name?',':''}</span></h1>
       <div className="entry-emblem" aria-hidden>
         <div ref={mark} className="entry-mark">
           <div className="entry-spin">
             <canvas ref={object}/>
             <LogoMark glow size={166}/>
+            <div className="entry-plane" ref={plane}>
+              {name&&<Signature name={name}/>}
+            </div>
           </div>
         </div>
         <canvas ref={orbit} className="entry-orbit"/>
       </div>
-      <h1><span>{greeting()}{name?',':''}</span>
-        {name&&<span className="entry-name">{name}</span>}
-      </h1>
     </div>
-    <div className="entry-bottom">
-      {error?<><p>{error}</p><button className="entry-retry" onClick={onRetry}>Повторить</button></>
-        :<div className="entry-sky" aria-label="Загрузка"><i/><i/><i/></div>}
-    </div>
+    {error&&<div className="entry-bottom"><p>{error}</p><button className="entry-retry" onClick={onRetry}>Повторить</button>
+    </div>}
   </div>;
 }
 

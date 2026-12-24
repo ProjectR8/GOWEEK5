@@ -130,9 +130,12 @@ export function glassMark(canvas:HTMLCanvasElement){
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const k=1-settle;
-    gl.uniform3f(angle,k*(.245*Math.sin(t*1.8)+y),k*(-1.11*Math.exp(-t*3.05)+.57*Math.sin(2.38*t-1.02)+x),k*(-.35*Math.exp(-t*3)+.05*Math.cos(1.7*t)));
+    const pitch=k*(.245*Math.sin(t*1.8)+y);
+    const yaw=k*(-1.11*Math.exp(-t*3.05)+.57*Math.sin(2.38*t-1.02)+x);
+    const roll=k*(-.35*Math.exp(-t*3)+.05*Math.cos(1.7*t));
+    gl.uniform3f(angle,pitch,yaw,roll);
     gl.uniform1f(time,t);
     gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
-    return true;
+    return {pitch,yaw,roll};
   }};
 }

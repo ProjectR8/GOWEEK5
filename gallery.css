@@ -1,0 +1,39 @@
+.app-shell .ig-grid{gap:5px;margin:0}
+.app-shell .ig-grid .ig-tile{border-radius:14px;isolation:isolate;position:relative;display:block;padding:0;border:0;aspect-ratio:1;overflow:hidden}
+.ig-tile span{position:absolute;inset:auto 0 0;padding:16px 9px 7px;background:linear-gradient(transparent,#090520a6);display:flex;align-items:center;gap:4px;color:white;font-size:12px;font-weight:650}
+.ig-tile:active{transform:scale(.97)}
+.photo-room[open]{position:fixed;inset:0;isolation:isolate;margin:0;box-sizing:border-box;width:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden;overscroll-behavior:none;padding:var(--sat,0px) 0 var(--sab,0px);border:none;background:#09081a;color:white;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:100%;animation:room-in .24s ease-out}
+.photo-room::backdrop{background:#09081a}
+.photo-room .room-sky{position:absolute;inset:-10%;width:120%;height:120%;z-index:-1;object-fit:cover;filter:blur(42px);opacity:.28;pointer-events:none}
+.photo-room header,.room-actions,.film,.photo-room button{display:flex;align-items:center;gap:10px}
+.photo-room header{padding:14px 18px 14px 12px}
+.photo-room header img{width:37px;height:37px;object-fit:cover;border-radius:50%}
+.photo-room header div{min-width:0}
+.photo-room header b,.photo-room small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.photo-room small,.photo-room header span{font-size:13px;color:#e3def0bb;font-variant-numeric:tabular-nums;margin-top:3px}
+.photo-room header span{margin-left:auto;white-space:nowrap}
+.photo-room button{min-height:44px;min-width:44px;border:0;border-radius:24px;justify-content:center;background:#fff1;color:#fff;padding:0 10px;transition:background .22s,transform .2s}
+.photo-room button:active{transform:scale(.92)}
+.photo-room button:focus-visible{outline:2px solid #d6bdff}
+.room-stage{position:relative;touch-action:none;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-touch-callout:none}
+.room-stage img{position:absolute;width:100%;height:100%;object-fit:contain;pointer-events:none;animation:room-in .27s ease-out}
+.room-stage[data-moving=false] img{transition:transform .28s cubic-bezier(.16,.85,.23,1)}
+.photo-room footer{padding:0 16px 12px}
+.photo-room footer p{margin:8px 0 0;max-height:9dvh;overflow:auto;overflow-wrap:anywhere}
+.room-actions{padding:12px 0}
+.room-actions .room-like{margin-right:auto;gap:8px;padding:0 17px;font-size:16px;font-variant-numeric:tabular-nums}
+.room-like[aria-pressed=true]{background:#ff4c8526;color:#ff709b}
+.room-like[aria-pressed=true] svg{animation:beat-like .44s ease-out}
+.film{position:relative;overflow-x:auto;gap:6px;justify-content:safe center;padding:5px;scrollbar-width:none}
+.film button{flex:none;padding:0;border-radius:12px;overflow:hidden;opacity:.63;transition:opacity .2s,transform .2s}
+.film button[aria-current=true]{outline:2px solid white;outline-offset:2px;opacity:1;transform:translateY(-1px)}
+.film button img{width:44px;height:clamp(44px,7dvh,58px);object-fit:cover}
+.room-burst{position:absolute;pointer-events:none;width:108px;aspect-ratio:1;color:#ff578c;filter:drop-shadow(0 6px 24px #a8075660);animation:burst-like .87s both}
+.room-burst svg{width:100%;height:100%}
+.room-burst i{position:absolute;top:50%;left:50%;width:6px;height:6px;border-radius:50%;background:#ffe0ef;animation:sparks .65s ease-out both}
+@keyframes sparks{from{transform:translateY(-30px)}to{transform:translateY(-90px) scale(.3);opacity:0}}
+@keyframes burst-like{0%{opacity:0;transform:scale(.28) rotate(-17deg)}24%{opacity:1;transform:scale(1.13) rotate(6deg)}42%,61%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-35px) scale(.77)}}
+@keyframes beat-like{35%{transform:scale(1.32) rotate(-10deg)}70%{transform:scale(.91)}}
+@keyframes room-in{from{opacity:0;scale:.96}}
+@media(prefers-reduced-motion:reduce){.photo-room[open],.photo-room *{transition:none!important;animation:none!important}.room-burst{display:none}}
+.room-loading{font-size:14px;color:#ddd6ed}

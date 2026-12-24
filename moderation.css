@@ -1,0 +1,49 @@
+.app-shell .fs-screen.go-page.mod-page{background:radial-gradient(ellipse 104% 62% at 102% 0,#45297270,transparent),radial-gradient(ellipse 90% 60% at 0% 50%,#251e58aa,transparent),#100d23}
+.app-shell .mod-page .go-body{padding-top:2px}
+.mod-work{color:#fbf9ff;font-size:15px;line-height:1.35;--dim:#b7afcf;--tile:#d8ceff0d}
+.mod-work button{font:inherit;display:flex;align-items:center;justify-content:center;gap:8px;color:inherit;background:transparent;border:0;padding:0;transition:background .16s,transform .16s}
+.mod-work button:active{transform:scale(.97);background:#ffffff12}
+.mod-work button:disabled{opacity:.5}
+.mod-work .mod-bar{display:flex;align-items:center;gap:6px;color:#cbbaff;font-size:14px;font-weight:600;margin-bottom:4px}
+.mod-bar button{margin-left:auto;width:44px;height:44px;border-radius:50%}
+.mod-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;padding:20px 4px;border-radius:22px;background:radial-gradient(ellipse at 92% -20%,#c677b064,transparent 65%),linear-gradient(118deg,#523896ad,#7150b152);box-shadow:inset 0 1px #ffffff18}
+.mod-metrics strong{display:block;font-size:clamp(22px,6.6vw,32px);line-height:1.25;font-weight:740;letter-spacing:-.04em}
+.mod-metrics span{display:block;color:#e3dafb;font-size:clamp(10px,2.85vw,13px);padding-top:3px}
+.mod-metrics div+div{border-left:1px solid #faf5ff1a}
+.mod-work h2{color:var(--dim);font-size:14px;margin:21px 0 8px 6px;font-weight:600}
+.mod-group,.mod-record{background:var(--tile);border-radius:20px;overflow:hidden}
+.mod-group button{position:relative;width:100%;padding:10px 12px;gap:11px;min-height:51px;font-weight:540}
+.mod-group button+button:before{content:'';position:absolute;top:0;left:55px;right:0;height:1px;background:#d6c6ff12}
+.mod-group button>svg{color:#aaa2be}
+.mod-group b{color:#c3b9dd;font-size:14px;font-weight:560}
+.mod-group span{flex:1;text-align:left}
+.mod-work i{background:#a47cff24;color:#c4adff;display:grid;place-items:center;width:32px;height:32px;border-radius:11px;font-style:normal}
+.mod-group [data-type=contentReports] i,.mod-group [data-type=events] i{color:#ffb6c8;background:#ff789b21}
+.mod-group [data-type=reports] i,.mod-group [data-type=clubs] i{color:#92dfeb;background:#69dded1a}
+.mod-group [data-type=findReports] i,.mod-group [data-type=findPosts] i{color:#ffcf9c;background:#ffa9651d}
+.mod-group [data-type=staff] i{color:#93e5c7;background:#74e9c81a}
+.mod-query{display:flex;gap:10px;align-items:center;color:var(--dim);border-radius:14px;background:#eeeaff0e;padding:0 12px;margin:0 0 10px}
+.mod-query input{background:transparent;border:0;outline:0;flex:1;color:white;font:inherit;font-size:16px;min-width:0;height:44px}
+.mod-query input::placeholder{color:#aca3c6}
+.mod-filters,.mod-options,.mod-tags{display:flex;gap:7px;flex-wrap:wrap}
+.mod-work :is(.mod-filters,.mod-options) button,.mod-work .mod-more{background:#dccfff12;color:#e6dfff;padding:0 13px;border-radius:14px;min-height:40px;font-size:13px;font-weight:580}
+.mod-work .mod-more{width:100%;margin-bottom:10px}
+.mod-work .mod-filters{margin-bottom:12px;overflow:auto;scrollbar-width:none;flex-wrap:nowrap}
+.mod-work .mod-filters button{border-radius:24px;min-height:37px}
+.mod-work .mod-filters button[aria-pressed=true]{color:#1f1239;background:#d4beff}
+.mod-record{padding:16px;margin-bottom:12px;overflow-wrap:anywhere;animation:mod-in .25s ease both}
+.mod-line{display:flex;align-items:center;gap:12px}
+.mod-line>div{flex:1;min-width:0}
+.mod-line img,.mod-line i{object-fit:cover;width:46px;height:46px;border-radius:16px;font-weight:700;font-size:20px}
+.mod-line strong{font-size:17px}
+.mod-record small{display:block;font-size:12px;margin-top:3px;color:var(--dim)}
+.mod-record p{margin:12px 0 0;font-size:14px;color:#e3dbfa;white-space:pre-line}
+.mod-tags:not(:empty),.mod-options:not(:empty){margin-top:12px}
+.mod-tags span{font-size:12px;color:#ffccab}
+.mod-work button:is([data-action=removeMessage],[data-action=block],[data-action=revoke]){background:#f46d8b15;color:#ffb2bd}
+.mod-work button:is([data-action=grant],[data-action=resolve]){background:#ac8bff24;color:#d4bcff}
+.mod-picture{width:100%;max-height:70dvh;object-fit:contain}
+@keyframes mod-in{from{transform:translateY(7px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.mod-record{animation:none}}
+.app-shell .mod-page .mod-work .mod-query input,.app-shell .mod-page .mod-work .mod-query input:focus{box-shadow:none;background:transparent;border:0;border-radius:0;padding:0;outline:none}
+.mod-query:focus-within{box-shadow:inset 0 0 0 1px #cec2ff80}

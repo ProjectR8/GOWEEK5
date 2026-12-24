@@ -1,3 +1,4 @@
+import {ReportDialog} from './Actions';
 import {
   useMemo, useCallback,
   useEffect,
@@ -7,8 +8,8 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
-  Reply, Pencil, Pin, PinOff, AlertCircle, Ellipsis, ArrowDown, CalendarDays, Check, ChevronLeft, Clock3, Crown, LogOut,
-  MapPin, MessageCircle, RotateCcw, Send, Trash2, X,
+  Reply, Pencil, Pin, PinOff, AlertCircle, ArrowUp, ArrowDown, CalendarDays, Check, ChevronLeft, Clock3, Crown, LogOut,
+  MapPin, MessageCircle, RotateCcw, Trash2, X,
 } from 'lucide-react';
 import {
   errorCode,
@@ -225,6 +226,7 @@ export default function GroupScreen({
   const [tab, setTab] = useState<'chat' | 'members'>('chat');
   const [hasText,setHasText]=useState(false);
   const [menuSeq,setMenuSeq]=useState(0);
+  const [reportSeq,setReportSeq]=useState(0);
   const [composer,setComposer]=useState<{action:'reply'|'edit';seq:number;revision:number}>();
   const [saving,setSaving]=useState(false);
   const [notice,setNotice]=useState('');
@@ -578,6 +580,17 @@ export default function GroupScreen({
     }
   }, [messages, tab, loaded]);
 
+  // Keep the latest message above a growing composer or the phone keyboard.
+  useLayoutEffect(()=>{
+    const list=listRef.current;
+    if(!loaded||!list||tab!=='chat')return;
+    const observer=new ResizeObserver(()=>{
+      if(stick.current && restoreScroll.current===null)list.scrollTop=list.scrollHeight;
+    });
+    observer.observe(list);
+    return ()=>observer.disconnect();
+  },[tab,loaded]);
+
   const onScroll = () => {
     readBottom();
     const el = listRef.current;
@@ -826,18 +839,17 @@ export default function GroupScreen({
           <ChevronLeft size={22} />
         </button>
 
-        {!isGlobal && <span className="conversation-face">{cover?<img src={cover} alt=""/>:fallbackTitle.slice(0,1)}</span>}
         <button type="button" className="group-title" disabled={isGlobal} onClick={()=>setTab(tab==='chat'?'members':'chat')}>
           <b>{event?.title || fallbackTitle}</b>
-          <small>
-            {isGlobal
-              ? 'Все участники GO твоего возраста'
-              : !group ? '\u00a0' : `${total} ${plural(total, ['участник', 'участника', 'участников'])}${role === 'organizer' ? ' · ты организатор' : ''}`}
-          </small>
+          <small>{isGlobal ? 'Участники твоего возраста' : tab==='members' ? 'Вернуться в чат'
+            : !group ? '\u00a0' : `${total} ${plural(total, ['участник', 'участника', 'участников'])}`}</small>
         </button>
-        {!isGlobal && <button className="group-back" onClick={()=>setTab(tab==='chat'?'members':'chat')}
+        {!isGlobal && <button className="conversation-face" onClick={()=>setTab(tab==='chat'?'members':'chat')}
           aria-label={tab==='chat'?'Участники и сведения':'Вернуться в чат'}>
-          {tab==='chat'?<Ellipsis size={23}/>:<MessageCircle size={21}/>}
+          {tab==='members'?<MessageCircle size={21}/>:<>
+            {(event?.title || fallbackTitle).slice(0,1)}
+            {cover&&<img src={cover} alt="" onError={e=>{e.currentTarget.hidden=true;}}/>}
+          </>}
         </button>}
       </header>
 
@@ -912,6 +924,8 @@ export default function GroupScreen({
                 const newDay =
                   !prev || labels[index-1].day !== labels[index].day;
                 const grouped = Boolean(prev) && !prev.deleted && !newDay && prev.uid === message.uid;
+                const next=messages[index+1];
+                const follows=next&&!next.deleted&&next.uid===message.uid&&labels[index+1].day===labels[index].day;
                 const quote=message.replyTo && bySeq.get(message.replyTo);
                 if(message.deleted) return <div key={message.id}>
                   {newDay && <div className="chat-day">{labels[index].day}</div>}
@@ -927,11 +941,11 @@ export default function GroupScreen({
                     <MessageGesture disabled={Boolean(message.status)||saving} open={()=>setMenuSeq(message.seq)}
                       reply={supportsActions?()=>compose('reply',message):undefined}>
                     <div
-                      className={`chat-row${mine ? ' mine' : ''}${grouped ? ' grouped' : ''}`}
+                      className={`chat-row${mine ? ' mine' : ''}${grouped ? ' grouped' : ''}${follows?' continues':''}`}
                     >
                       {!mine && (
                         <span className="chat-avatar">
-                          {!grouped && (
+                          {!follows && (
                             <Avatar
                               uid={message.uid}
                               name={message.name}
@@ -1009,10 +1023,12 @@ export default function GroupScreen({
         </>
       )}
 
+      {reportSeq>0&&<ReportDialog target={{kind:'messages',id:isGlobal?'global':eventId,seq:reportSeq}} close={()=>setReportSeq(0)}/>}
       {menu && !menu.deleted && <MessageMenu message={menu} supportsActions={supportsActions} mine={menu.uid===me.uid} shared={shared}
         pinned={menu.seq===(shared?sharedPin:localPin)} close={()=>setMenuSeq(0)}
         choose={action=>{
           setMenuSeq(0);
+          if(action==='report'){setReportSeq(menu.seq);return;}
           if(action==='edit'||action==='reply') compose(action,menu);
           else void mutate(action,menu);
         }}/>}
@@ -1050,7 +1066,7 @@ export default function GroupScreen({
               disabled={!loaded || !hasText || saving || !!(composer && (!target || target.deleted))}
               aria-label={composer?.action==="edit"?"Сохранить":"Отправить"}
             >
-              {composer?.action==='edit'?<Check size={20}/>:<Send size={18} />}
+              {composer?.action==='edit'?<Check size={20}/>:<ArrowUp size={25} strokeWidth={3.1} />}
             </button>
           </form>
       )}

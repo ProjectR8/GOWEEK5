@@ -340,23 +340,27 @@ function createFindHandlers({
     const ref = col().doc(id);
     const snap = await ref.get();
 
-    if (!snap.exists || snap.data().authorUid === uid) {
+    const reporter=await loadMe(uid);
+    if (!snap.exists || snap.data().authorUid === uid || !visibleTo(snap.data(),ageGroup(reporter.age),uid)) {
       throw new HttpsError("invalid-argument", "Нельзя пожаловаться на это объявление");
     }
 
     await db.collection("findReports").doc(`${uid}_${id}`).set({
       fromUid: uid,
-      postId: id,
+      postId: id,closed:false,
       createdAt: FieldValue.serverTimestamp(),
     });
 
     const count = (
-      await db.collection("findReports").where("postId", "==", id).count().get()
+      await db.collection("findReports").where("postId", "==", id).where("closed","==",false).count().get()
     ).data().count;
 
     // Несколько жалоб от разных людей — объявление скрывается до проверки.
     if (count >= REPORTS_TO_HIDE && snap.data().status === "open") {
-      await ref.set({ status: "hidden" }, { merge: true });
+      await db.runTransaction(async tx=>{
+        const current=await tx.get(ref);
+        if(current.data()?.status==="open")tx.update(ref,{status:"hidden"});
+      });
     }
 
     return { success: true };

@@ -1,3 +1,4 @@
+import {readStartParam,type DeepLink} from './shareLinks';
 import { getApp } from 'firebase/app';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 
@@ -74,6 +75,8 @@ export type ApiNotification = {
 };
 
 export type ApiPhotoPost = {
+  liked?:boolean;
+  likeCount?:number;
   id: string;
   photoUrl: string;
   caption: string;
@@ -168,6 +171,7 @@ export type GoPulse = {
 };
 
 export type GoData = {
+  moderationRole?:'owner'|'moderator'|null;
   profile: ApiProfile | null;
   people: ApiProfile[];
   swipedUids: string[];
@@ -202,10 +206,10 @@ const call = <I, O>(name: string) => (data: I) =>
   )(data).then((result) => result.data);
 
 export const goGetData = () =>
-  call<Record<string, never>, GoData>('goGetData')({});
+  call<{link:DeepLink}, GoData>('goGetData')({link:readStartParam()});
 
 export const goGetLiveUpdates = () =>
-  call<Record<string, never>, GoLiveData>('goGetLiveUpdates')({});
+  call<{link:DeepLink}, GoLiveData>('goGetLiveUpdates')({link:readStartParam()});
 
 export const goCreateClub = call<
   {
@@ -235,6 +239,9 @@ export const goSaveProfile = call<
     success: boolean;
   }
 >('goSaveProfile');
+
+export const goSetPhotoLike = call<{targetUid:string;postId:string;liked:boolean},
+  {liked:boolean;likeCount:number}>('goSetPhotoLike');
 
 export const goCreatePhotoPost = call<
   {
@@ -294,6 +301,7 @@ export const goRate = call<
 
 export const goReport = call<
   {
+    reason?:string;
     targetUid: string;
   },
   {
@@ -418,7 +426,7 @@ export const goGetPosts = call<
 // ---------- Группы событий ----------
 
 export const goGetPulse = () =>
-  call<Record<string, never>, GoPulse>('goGetPulse')({});
+  call<{link:DeepLink}, GoPulse>('goGetPulse')({link:readStartParam()});
 
 export const goGetEventGroup = call<
   {
@@ -808,3 +816,15 @@ type Mutation = { seq:number; action:MessageAction; text?:string; expectedRevisi
 type MutationResult = { message?:ApiGroupMessage; pinnedSeq:number };
 export const goMutateEventMessage = call<Mutation & {eventId:string}, MutationResult>('goMutateEventMessage');
 export const goMutateGlobalMessage = call<Mutation, MutationResult>('goMutateGlobalMessage');
+
+export type ReportTarget={kind:'events'|'clubs'|'photos'|'messages';id:string;parent?:string;seq?:number};
+export const goReportContent=call<ReportTarget & {reason:string},{success:boolean}>('goReportContent');
+export type ModRow={
+  id:string;version:string;uid:string;at:number|null;title:string;body:string;
+  hidden?:boolean;fixed?:boolean;photo?:string;role?:string;muted?:boolean;blocked?:boolean;
+  closed?:boolean;kind?:string;target?:string;parent?:string;subject?:string;
+};
+export const goModerate=call<{
+  op:'stats'|'list'|'change';tab?:string;parent?:string;cursor?:string;focus?:string;
+  id?:string;version?:string;action?:string;reason?:string;
+},{level?:GoData['moderationRole'];stats?:Record<string,number>;rows?:ModRow[];next?:string|null;success?:boolean}>('goModerate');

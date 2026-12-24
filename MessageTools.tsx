@@ -1,5 +1,5 @@
 import {useLayoutEffect,useEffect, useRef, useState, type PointerEvent, type ReactNode} from 'react';
-import {Pencil, Pin, PinOff, Reply, Trash2} from 'lucide-react';
+import {Flag, Pencil, Pin, PinOff, Reply, Trash2} from 'lucide-react';
 import type {ApiGroupMessage, MessageAction} from './goApi';
 import {tap} from './haptics';
 
@@ -67,11 +67,11 @@ export function MessageGesture({children,disabled,open,reply}:{
 
 export function MessageMenu({message,supportsActions,mine,pinned,shared,close,choose:select}:{
   message:ApiGroupMessage;supportsActions:boolean;mine:boolean;pinned:boolean;shared:boolean;
-  close:()=>void;choose:(choice:MessageAction|'reply')=>void;
+  close:()=>void;choose:(choice:MessageAction|'reply'|'report')=>void;
 }) {
   const dialog=useRef<HTMLDialogElement>(null);
   const startedInside=useRef(false);
-  const choose=(action:MessageAction|'reply')=>{if(dialog.current?.dataset.closing)return;dialog.current?.close();select(action);};
+  const choose=(action:MessageAction|'reply'|'report')=>{if(dialog.current?.dataset.closing)return;dialog.current?.close();select(action);};
   const [confirm,setConfirm]=useState(false);
   const messageNode=()=>document.querySelector<HTMLElement>('[data-seq="'+message.seq+'"] .chat-bubble');
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -130,6 +130,7 @@ export function MessageMenu({message,supportsActions,mine,pinned,shared,close,ch
           {pinned?'Открепить':shared?'Закрепить для всех':'Закрепить у себя'}{pinned?<PinOff/>:<Pin/>}
         </button>
         {supportsActions && mine && <button onClick={()=>choose('edit')}>Изменить<Pencil/></button>}
+        {!mine && <button onClick={()=>choose('report')}>Пожаловаться<Flag/></button>}
         {supportsActions && mine && <button className="destructive" onClick={()=>setConfirm(true)}>Удалить<Trash2/></button>}
       </>}
     </div>

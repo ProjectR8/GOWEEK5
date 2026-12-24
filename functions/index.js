@@ -118,10 +118,25 @@ const safe = (fn) => async (request) => {
   }
 };
 
+const moderation = require("./moderation").createModeration({db,FieldValue,HttpsError,requireUser,ageGroup});
+const writable = (fn,chat=false) => safe(async request=>{
+  await moderation.restrict(request,chat);
+  return fn(request);
+});
+exports.goModerate = onCall(OPTS, async request=>{
+  try {return await moderation.panel(request);}
+  catch(e){
+    if(e instanceof HttpsError)throw e;
+    console.error("goModerate failed",e.code);
+    throw new HttpsError("internal","Не удалось выполнить запрос");
+  }
+});
+exports.goReportContent = onCall(OPTS,writable(moderation.report));
+
 function targetUidOf(request) {
   const targetUid = cleanString(request.data?.targetUid, 100);
 
-  if (!targetUid || !targetUid.startsWith("tg_")) {
+  if (!/^tg_[1-9]\d{0,15}$/.test(targetUid)) {
     throw new HttpsError("invalid-argument", "Некорректный пользователь");
   }
 
@@ -282,11 +297,9 @@ function iconForClubCategory(category) {
 // Получение фиксированных клубов и пользовательских сообществ.
 // group: возрастная группа пользователя (0 — до 18, 1 — взрослые) или null без анкеты.
 // Сообщества с полем ageGroup видны только своей группе; встроенные и старые — всем.
-async function getClubData(uid, group) {
-  const dynamicSnap = await db.collection("clubs")
-    .where("isActive", "==", true)
-    .limit(200)
-    .get();
+const {linkedRows}=require("./linkedRows");
+async function getClubData(uid, group, link) {
+  const dynamicDocs=await linkedRows(db,"club",link);
 
   const builtinRows = await Promise.all(
     BUILTIN_CLUBS.map(async (base) => {
@@ -320,7 +333,7 @@ async function getClubData(uid, group) {
   const builtinIds = new Set(BUILTIN_CLUBS.map((club) => club.id));
 
   const dynamicRows = await Promise.all(
-    dynamicSnap.docs
+    dynamicDocs
       .filter((doc) => !builtinIds.has(doc.id))
       .filter((doc) => {
         const clubGroup = doc.data().ageGroup;
@@ -547,7 +560,7 @@ exports.telegramAuth = onRequest(
         { merge: true }
       );
 
-      const customToken = await admin.auth().createCustomToken(uid);
+      const customToken = await admin.auth().createCustomToken(uid,{goWeekTelegram:true});
 
       return res.status(200).json({ token: customToken });
     } catch (error) {
@@ -572,7 +585,7 @@ exports.goGetData = onCall(OPTS, safe(async (request) => {
     peopleSnap,
     swipesSnap,
     likedMeSnap,
-    eventsSnap,
+    eventDocs,
     matchesSnap,
     notifSnap,
   ] = await Promise.all([
@@ -592,10 +605,7 @@ exports.goGetData = onCall(OPTS, safe(async (request) => {
       .limit(500)
       .get(),
 
-    db.collection("events")
-      .where("status", "==", "published")
-      .limit(100)
-      .get(),
+    linkedRows(db,"event",request.data?.link),
 
     db.collection("matches")
       .where("memberUids", "array-contains", uid)
@@ -609,7 +619,7 @@ exports.goGetData = onCall(OPTS, safe(async (request) => {
   ]);
 
   const [clubData, userCountSnap] = await Promise.all([
-    getClubData(uid, me ? ageGroup(me.age) : null),
+    getClubData(uid, me ? ageGroup(me.age) : null, request.data?.link),
     db.collection("profiles")
       .where("isVisible", "==", true)
       .count()
@@ -651,15 +661,15 @@ exports.goGetData = onCall(OPTS, safe(async (request) => {
     : [];
 
   const liked = likedSnaps
-    .filter((snap) => snap.exists)
+    .filter((snap) => snap.exists && snap.data().isVisible === true && me && ageGroup(me.age)===ageGroup(snap.data().age))
     .map((snap) => ({
       ...pub(snap.id, snap.data(), mutual(snap.id)),
       mutual: mutual(snap.id),
     }));
 
-  const events = await eventHandlers.eventRows(eventsSnap.docs, uid);
+  const events = await eventHandlers.eventRows(eventDocs, uid);
 
-  const [photoPostsSnap, matches] = await Promise.all([
+  const [photoPostsSnap, matches, moderationRole] = await Promise.all([
     db.collection("profiles")
       .doc(uid)
       .collection("posts")
@@ -668,6 +678,7 @@ exports.goGetData = onCall(OPTS, safe(async (request) => {
       .get(),
 
     getMatchRows(uid, me, matchesSnap),
+    moderation.role(request),
   ]);
 
   const notifications = notifSnap.docs
@@ -686,6 +697,7 @@ exports.goGetData = onCall(OPTS, safe(async (request) => {
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
   return {
+    moderationRole,
     profile: me
       ? {
           ...pub(uid, me, true),
@@ -707,12 +719,7 @@ exports.goGetData = onCall(OPTS, safe(async (request) => {
     matches,
     notifications,
 
-    photoPosts: photoPostsSnap.docs.map((doc) => ({
-      id: doc.id,
-      photoUrl: doc.data().photoUrl || "",
-      caption: doc.data().caption || "",
-      createdAt: doc.data().createdAt?.toMillis?.() ?? null,
-    })),
+    photoPosts: photoPostsSnap.docs.filter(doc=>!doc.data().hidden).map(doc=>photoView(doc,uid)),
 
     clubMemberships: clubData.clubMemberships,
     clubCounts: clubData.clubCounts,
@@ -733,7 +740,7 @@ exports.goGetLiveUpdates = onCall(OPTS, safe(async (request) => {
     peopleSnap,
     swipesSnap,
     likedMeSnap,
-    eventsSnap,
+    eventDocs,
     matchesSnap,
     notifSnap,
     clubData,
@@ -755,10 +762,7 @@ exports.goGetLiveUpdates = onCall(OPTS, safe(async (request) => {
       .limit(500)
       .get(),
 
-    db.collection("events")
-      .where("status", "==", "published")
-      .limit(100)
-      .get(),
+    linkedRows(db,"event",request.data?.link),
 
     db.collection("matches")
       .where("memberUids", "array-contains", uid)
@@ -770,7 +774,7 @@ exports.goGetLiveUpdates = onCall(OPTS, safe(async (request) => {
       .limit(100)
       .get(),
 
-    getClubData(uid, me ? ageGroup(me.age) : null),
+    getClubData(uid, me ? ageGroup(me.age) : null, request.data?.link),
 
     db.collection("profiles")
       .where("isVisible", "==", true)
@@ -803,7 +807,7 @@ exports.goGetLiveUpdates = onCall(OPTS, safe(async (request) => {
         .map((doc) => pub(doc.id, doc.data(), mutual(doc.id)))
     : [];
 
-  const events = await eventHandlers.eventRows(eventsSnap.docs, uid);
+  const events = await eventHandlers.eventRows(eventDocs, uid);
 
   const notifications = notifSnap.docs
     .map((doc) => {
@@ -841,11 +845,8 @@ exports.goGetLiveUpdates = onCall(OPTS, safe(async (request) => {
 exports.goGetPulse = onCall(OPTS, safe(async (request) => {
   const uid = requireUser(request);
 
-  const [eventsSnap, notifSnap, matchCountSnap] = await Promise.all([
-    db.collection("events")
-      .where("status", "==", "published")
-      .limit(100)
-      .get(),
+  const [eventDocs, notifSnap, matchCountSnap] = await Promise.all([
+    linkedRows(db,"event",request.data?.link),
 
     db.collection("notifications")
       .where("recipientUid", "==", uid)
@@ -874,7 +875,7 @@ exports.goGetPulse = onCall(OPTS, safe(async (request) => {
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
   return {
-    events: await eventHandlers.eventRows(eventsSnap.docs, uid),
+    events: await eventHandlers.eventRows(eventDocs, uid),
     notifications,
     matchCount: Number(matchCountSnap.data().count || 0),
   };
@@ -882,7 +883,7 @@ exports.goGetPulse = onCall(OPTS, safe(async (request) => {
 
 
 // ---------- Профиль ----------
-exports.goSaveProfile = onCall(OPTS, safe(async (request) => {
+exports.goSaveProfile = onCall(OPTS, writable(async (request) => {
   const uid = requireUser(request);
   const data = request.data || {};
 
@@ -959,10 +960,7 @@ exports.goSaveProfile = onCall(OPTS, safe(async (request) => {
       showUsername,
       ...(useTelegram || photoUrl ? { photoUrl } : {}),
       // Анкета, скрытая после жалоб, не возвращается обычным сохранением.
-      isVisible: !(
-        existingProfileSnap.exists &&
-        existingProfileSnap.data().isVisible === false
-      ),
+      ...(!existingProfileSnap.exists ? {isVisible:true} : {}),
       updatedAt: FieldValue.serverTimestamp(),
     },
     { merge: true }
@@ -973,7 +971,10 @@ exports.goSaveProfile = onCall(OPTS, safe(async (request) => {
 
 
 // ---------- Фотографии профиля ----------
-exports.goCreatePhotoPost = onCall(OPTS, safe(async (request) => {
+const {photoView,photoLikes}=require("./photoLikes");
+exports.goSetPhotoLike=onCall(OPTS,writable(photoLikes({db,requireUser,targetUidOf,ageGroup,HttpsError})));
+
+exports.goCreatePhotoPost = onCall(OPTS, writable(async (request) => {
   const uid = requireUser(request);
   const photoUrl = cleanString(request.data?.photoUrl, 1500);
   const caption = cleanString(request.data?.caption, 200);
@@ -1064,12 +1065,7 @@ exports.goGetPosts = onCall(OPTS, safe(async (request) => {
   ]);
 
   return {
-    posts: snap.docs.map((doc) => ({
-      id: doc.id,
-      photoUrl: doc.data().photoUrl || "",
-      caption: doc.data().caption || "",
-      createdAt: doc.data().createdAt?.toMillis?.() ?? null,
-    })),
+    posts: snap.docs.filter(doc=>!doc.data().hidden).map(doc=>photoView(doc,uid)),
   };
 }));
 
@@ -1109,7 +1105,7 @@ exports.goDeleteProfile = onCall(OPTS, safe(async (request) => {
 // ---------- Свайпы ----------
 exports.goSwipe = onCall(
   { ...OPTS, maxInstances: 30 },
-  safe(async (request) => {
+  writable(async (request) => {
     const uid = requireUser(request);
     const targetUid = targetUidOf(request);
     const direction = request.data?.direction;
@@ -1296,7 +1292,7 @@ exports.goUnlike = onCall(OPTS, safe(async (request) => {
 
 
 // ---------- Рейтинг ----------
-exports.goRate = onCall(OPTS, safe(async (request) => {
+exports.goRate = onCall(OPTS, writable(async (request) => {
   const uid = requireUser(request);
   const targetUid = targetUidOf(request);
   const stars = Number(request.data?.stars);
@@ -1364,7 +1360,7 @@ exports.goRate = onCall(OPTS, safe(async (request) => {
 
 
 // ---------- Жалобы ----------
-exports.goReport = onCall(OPTS, safe(async (request) => {
+exports.goReport = onCall(OPTS, writable(async (request) => {
   const uid = requireUser(request);
   const targetUid = targetUidOf(request);
 
@@ -1372,7 +1368,11 @@ exports.goReport = onCall(OPTS, safe(async (request) => {
     throw new HttpsError("invalid-argument", "Нельзя пожаловаться на себя");
   }
 
+  const [me,target]=await Promise.all([uid,targetUid].map(id=>db.collection("profiles").doc(id).get()));
+  if(!me.exists||!target.data()?.isVisible||ageGroup(me.data().age)!==ageGroup(target.data().age))
+    throw new HttpsError("permission-denied","Профиль недоступен");
   await db.collection("reports").doc(`${uid}_${targetUid}`).set({
+    reason:cleanString(request.data?.reason,200)||"Жалоба на анкету",closed:false,
     fromUid: uid,
     toUid: targetUid,
     createdAt: FieldValue.serverTimestamp(),
@@ -1393,15 +1393,13 @@ exports.goReport = onCall(OPTS, safe(async (request) => {
   const count = (
     await db.collection("reports")
       .where("toUid", "==", targetUid)
+      .where("closed","==",false)
       .count()
       .get()
   ).data().count;
 
   if (count >= 5) {
-    await db.collection("profiles").doc(targetUid).set(
-      { isVisible: false },
-      { merge: true }
-    );
+    await db.collection("profiles").doc(targetUid).update({ isVisible:false });
   }
 
   return { success: true };
@@ -1410,17 +1408,17 @@ exports.goReport = onCall(OPTS, safe(async (request) => {
 
 // ---------- События и группы событий ----------
 // Логика вынесена в goEvents.js (транзакции, проверка прав, чат).
-exports.goUpdateEvent = onCall(OPTS, safe(eventHandlers.goUpdateEvent));
-exports.goCreateEvent = onCall(OPTS, safe(eventHandlers.goCreateEvent));
+exports.goUpdateEvent = onCall(OPTS, writable(eventHandlers.goUpdateEvent));
+exports.goCreateEvent = onCall(OPTS, writable(eventHandlers.goCreateEvent));
 
 exports.goJoinEvent = onCall(
   { ...OPTS, maxInstances: 30 },
-  safe(eventHandlers.goJoinEvent)
+  writable(eventHandlers.goJoinEvent)
 );
 
 exports.goLeaveEvent = onCall(OPTS, safe(eventHandlers.goLeaveEvent));
 exports.goDeleteEvent = onCall(OPTS, safe(eventHandlers.goDeleteEvent));
-exports.goCheckInEvent = onCall(OPTS, safe(eventHandlers.goCheckInEvent));
+exports.goCheckInEvent = onCall(OPTS, writable(eventHandlers.goCheckInEvent));
 
 // ---------- Пуши в Telegram ----------
 exports.goSetPush = onCall(OPTS, safe(pushHandlers.goSetPush));
@@ -1439,9 +1437,9 @@ exports.sendNotificationPush = onDocumentCreated(
 );
 
 // ---------- Хочу гулять ----------
-exports.goSetWalk = onCall(OPTS, safe(walkHandlers.goSetWalk));
+exports.goSetWalk = onCall(OPTS, writable(walkHandlers.goSetWalk));
 exports.goGetWalkers = onCall(OPTS, safe(walkHandlers.goGetWalkers));
-exports.goRespondWalk = onCall(OPTS, safe(walkHandlers.goRespondWalk));
+exports.goRespondWalk = onCall(OPTS, writable(walkHandlers.goRespondWalk));
 
 // ---------- GO-ПАСПОРТ ----------
 exports.goGetPassport = onCall(OPTS, safe(passportHandlers.goGetPassport));
@@ -1452,11 +1450,11 @@ exports.goGetEventMessages = onCall(
   { ...OPTS, maxInstances: 30 },
   safe(eventHandlers.goGetEventMessages)
 );
-exports.goMutateEventMessage = onCall(OPTS, safe(eventHandlers.goMutateEventMessage));
-exports.goMutateGlobalMessage = onCall(OPTS, safe(chatHandlers.goMutateGlobalMessage));
+exports.goMutateEventMessage = onCall(OPTS, writable(eventHandlers.goMutateEventMessage,true));
+exports.goMutateGlobalMessage = onCall(OPTS, writable(chatHandlers.goMutateGlobalMessage,true));
 exports.goSendEventMessage = onCall(
   { ...OPTS, maxInstances: 30 },
-  safe(eventHandlers.goSendEventMessage)
+  writable(eventHandlers.goSendEventMessage,true)
 );
 
 
@@ -1470,31 +1468,31 @@ exports.goGetGlobalMessages = onCall(
 
 exports.goSendGlobalMessage = onCall(
   { ...OPTS, maxInstances: 30 },
-  safe(chatHandlers.goSendGlobalMessage)
+  writable(chatHandlers.goSendGlobalMessage,true)
 );
 
 
 // ---------- GO-PRIME ----------
 // Вся логика — в goPrime.js, лимиты и цены — в primeConfig.js.
-exports.goFindCreate = onCall(OPTS, safe(findHandlers.goFindCreate));
+exports.goFindCreate = onCall(OPTS, writable(findHandlers.goFindCreate));
 exports.goFindList = onCall(OPTS, safe(findHandlers.goFindList));
 exports.goFindGet = onCall(OPTS, safe(findHandlers.goFindGet));
 exports.goFindClose = onCall(OPTS, safe(findHandlers.goFindClose));
 exports.goFindDelete = onCall(OPTS, safe(findHandlers.goFindDelete));
-exports.goFindReport = onCall(OPTS, safe(findHandlers.goFindReport));
+exports.goFindReport = onCall(OPTS, writable(findHandlers.goFindReport));
 
 exports.goGetPrimeState = onCall(OPTS, safe(primeHandlers.goGetPrimeState));
 exports.goClaimFounder = onCall(OPTS, safe(primeHandlers.goClaimFounder));
-exports.goSetPrimeStyle = onCall(OPTS, safe(primeHandlers.goSetPrimeStyle));
-exports.goSetBanner = onCall(OPTS, safe(primeHandlers.goSetBanner));
+exports.goSetPrimeStyle = onCall(OPTS, writable(primeHandlers.goSetPrimeStyle));
+exports.goSetBanner = onCall(OPTS, writable(primeHandlers.goSetBanner));
 exports.goSavePrimeFilters = onCall(OPTS, safe(primeHandlers.goSavePrimeFilters));
-exports.goActivateSpotlight = onCall(OPTS, safe(primeHandlers.goActivateSpotlight));
+exports.goActivateSpotlight = onCall(OPTS, writable(primeHandlers.goActivateSpotlight));
 exports.goTrackImpressions = onCall(OPTS, safe(primeHandlers.goTrackImpressions));
 exports.goGetInsights = onCall(OPTS, safe(primeHandlers.goGetInsights));
 exports.goToggleSaved = onCall(OPTS, safe(primeHandlers.goToggleSaved));
 exports.goGetSaved = onCall(OPTS, safe(primeHandlers.goGetSaved));
 exports.goGetPolls = onCall(OPTS, safe(primeHandlers.goGetPolls));
-exports.goVotePoll = onCall(OPTS, safe(primeHandlers.goVotePoll));
+exports.goVotePoll = onCall(OPTS, writable(primeHandlers.goVotePoll));
 
 // Счёт на оплату Telegram Stars. Пока PRIME_PAYMENTS_ENABLED != "true" — возвращает ошибку.
 exports.goCreatePrimeInvoice = onCall(
@@ -1606,18 +1604,13 @@ exports.goGetUserProfile = onCall(OPTS, safe(async (request) => {
     profile: pub(targetUid, { ...data, tgUsername: currentUsername }, matched),
     matched,
     passport,
-    posts: postsSnap.docs.map((doc) => ({
-      id: doc.id,
-      photoUrl: doc.data().photoUrl || "",
-      caption: doc.data().caption || "",
-      createdAt: doc.data().createdAt?.toMillis?.() ?? null,
-    })),
+    posts: postsSnap.docs.filter(doc=>!doc.data().hidden).map(doc=>photoView(doc,uid)),
   };
 }));
 
 
 // ---------- Клубы и сообщества ----------
-exports.goCreateClub = onCall(OPTS, safe(async (request) => {
+exports.goCreateClub = onCall(OPTS, writable(async (request) => {
   const uid = requireUser(request);
   const data = request.data || {};
 
@@ -1744,7 +1737,7 @@ exports.goCreateClub = onCall(OPTS, safe(async (request) => {
 }));
 
 // Сменить или убрать обложку своего события / сообщества (пустая ссылка = убрать).
-exports.goSetCover = onCall(OPTS, safe(async (request) => {
+exports.goSetCover = onCall(OPTS, writable(async (request) => {
   const uid = requireUser(request);
   const data = request.data || {};
   const id = cleanString(data.id, 150);
@@ -1779,7 +1772,7 @@ exports.goSetCover = onCall(OPTS, safe(async (request) => {
   return { success: true, coverUrl };
 }));
 
-exports.goToggleClub = onCall(OPTS, safe(async (request) => {
+exports.goToggleClub = onCall(OPTS, writable(async (request) => {
   const uid = requireUser(request);
   const clubId = cleanString(request.data?.clubId, 100);
 

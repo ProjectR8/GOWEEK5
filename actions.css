@@ -1,0 +1,17 @@
+dialog.tools-layer{position:fixed;inset:0;width:100%;height:100%;max-height:none;max-width:none;padding:0;border:0;background:transparent;color:#fbfaff;margin:0}
+dialog.tools-layer[open]{display:flex;align-items:end;justify-content:center}
+.tools-layer::backdrop{background:#05031991;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.tools-layer .tools-panel{display:grid;gap:10px;width:min(100%,480px);max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:28px 28px 0 0;background:radial-gradient(ellipse at 5% 0%,#423264,transparent 70%),#19152e;padding:15px 20px calc(16px + env(safe-area-inset-bottom));box-shadow:inset 0 1px #ffffff23;animation:open-tools .32s cubic-bezier(.15,.83,.26,1)}
+.tools-panel .tools-title{display:flex;align-items:center;justify-content:space-between;font-size:21px;letter-spacing:-.03em}
+.tools-panel button,.tools-panel input,.tools-panel textarea{font:inherit;color:inherit;background:#ffffff0e;border:none;border-radius:15px;padding:12px;width:100%;min-width:0}
+.tools-panel button{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;min-height:48px;transition:transform .18s}
+.tools-panel .tools-title button{border-radius:50%;width:40px;height:40px;min-height:40px;padding:0}
+.tools-panel button:active{transform:scale(.97)}
+.tools-panel button:disabled{opacity:.5}
+.tools-panel .tools-main{background:linear-gradient(115deg,#dbcbff,#b9a2ff);color:#1b103a}
+.tools-panel .tools-flag{background:none;color:#ffaec9;font-size:14px}
+.tools-panel p{margin:0 0 4px;line-height:1.4;font-size:15px;color:#ddd5f7;overflow-wrap:anywhere}
+.tools-panel textarea{resize:none;min-height:92px}
+.tools-panel small{color:#ffd2e6}
+@keyframes open-tools{from{transform:translateY(60%);opacity:.2}}
+@media(prefers-reduced-motion:reduce){.tools-layer .tools-panel{animation:none}}

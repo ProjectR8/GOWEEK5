@@ -47,7 +47,7 @@ export function EventWheel<T extends Item>({
   onOpen: (id: string, card: HTMLElement) => void;
   /** Текущую карточку потянули вниз и отпустили — открыть список всех событий (card — из неё разворачивается страница). */
   onPull?: (card: HTMLElement | null) => void;
-  renderCard: (event: T, center:boolean) => ReactNode;
+  renderCard: (event: T, center:boolean, offset:number) => ReactNode;
   bookmark?: (event:T)=>ReactNode;
   /** Режим анкет: взмах центральной карточки вверх или вниз. */
   onSwipe?: (id: string, direction: 'up' | 'down') => void;
@@ -483,7 +483,7 @@ export function EventWheel<T extends Item>({
 
           if(bookmark) return <div key={slot} data-slot={slot} data-offset={offset}
             className="wheel-card" aria-hidden={offset!==0}>
-            {renderCard(item,offset===0)}
+            {renderCard(item,offset===0,offset)}
             <button type="button" className="orbit-open" aria-label={item.title}
               tabIndex={offset===0?0:-1} onClick={e=>pick(slot,item.id,e.currentTarget.parentElement!)}/>
             {offset===0&&bookmark(item)}
@@ -501,7 +501,7 @@ export function EventWheel<T extends Item>({
               aria-label={item.title}
               onClick={(event) => pick(slot, item.id, event.currentTarget)}
             >
-              {renderCard(item,offset===0)}
+              {renderCard(item,offset===0,offset)}
               <span className="wheel-shade" />
             </button>
           );

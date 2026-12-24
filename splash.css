@@ -5,28 +5,27 @@
  radial-gradient(ellipse 90% 44% at 4% 24%,#33187f96,transparent),
  radial-gradient(ellipse 79% 48% at 108% 59%,#652a618f,transparent),
  radial-gradient(ellipse 85% 47% at 30% 110%,#44318c66,transparent),#09061c}
-.entry-center{position:absolute;left:0;right:0;top:40%;margin-top:calc(var(--disc) * -.5);display:grid;justify-items:center;gap:0}
+.entry-center{position:absolute;left:0;right:0;top:53%;margin-top:calc(var(--disc) * -.5);display:grid;justify-items:center;gap:0}
 .entry-emblem{position:relative;width:var(--disc);height:var(--disc);display:grid;place-items:center}
 .entry-emblem:before{content:'';position:absolute;inset:0;background:radial-gradient(closest-side,#a688ff4f,transparent 95%);pointer-events:none}
-.entry-mark{position:relative;width:53%;aspect-ratio:1}
+.entry-mark{position:relative;width:70%;aspect-ratio:1}
 .entry-spin,.entry-spin canvas,.entry-spin img,.entry-orbit{position:absolute;inset:0;width:100%;height:100%;max-width:none;display:block}
 .entry-spin{animation:mark-in .98s cubic-bezier(.17,.88,.17,1) both}
 .entry-spin canvas[data-live]+img{display:none}
 .entry-spin img{animation:mark-backup .14s linear backwards}
 @keyframes mark-backup{0%,90%{opacity:0}}
 .entry-orbit{touch-action:none}
-.entry-center h1{display:grid;gap:3px;max-width:92vw;margin:calc(var(--disc)*-.078) 0 0;font-size:clamp(20px,5.75vw,26px);font-weight:500;line-height:1.23;letter-spacing:-.025em;color:#e4dcff;text-shadow:0 2px 14px #110923}
-.entry-center h1 span{animation:entry-rise .8s .26s cubic-bezier(.19,.85,.25,1) both}
-.entry-center h1 .entry-name{font-size:clamp(34px,10.8vw,52px);font-weight:760;letter-spacing:-.042em;background:linear-gradient(112deg,#eff6ff 4%,#dccaff 49%,#ffccbd 92%);background-clip:text;-webkit-background-clip:text;color:transparent;text-shadow:none;animation-delay:.45s;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.entry-center h1{max-width:92vw;position:absolute;bottom:calc(100% - var(--disc)*.045);margin:0;font-size:clamp(23px,6.6vw,32px);font-weight:600;line-height:1.22;letter-spacing:-.035em;color:#e8e2ff;text-shadow:0 2px 14px #110923}
+.entry-center h1 span{display:block;animation:entry-rise .8s .12s cubic-bezier(.19,.85,.25,1) both}
+.entry-plane{position:absolute;inset:0;pointer-events:none;will-change:transform,opacity}
+.entry-inscription{position:absolute;top:33%;left:48.6%;width:45%;height:17%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;animation:inscribe .64s .39s cubic-bezier(.19,.85,.25,1) both}
+.entry-name{flex:none;white-space:nowrap;line-height:1.1;font-size:calc(var(--disc)*.088);font-weight:650;letter-spacing:-.035em;color:#fff4ff;background:linear-gradient(112deg,#cebfff 2%,#fff 42%,#ffe4ef 88%,#ffcdb3);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1px 5px #472061aa)}
+@keyframes inscribe{from{opacity:0;transform:translate(-50%,-35%) scale(.78)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 .entry-bottom{position:absolute;left:24px;right:24px;bottom:calc(6dvh + env(safe-area-inset-bottom));display:grid;justify-items:center;gap:14px}
-.entry-sky {display:flex;align-items:center;gap:12px;height:24px;}
-.entry-sky i {width:11px;height:11px;background:#d9ceff;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);animation:twinkle 1.65s ease-in-out infinite;}
-.entry-sky i:nth-child(2){width:18px;height:18px;background:white;animation-delay:-1.38s;}
-.entry-sky i:nth-child(3){animation-delay:-1.11s;}
-@keyframes twinkle {0%,72%,100%{opacity:.42;transform:scale(.75)}35%{opacity:1;transform:scale(1.12)}}
+@media(max-height:600px){.entry{--disc:min(95vw,44dvh)}.entry-center h1{font-size:18px}}
 .entry-retry { min-height: 46px; padding: 0 26px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; background: rgba(255, 255, 255, .08); color: #fff; font-size: 15px; font-weight: 650; }
 .entry.has-error{--disc:min(83vw,37dvh,346px)}
-.entry.has-error .entry-center{top:29%}
+.entry.has-error .entry-center{top:45%}
 .entry.has-error .entry-bottom{bottom:0;padding:14px 0 calc(20px + env(safe-area-inset-bottom));max-height:34dvh;overflow:auto}
 .entry-bottom p{max-width:400px;margin:0;font-size:15px;overflow-wrap:anywhere}
 @keyframes mark-in{from{transform:scale(.48);opacity:0}45%{opacity:1}to{transform:scale(1);opacity:1}}

@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {ChevronRight,Footprints,UsersRound,MapPin,Check} from 'lucide-react';
 import {goGetWalkers,type ApiWalker} from './goApi';
-import {useEventMembers} from './EventAttendance';
+import {useEventMembers,type MemberStore} from './EventAttendance';
 
 type Face={uid:string;photoUrl?:string;name:string};
 function Faces({people}:{people:Face[]}) {
@@ -38,8 +38,9 @@ export function WalkPreview({city,paused,open}:{city?:string;paused:boolean;open
 
 type EventInfo={id:string;title:string;joined:boolean;participantCount:number;capacity:number;place:string;date:string;time:string};
 const dateFormat=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short'});
-export function OrbitInfo({item,today,center}:{item:EventInfo;today:string;center:boolean}){
-  const members=useEventMembers(center&&item.joined?item.id:undefined);
+export function OrbitInfo({item,today,store,near}:{item:EventInfo;today:string;store:MemberStore;near:boolean}){
+  // Mount the images while a card is still one swipe away.
+  const members=useEventMembers(store,near&&item.joined?item.id:undefined,item.participantCount);
   const label=item.date===today?'Сегодня':/^\d{4}-\d{2}-\d{2}$/.test(item.date)
     ?dateFormat.format(new Date(item.date+'T12:00:00')).replace('.',''):item.date;
   return <>

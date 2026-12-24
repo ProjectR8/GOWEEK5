@@ -1,3 +1,7 @@
+import {ShareDialog,type ShareItem} from './Actions';
+import {ShieldCheck} from 'lucide-react';
+import {Gallery,Photos} from './Gallery';
+import {goSetPhotoLike} from './goApi';
 import {EventEditor,EventPhoto,centered,frameStyle,type EditedEvent} from './EventEditor';
 import {goUpdateEvent,type CoverFrame} from './goApi';
 import { eventCover as coverForEvent } from './eventCover';
@@ -38,7 +42,7 @@ import { collapseEventsPage, expandEventsPage } from './sheetTransition';
 import PersonDeck, { type DeckSlide } from './PersonDeck';
 import { INTRO, play, success, tick, WAVE } from './haptics';
 import { flushSync } from 'react-dom';
-import { readStartParam, shareLink, type ShareKind } from './shareLinks';
+import { readStartParam, type ShareKind } from './shareLinks';
 import {
   goCreateEvent,
   goCreatePhotoPost,
@@ -158,6 +162,7 @@ type Person = {
   fresh?: boolean;
 };
 
+const Moderation=lazy(()=>import('./Moderation'));
 type EventItem = {
   frame?:CoverFrame|null;
   id: string;
@@ -1347,7 +1352,27 @@ export default function App() {
   const [matches, setMatches] = useState<ApiMatch[]>([]);
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [clubJoined, setClubJoined] = useState<string[]>([]);
-  const [viewPost, setViewPost] = useState<ApiPhotoPost | null>(null);
+  const [viewPost,setViewPost]=useState<{uid:string;id:string}|null>(null);
+  const [likeError,setLikeError]=useState('');
+  const pendingLikes=useRef(new Set<string>());
+  function openPhoto(uid:string,id:string){setLikeError('');setViewPost({uid,id});}
+  async function reactPhoto(post:ApiPhotoPost,liked:boolean){
+    if(!viewPost||!profile||pendingLikes.current.has(post.id))return;
+    const targetUid=viewPost.uid;
+    const update=(reaction:Pick<ApiPhotoPost,'liked'|'likeCount'>)=>{
+      const patch=(list:ApiPhotoPost[])=>list.map(p=>p.id===post.id?{...p,...reaction}:p);
+      if(targetUid===profile.uid)setPhotoPosts(patch);
+      setPersonPosts(old=>old.uid===targetUid?{...old,posts:patch(old.posts)}:old);
+    };
+    setLikeError('');pendingLikes.current.add(post.id);
+    update({liked,likeCount:Math.max(0,(post.likeCount||0)+(liked?1:-1))});
+    try{
+      update(await goSetPhotoLike({targetUid,postId:post.id,liked}));
+    }catch{
+      update({liked:post.liked,likeCount:post.likeCount});
+      setLikeError('Не удалось сохранить реакцию. Попробуй ещё раз.');
+    }finally{pendingLikes.current.delete(post.id);}
+  }
   const [kbOpen, setKbOpen] = useState(false);
   const [createStarted, setCreateStarted] = useState(false);
   const [eventsOpen, setEventsOpen] = useState<false|true|'joined'|'saved'>(false);
@@ -1381,6 +1406,10 @@ export default function App() {
   const [findOpen, setFindOpen] = useState(false);
   const findBackRef = useRef<(() => boolean) | null>(null);
   const [walkOpen, setWalkOpen] = useState(false);
+  const [sharing,setSharing]=useState<ShareItem|null>(null);
+  const [level,setLevel]=useState<GoData['moderationRole']>(null);
+  const [adminOpen,setAdminOpen]=useState(false);
+  const adminBack=useRef<null|(()=>boolean)>(null);
   const [brandMenu, setBrandMenu] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [primeScreen, setPrimeScreen] = useState<'' | 'page' | 'studio' | 'insights'>('');
@@ -1687,6 +1716,7 @@ export default function App() {
       const data = await goGetData();
       const publicPeople = data.people.map(toPerson);
 
+      setLevel(data.moderationRole);
       setProfile(data.profile);
 
       if (data.profile?.primeFilters && !filtersLoadedRef.current) {
@@ -2040,7 +2070,7 @@ export default function App() {
   const canGoBack = Boolean(
     confirm || matchPopup || chatsOpen || groupId || globalChatOpen || mapOpen || walkOpen || pickerOpen ||
     primeScreen || savedOpen || settingsOpen || detail || notificationsOpen ||
-    viewPost || eventsOpen || brandMenu || clubCreateOpen || findOpen ||
+    adminOpen || sharing || viewPost || eventsOpen || brandMenu || clubCreateOpen || findOpen ||
     (profileEditing && profile) || tab !== 'home'
   );
 
@@ -2053,6 +2083,11 @@ export default function App() {
   const closePerson = () => setDetail(current=>current?.type==='person' && current.fromEvent
     ? {type:'event',id:current.fromEvent,members:true}:null);
   const goBack = () => {
+    const tools=document.querySelector<HTMLDialogElement>('.tools-layer[open]');
+    if(tools){tools.dispatchEvent(new Event('cancel',{cancelable:true}));return;}
+    if(sharing){setSharing(null);return;}
+    if(adminOpen){if(!adminBack.current?.())setAdminOpen(false);return;}
+    if(viewPost){setViewPost(null);return;}
     if(editingEvent){if(!coverBusy)setEditingEvent(null);return;}
     if (matchPopup) {
       setMatchPopup(null);
@@ -2099,8 +2134,6 @@ export default function App() {
       setSavedOpen(false);
     } else if (notificationsOpen) {
       setNotificationsOpen(false);
-    } else if (viewPost) {
-      setViewPost(null);
     } else if (eventsOpen) {
       setEventsOpen(false);
     } else if (detail) {
@@ -2901,7 +2934,7 @@ export default function App() {
     setPhotoBusy(true);
 
     try {
-      const blob = await prepareImage(file);
+      const blob = await prepareImage(file,1920);
 
       const imageRef = storageRef(
         storage,
@@ -3035,10 +3068,7 @@ export default function App() {
     if (known) {
       goGetPosts({ targetUid: uid })
         .then((result) => {
-          setPersonPosts({
-            uid,
-            posts: result.posts || [],
-          });
+          setPersonPosts(old=>old.uid===uid?{uid,posts:result.posts||[]}:old);
         })
         .catch(() => undefined);
 
@@ -3053,10 +3083,7 @@ export default function App() {
           [uid]: toPerson(result.profile),
         }));
 
-        setPersonPosts({
-          uid,
-          posts: result.posts || [],
-        });
+        setPersonPosts(old=>old.uid===uid?{uid,posts:result.posts||[]}:old);
       })
       .catch(() => {
         setDetail((current) =>
@@ -3172,6 +3199,9 @@ export default function App() {
       remotePeople[detail.uid]
     : undefined;
 
+  const ownGallery=viewPost?.uid===profile?.uid;
+  const galleryPosts=ownGallery?photoPosts:personPosts.posts;
+  const galleryAuthor=ownGallery?profile:detailPerson;
   const detailEvent = detail?.type === 'event'
     ? events.find((event) => event.id === detail.id)
     : undefined;
@@ -3186,7 +3216,7 @@ export default function App() {
       )
     : [];
 
-  const eventMembers = useEventMembers(
+  const eventMembers = useEventMembers(previews,
     detailEvent?.joined && !joining.has(detailEvent.id) ? detailEvent.id : undefined
   );
   const bookmarks=useEventBookmarks(profile?.uid);
@@ -3249,7 +3279,7 @@ export default function App() {
   const swipeEnabled =
     !confirm && !matchPopup && !chatsOpen && !groupId && !globalChatOpen && !mapOpen && !walkOpen &&
     !pickerOpen && !primeScreen && !savedOpen && !settingsOpen && !detail &&
-    !notificationsOpen && !viewPost && !eventsOpen && !brandMenu && !findOpen &&
+    !notificationsOpen && !viewPost && !eventsOpen && !adminOpen && !sharing && !brandMenu && !findOpen &&
     !createStarted && !profileEditing && !clubCreateOpen && !kbOpen;
 
   useTabSwipe<Tab>({
@@ -3267,7 +3297,8 @@ export default function App() {
   });
 
   // Открытие по ссылке-приглашению (start_param): событие, клуб или профиль.
-  const deepLinkRef = useRef(readStartParam());
+  const [initialLink]=useState(readStartParam);
+  const deepLinkRef = useRef(initialLink);
   const deepOpenRef = useRef<{
     event: (id: string) => boolean;
     club: (id: string) => boolean;
@@ -3328,11 +3359,9 @@ export default function App() {
     ? events.find((event) => event.id === confirm.id)
     : undefined;
 
-  const share = async (kind: ShareKind, id: string, text: string) => {
-    const result = await shareLink(kind, id, text);
-
-    if (result === 'unset') setNotice('Ссылка для приглашений пока не настроена', 'error');
-    else if (result === 'copied') setNotice('Ссылка скопирована');
+  const share = (kind: ShareKind, id: string, text: string) => {
+    const owner=kind==='user'?id:kind==='club'?detailClub?.ownerUid:detailEvent?.createdBy;
+    setSharing({kind,id,text,reportable:!!owner&&owner!==profile?.uid});
   };
 
   const shareEvent = (event: EventItem) =>
@@ -3402,10 +3431,16 @@ export default function App() {
         </div>
       </header>
 
+      {sharing&&<ShareDialog item={sharing} close={()=>setSharing(null)}/>}
+      {level&&adminOpen&&<Suspense fallback={<Subpage title="Модерация" onClose={()=>setAdminOpen(false)}>Загрузка…</Subpage>}>
+        <Moderation level={level} back={adminBack} close={()=>{setAdminOpen(false);setBrandMenu(true);}}
+          revoked={()=>{setLevel(null);setAdminOpen(false);setNotice('Доступ к панели закрыт','error');}}/>
+      </Suspense>}
       {brandMenu && (
         <Subpage title="GO.WEEK" variant="brand-page" onClose={() => setBrandMenu(false)}>
           <div className="go-emblem"><LogoMark size={62}/></div>
           <div className="go-links">
+            {level&&<button onClick={()=>{setBrandMenu(false);setAdminOpen(true);}}><ShieldCheck size={17}/>Модерация</button>}
             <button onClick={() => { setBrandMenu(false); changeTab('home'); }}>
               <Compass size={17} />
               Главная
@@ -3421,17 +3456,17 @@ export default function App() {
 
             <button onClick={() => openAppLink(APP_LINKS.ads)}>
               <Megaphone size={17} />
-              Купить рекламу
+              Реклама · @nonprada
             </button>
 
             <button onClick={() => openAppLink(APP_LINKS.channel)}>
               <Send size={17} />
-              Наш канал
+              Канал · @go_week
             </button>
 
             <button onClick={() => openAppLink(APP_LINKS.admin)}>
               <Headset size={17} />
-              Связь с админом
+              Поддержка · @nonprada
             </button>
           </div>
         </Subpage>
@@ -3482,11 +3517,11 @@ export default function App() {
                     setNotice(!persisted?'Изменено только до выхода':saved?'Убрано из сохранённых':'Сохранено в меню GO.WEEK');
                   }}><Bookmark size={23} fill={saved?'currentColor':'none'}/></button>;
               }}
-              renderCard={(event,center) => (
+              renderCard={(event,_center,offset) => (
                 <>
                   <CoverArt frame={event.frame} url={coverForEvent(event)} category={event.category} icon />
                   {event.kind==='drop' && <KindBadge kind={event.kind}/>}
-                  <OrbitInfo item={event} today={todayStr()} center={center}/>
+                  <OrbitInfo item={event} today={todayStr()} store={previews} near={Math.abs(offset)<=1&&!joining.has(event.id)}/>
                 </>
               )}
             />
@@ -4055,6 +4090,7 @@ export default function App() {
                     label={inClub(club.id) ? 'Выйти из сообщества' : 'Вступить'}
                     size="sm"
                     className={inClub(club.id) ? 'is-on' : ''}
+                    aria-pressed={inClub(club.id)}
                     onClick={(event) => {
                       event.stopPropagation();
                       void toggleClub(club.id);
@@ -4191,7 +4227,7 @@ export default function App() {
                     <span>{plural(events.filter((event) => event.joined).length, ['Событие', 'События', 'Событий'])}</span>
                   </button>
 
-                  <button type="button" onClick={()=>photoPosts[0]?setViewPost(photoPosts[0]):postInputRef.current?.click()}>
+                  <button type="button" onClick={()=>photoPosts[0]?openPhoto(profile.uid,photoPosts[0].id):postInputRef.current?.click()}>
                     <b>{photoPosts.length}</b>
                     <span>Фото</span>
                   </button>
@@ -4236,22 +4272,7 @@ export default function App() {
                 </div>
 
                 {photoPosts.length > 0 ? (
-                  <div className="ig-grid">
-                    {photoPosts.map((post) => (
-                      <button
-                        className="ig-tile"
-                        key={post.id}
-                        onClick={() => setViewPost(post)}
-                      >
-                        <img
-                          src={post.photoUrl}
-                          alt={post.caption || 'Публикация'}
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      </button>
-                    ))}
-                  </div>
+                  <Photos posts={photoPosts} open={id=>openPhoto(profile.uid,id)}/>
                 ) : (
                   <button
                     className="pf-empty"
@@ -5057,13 +5078,7 @@ export default function App() {
                   content: (
                     <>
                       <span className="pc-kicker">Публикации</span>
-                      <div className="ig-grid">
-                        {posts.map((post) => (
-                          <div className="ig-tile" key={post.id}>
-                            <img src={post.photoUrl} alt={post.caption || 'Публикация'} loading="lazy" draggable={false} />
-                          </div>
-                        ))}
-                      </div>
+                      <Photos posts={posts} open={id=>openPhoto(detailPerson.uid,id)}/>
                     </>
                   ),
                 });
@@ -5231,49 +5246,9 @@ export default function App() {
         </section>
       )}
 
-      {viewPost && (
-        <div
-          className="detail-backdrop photo-page"
-          onClick={() => setViewPost(null)}
-        >
-          <section
-            className="ig-viewer"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              className="detail-close"
-              onClick={() => setViewPost(null)}
-              aria-label="Закрыть"
-            >
-              <X size={20} />
-            </button>
-
-            <img
-              src={viewPost.photoUrl}
-              alt={viewPost.caption || ''}
-            />
-
-            <div className="ig-viewer-bar">
-              <span>
-                {viewPost.createdAt
-                  ? new Date(viewPost.createdAt).toLocaleDateString(
-                      'ru-RU',
-                      {
-                        day: 'numeric',
-                        month: 'long',
-                      }
-                    )
-                  : ''}
-              </span>
-
-              <button onClick={() => void deletePost(viewPost)}>
-                <Trash2 size={17} />
-                Удалить
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
+      {viewPost && galleryAuthor && galleryPosts.length>0 &&
+        <Gallery id={viewPost.id} posts={galleryPosts} author={galleryAuthor} error={likeError}
+          like={reactPhoto} close={()=>setViewPost(null)} remove={viewPost.uid===profile?.uid?deletePost:undefined}/>}
 
       {tab === 'communities' && clubCreateOpen && (
         <Subpage title="Новое сообщество" onClose={() => setClubCreateOpen(false)}>

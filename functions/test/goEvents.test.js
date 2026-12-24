@@ -488,3 +488,21 @@ test("организатор меняет событие без потери г�
   await edit({previousCover:coverUrl,coverUrl:""});
   assert.equal(ev(eventId).frame,null);
 });
+
+test("фото: повтор лайка, параллельные реакции, приватность и снятие",async()=>{
+  const {fake,fails}=setup();
+  const {photoLikes,photoView}=require('../photoLikes');
+  const key='profiles/tg_org/posts/p1';
+  fake.docs.set(key,{photoUrl:'url'});
+  const handler=photoLikes({db:fake.db,requireUser:r=>r.uid,targetUidOf:()=>'tg_org',ageGroup:n=>n<18,HttpsError});
+  const like=(uid,liked=true)=>handler({uid,data:{postId:'p1',liked}});
+  await Promise.all([like('tg_b'),like('tg_c')]);
+  assert.equal((await like('tg_b')).likeCount,2);
+  const post=photoView({id:'p1',data:()=>fake.docs.get(key)},'tg_b');
+  assert.equal(post.liked,true);
+  assert.equal(post.likedBy,undefined);
+  await fails(like('tg_adult'),'permission-denied');
+  assert.equal((await like('tg_b',false)).likeCount,1);
+  fake.docs.delete(key);
+  await fails(like('tg_c'),'permission-denied');
+});
