@@ -40,7 +40,7 @@ import { collapseEventPage, expandEventPage } from './eventTransition';
 import { collapsePersonPage, expandPersonPage, recentTapOrigin } from './personTransition';
 import { collapseEventsPage, expandEventsPage } from './sheetTransition';
 import PersonDeck, { type DeckSlide } from './PersonDeck';
-import { INTRO, play, success, tick, WAVE } from './haptics';
+import { success, tick } from './haptics';
 import { flushSync } from 'react-dom';
 import { readStartParam, type ShareKind } from './shareLinks';
 import {
@@ -94,6 +94,7 @@ import {
 import GroupScreen from './GroupScreen';
 import ChatsScreen from './ChatsScreen';
 import EventTabs from './EventTabs';
+const Welcome = lazy(() => import('./Welcome'));
 const MapScreen = lazy(() => import('./MapScreen'));
 const FindScreen = lazy(() => import('./find/FindScreen'));
 const WalkScreen = lazy(() => import('./WalkScreen'));
@@ -1152,22 +1153,6 @@ function EventArt({ category, icon }: { category: string; icon?: boolean }) {
   );
 }
 
-function AvatarStack({ count }: { count: number }) {
-  const shown = Math.min(3, count);
-
-  return (
-    <span className="avatar-stack" aria-hidden="true">
-      {Array.from({ length: shown }, (_, i) => (
-        <i key={i} className={`as as-${i}`}>
-          <UserRound size={13} />
-        </i>
-      ))}
-
-      {count > 3 && <b>+{count - 3}</b>}
-    </span>
-  );
-}
-
 function withJoin(event: EventItem, joined: boolean, count: number): EventItem {
   const safe = Math.max(0, count);
 
@@ -1227,56 +1212,6 @@ function ConfirmDialog({
   );
 }
 
-function Intro({ onDone }: { onDone: () => void }) {
-  useEffect(() => play(INTRO), []);
-
-  return (
-    <div className="intro">
-      <div className="intro-bg" />
-
-      <svg className="intro-star" viewBox="0 0 120 120" aria-hidden="true">
-        <defs>
-          <linearGradient id="star-g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#fff" stopOpacity=".55" />
-            <stop offset="1" stopColor="#8b5cf6" stopOpacity=".15" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M60 8l14 32 35 4-26 24 7 34-30-17-30 17 7-34L11 44l35-4z"
-          fill="url(#star-g)"
-          stroke="rgba(255,255,255,.5)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-      </svg>
-
-      <div className="intro-content">
-        <span className="intro-emblem">
-          <LogoMark glow size={84} className="intro-logo" />
-        </span>
-
-        <h1>
-          События<br />и компания<br />рядом с тобой
-        </h1>
-
-        <p>Находи, куда пойти и с кем.</p>
-
-        <AvatarStack count={3} />
-      </div>
-
-      <button
-        className="intro-cta"
-        onClick={() => {
-          play(WAVE);
-          onDone();
-        }}
-      >
-        Присоединиться к GO
-      </button>
-    </div>
-  );
-}
-
 export default function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [swipeLock, setSwipeLock] = useState(false);
@@ -1320,13 +1255,9 @@ export default function App() {
   const [matchPopup, setMatchPopup] = useState<string | null>(null);
   const [wheelNonce, setWheelNonce] = useState(0);
   const [centerUid, setCenterUid] = useState('');
-  const [introSeen, setIntroSeen] = useState(() => {
-    try {
-      return localStorage.getItem('go_intro_seen') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [postponed,setPostponed]=useState(false);
+  const welcomeBack=useRef<(()=>void)|null>(null);
+  const registering=initialLoaded && authStatus==='signed-in' && !profile && !postponed;
   const [confirm, setConfirm] = useState<{
     kind: 'leave' | 'delete';
     id: string;
@@ -1775,6 +1706,7 @@ export default function App() {
       } else {
         setProfileEditing(true);
       }
+      return Boolean(data.profile);
     } catch (error) {
       console.error('GO data loading error:', error);
 
@@ -2068,7 +2000,7 @@ export default function App() {
 
   // Единый «назад»: кнопка Telegram и свайпы вызывают одну и ту же функцию.
   const canGoBack = Boolean(
-    confirm || matchPopup || chatsOpen || groupId || globalChatOpen || mapOpen || walkOpen || pickerOpen ||
+    (registering && greeted) || confirm || matchPopup || chatsOpen || groupId || globalChatOpen || mapOpen || walkOpen || pickerOpen ||
     primeScreen || savedOpen || settingsOpen || detail || notificationsOpen ||
     adminOpen || sharing || viewPost || eventsOpen || brandMenu || clubCreateOpen || findOpen ||
     (profileEditing && profile) || tab !== 'home'
@@ -2083,6 +2015,7 @@ export default function App() {
   const closePerson = () => setDetail(current=>current?.type==='person' && current.fromEvent
     ? {type:'event',id:current.fromEvent,members:true}:null);
   const goBack = () => {
+    if(registering){welcomeBack.current?.();return;}
     const tools=document.querySelector<HTMLDialogElement>('.tools-layer[open]');
     if(tools){tools.dispatchEvent(new Event('cancel',{cancelable:true}));return;}
     if(sharing){setSharing(null);return;}
@@ -3280,7 +3213,7 @@ export default function App() {
     !confirm && !matchPopup && !chatsOpen && !groupId && !globalChatOpen && !mapOpen && !walkOpen &&
     !pickerOpen && !primeScreen && !savedOpen && !settingsOpen && !detail &&
     !notificationsOpen && !viewPost && !eventsOpen && !adminOpen && !sharing && !brandMenu && !findOpen &&
-    !createStarted && !profileEditing && !clubCreateOpen && !kbOpen;
+    !registering && !createStarted && !profileEditing && !clubCreateOpen && !kbOpen;
 
   useTabSwipe<Tab>({
     order: TAB_ORDER,
@@ -3321,7 +3254,7 @@ export default function App() {
 
   useEffect(() => {
     const link = deepLinkRef.current;
-    if (!link || authStatus !== 'signed-in' || dataLoading || !profile || !introSeen) return;
+    if (!link || authStatus !== 'signed-in' || dataLoading || !profile) return;
 
     deepLinkRef.current = null;
     const open = deepOpenRef.current;
@@ -3332,27 +3265,25 @@ export default function App() {
     } else if (!open[link.kind](link.id)) {
       setNotice(link.kind === 'event' ? 'Событие не найдено или уже завершено' : 'Клуб не найден', 'error');
     }
-  }, [authStatus, dataLoading, profile, introSeen, setNotice]);
+  }, [authStatus, dataLoading, profile, setNotice]);
 
   // Keep the splash mounted while the first screen paints underneath it.
   const splash = showSplash && <Splash key="launch" error={bootError}
     ready={initialLoaded} onRetry={retryBoot} onDone={()=>setGreeted(true)}/>;
-  if (showSplash && (!initialLoaded || !introSeen || bootError)) return <>{splash}</>;
+  if (showSplash && (!initialLoaded || bootError)) return <>{splash}</>;
 
-  if (!introSeen && authStatus === 'signed-in') {
-    return (
-      <Intro
-        onDone={() => {
-          try {
-            localStorage.setItem('go_intro_seen', '1');
-          } catch {
-            // хранилище недоступно — покажем заставку снова в следующий раз
-          }
-
-          setIntroSeen(true);
-        }}
-      />
-    );
+  if (registering) {
+    return <>{splash}
+      <Suspense fallback={<div className="entry-space" role="status" aria-label="Загружаем анкету"/>}>
+        <div inert={showSplash}>
+          <Welcome back={welcomeBack} cities={CITIES}
+            name={window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name || ''}
+            postpone={()=>setPostponed(true)}
+            save={goSaveProfile}
+            reload={refreshData}/>
+        </div>
+      </Suspense>
+    </>;
   }
 
   const confirmEvent = confirm
@@ -3485,7 +3416,7 @@ export default function App() {
             {authStatus === 'signed-in' && !dataLoading && !profile && (
               <button
                 className="onboard-card"
-                onClick={() => changeTab('profile')}
+                onClick={() => setPostponed(false)}
               >
                 <span className="onboard-icon">
                   <UserRound size={20} />
