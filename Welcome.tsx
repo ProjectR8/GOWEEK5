@@ -1,3 +1,4 @@
+import {WinterDecor} from './Winter';
 import {useEffect, useLayoutEffect, useRef, useState, type RefObject} from 'react';
 import {ArrowRight, Cake, Check, ChevronLeft, Compass, Drama, Dumbbell, Film, Footprints,
   Gamepad2, Headphones, MapPin, MessageCircle, Music2, Palette, Plus, Search, UserRound, X} from 'lucide-react';
@@ -265,6 +266,7 @@ export default function Welcome({name:initialName,cities,back,postpone,save,relo
     <div className="welcome-scroll">
       <div ref={stage} className="welcome-stage">
         <Sky/>
+        <WinterDecor scene="indoor"/>
         {step!==3?<Sculpture step={step}/>:<Pass {...profile}/>}
       </div>
       <div className="welcome-page" key={step} ref={page}>

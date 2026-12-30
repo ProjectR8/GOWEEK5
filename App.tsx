@@ -1,3 +1,6 @@
+import {Camera} from 'lucide-react';
+import {WinterDecor, WinterIntro, WinterLights, WinterBanner, WinterSettings, useWinter} from './Winter';
+import {HomeDays, datesForPeriod, type HomePeriod} from './Orbit';
 import {ShareDialog,type ShareItem} from './Actions';
 import {ShieldCheck} from 'lucide-react';
 import {Gallery,Photos} from './Gallery';
@@ -1213,6 +1216,10 @@ function ConfirmDialog({
 }
 
 export default function App() {
+  const {enabled:winter}=useWinter();
+  const [introDone,setIntroDone]=useState(false);
+  const [period,setPeriod]=useState<HomePeriod>('all');
+  const [profileTab,setProfileTab]=useState<'plans'|'saved'|'photos'>('plans');
   const [tab, setTab] = useState<Tab>('home');
   const [swipeLock, setSwipeLock] = useState(false);
   const [tabDir, setTabDir] = useState<'left' | 'right' | ''>('');
@@ -1999,8 +2006,9 @@ export default function App() {
   });
 
   // Единый «назад»: кнопка Telegram и свайпы вызывают одну и ту же функцию.
+  const showIntro = winter && registering && !introDone;
   const canGoBack = Boolean(
-    (registering && greeted) || confirm || matchPopup || chatsOpen || groupId || globalChatOpen || mapOpen || walkOpen || pickerOpen ||
+    (registering && greeted && !showIntro) || confirm || matchPopup || chatsOpen || groupId || globalChatOpen || mapOpen || walkOpen || pickerOpen ||
     primeScreen || savedOpen || settingsOpen || detail || notificationsOpen ||
     adminOpen || sharing || viewPost || eventsOpen || brandMenu || clubCreateOpen || findOpen ||
     (profileEditing && profile) || tab !== 'home'
@@ -2253,6 +2261,10 @@ export default function App() {
       return;
     }
 
+    if (!profile) {
+      setPostponed(false);
+      return;
+    }
     if (
       item.joined ||
       joinBusy.current.has(eventId) ||
@@ -3156,7 +3168,10 @@ export default function App() {
   const [orbitCenter,setOrbitCenter]=useState('');
   const tone=Array.from(orbitCenter).reduce((n,c)=>n+c.charCodeAt(0),0)%5;
   const listedEvents=eventsOpen==='saved'?events.filter(e=>bookmarks.ids.includes(e.id)).map(e=>({...e,forYou:false})):eventsOpen==='joined' ? events.filter(e=>e.joined).map(e=>({...e,forYou:false})) : filteredEvents;
-  const wheelEvents = filteredEvents.slice(0, 10);
+  const days = datesForPeriod(period,todayStr());
+  const wheelEvents = (days ? upcomingEvents.filter(event=>days.includes(event.date)) : upcomingEvents).slice(0,10);
+  const myEvents = profileTab==='plans' ? upcomingEvents.filter(event=>event.joined)
+    : events.filter(event=>bookmarks.ids.includes(event.id));
 
   const detailMatch = detailPerson
     ? scorePerson(profile, detailPerson)
@@ -3272,6 +3287,11 @@ export default function App() {
     ready={initialLoaded} onRetry={retryBoot} onDone={()=>setGreeted(true)}/>;
   if (showSplash && (!initialLoaded || bootError)) return <>{splash}</>;
 
+  if (authStatus==='not-in-telegram') return <WinterIntro/>;
+  if (showIntro) return <>{splash}{!showSplash&&<WinterIntro
+    browse={()=>{setIntroDone(true);setPostponed(true);}}
+    register={()=>setIntroDone(true)}/>}</>;
+
   if (registering) {
     return <>{splash}
       <Suspense fallback={<div className="entry-space" role="status" aria-label="Загружаем анкету"/>}>
@@ -3319,8 +3339,9 @@ export default function App() {
   return (
     <>{splash}
     <div inert={showSplash} onPointerDownCapture={lightAtTouch} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
-      <AuroraBackground tab={tab} />
-      {tab==='home'&&<div className="orbit-sky" aria-hidden><div key={tone} data-tone={tone}/></div>}
+      {winter ? <div className="winter-sky" aria-hidden="true"/> : <AuroraBackground tab={tab} />}
+      {!showSplash && <WinterDecor scene={tab==='home'?'home':'indoor'} paused={canGoBack||kbOpen}/>}
+      {!winter&&tab==='home'&&<div className="orbit-sky" aria-hidden><div key={tone} data-tone={tone}/></div>}
       <header className="topbar">
         <button
           className="brand"
@@ -3331,6 +3352,10 @@ export default function App() {
           <LogoMark size={42} className="brand-logo" />
         </button>
 
+        {tab==='home' && authStatus==='signed-in' && profile && (
+          <WalkPreview key={profile.uid} city={profile.city} paused={canGoBack} open={openWalk}/>
+        )}
+        {tab==='profile'&&<strong className="profile-title">Профиль</strong>}
         <div className="top-actions">
           {tab === 'people' && (
             <GlassIconButton
@@ -3431,9 +3456,10 @@ export default function App() {
               </button>
             )}
 
-            {authStatus==='signed-in' && profile && <WalkPreview key={profile.uid} city={profile.city} paused={walkOpen} open={openWalk}/>}
+            <HomeDays period={period} change={setPeriod}/>
             <EventWheel
-              key={eventFilter}
+              key={period}
+              memory={'home-'+period}
               events={wheelEvents}
               onCenter={setOrbitCenter}
               onOpen={openEventFromWheel}
@@ -3448,10 +3474,13 @@ export default function App() {
                     setNotice(!persisted?'Изменено только до выхода':saved?'Убрано из сохранённых':'Сохранено в меню GO.WEEK');
                   }}><Bookmark size={23} fill={saved?'currentColor':'none'}/></button>;
               }}
-              renderCard={(event,_center,offset) => (
+              renderCard={(event,center,offset) => (
                 <>
                   <CoverArt frame={event.frame} url={coverForEvent(event)} category={event.category} icon />
                   {event.kind==='drop' && <KindBadge kind={event.kind}/>}
+                  {center && profile && !event.joined && event.kind!=='drop' && event.participantCount<event.capacity &&
+                    <button className="orbit-join" type="button" disabled={joining.has(event.id)}
+                      aria-label={'Я иду · '+event.title} onClick={()=>void joinEvent(event.id)}>Я иду</button>}
                   <OrbitInfo item={event} today={todayStr()} store={previews} near={Math.abs(offset)<=1&&!joining.has(event.id)}/>
                 </>
               )}
@@ -3459,15 +3488,18 @@ export default function App() {
 
             {/* когда колеса нет (событий нет), список всё равно доступен кнопкой */}
             {wheelEvents.length === 0 && (
-              <div className="wheel-all">
-                <button className="text-button" onClick={() => setEventsOpen(true)}>
-                  <CalendarDays size={15} />
-                  Все события
-                </button>
+              <div className="wheel-all winter-empty">
+                <CalendarDays size={34} aria-hidden="true"/>
+                <b>{dataLoading?'Ищем встречи…':days?'На эти даты встреч пока нет':'Здесь пока нет встреч'}</b>
+                {!dataLoading && (days ?
+                  <button type="button" onClick={()=>setPeriod('all')}>Показать все даты</button> :
+                  <button type="button" onClick={()=>profile?startCreate():setPostponed(false)}>Создать встречу</button>)}
+                {events.length>0&&<button type="button" onClick={()=>setEventsOpen(true)}>Список встреч</button>}
               </div>
             )}
 
-            <div className="home-quick">
+            <div className="home-quick" data-paused={canGoBack||showSplash||undefined}>
+              <WinterLights/>
               <button
                 className="quick-tile quick-walk"
                 onClick={openWalk}
@@ -4074,9 +4106,12 @@ export default function App() {
                   {profile.prime?.banner ? (
                     <ProfileBanner banner={profile.prime.banner} decor={profile.prime.decor} />
                   ) : (
+                    winter ? <WinterBanner paused={Boolean(primeScreen||settingsOpen||detail||chatsOpen||eventsOpen||viewPost||kbOpen)}/> :
                     <div className={`pf-cover-default${profile.prime?.active ? ' themed' : ''}`} aria-hidden="true" />
                   )}
 
+                  <GlassIconButton label="Изменить баннер" size="sm" className="pf-camera"
+                    onClick={()=>setPrimeScreen('studio')}><Camera size={18}/></GlassIconButton>
                   <GlassIconButton
                     label="Поделиться профилем"
                     size="sm"
@@ -4125,7 +4160,7 @@ export default function App() {
                   </div>
 
                   <h1 className="pf-name">
-                    <ProfileNameLine name={profile.name} age={profile.age} prime={profile.prime} onHint={(text) => setNotice(text)} />
+                    <ProfileNameLine onPrime={()=>setPrimeScreen('page')} name={profile.name} age={profile.age} prime={profile.prime} onHint={(text) => setNotice(text)} />
                   </h1>
 
                   {(profile.username || profile.city) && (
@@ -4164,16 +4199,21 @@ export default function App() {
                   </button>
                 </div>
 
-                <button
-                  className="pf-prime"
-                  onClick={() => setPrimeScreen('page')}
-                >
-                  <PrimeMark size={16} />
-                  <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
-                </button>
-
-                {authStatus === 'signed-in' && <PassportCard />}
-
+                <div className="profile-tabs" role="group" aria-label="В профиле">
+                  {([['plans','Планы'],['saved','Сохранённые'],['photos','Фото']] as const).map(([id,title])=>
+                    <button type="button" key={id} aria-pressed={profileTab===id} onClick={()=>setProfileTab(id)}>{title}</button>)}
+                </div>
+                {profileTab!=='photos' ? <div className="profile-events">
+                  {myEvents.map(event=><button type="button" key={event.id} onClick={()=>openEvent(event.id)}>
+                    <span className="ep2-cover"><CoverArt frame={event.frame} url={coverForEvent(event)} category={event.category} icon /></span>
+                    <span><small>{event.date===todayStr()?'Сегодня':displayDate(event.date)}, {event.time}</small><b>{event.title}</b><small>{event.place}</small></span>
+                    {event.joined?<Check size={18} aria-label="Ты участвуешь"/>:<ChevronRight size={17}/>}
+                  </button>)}
+                  {!myEvents.length && <div>
+                    <p>{profileTab==='plans'?'Здесь будут встречи, на которые ты запишешься.':'Нажми на закладку у встречи, чтобы сохранить её на этом устройстве.'}</p>
+                    <button type="button" onClick={()=>changeTab('home')}>Найти встречу</button>
+                  </div>}
+                </div> : <>
                 <div className="pf-posts-head">
                   <b>Публикации</b>
 
@@ -4213,6 +4253,17 @@ export default function App() {
                     Добавить первое фото
                   </button>
                 )}
+                </>}
+                <button
+                  className="pf-prime"
+                  onClick={() => setPrimeScreen('page')}
+                >
+                  <PrimeMark size={16} />
+                  <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
+                </button>
+
+                {authStatus === 'signed-in' && <PassportCard />}
+
               </>
             ) : (
               <>
@@ -4594,6 +4645,8 @@ export default function App() {
             slides={[
               {id:'cover', label:'Событие', className:'meeting-poster', content:(
                 <div className="ep-cover">
+                  {/каток|катк[аеу]|коньк|снег|зим|ёлк|новогод|лыж|сноуборд|ледян/iu.test(detailEvent.title) &&
+                    <WinterDecor scene="detail" paused={!!sharing||!!primeScreen||!!confirm}/>}
                   {detailEvent.coverUrl && detailEvent.frame ? <>
                     <img className="frame-backdrop" alt="" src={detailEvent.coverUrl}/>
                     <div className="frame-portrait"><CoverArt frame={detailEvent.frame} url={detailEvent.coverUrl} category={detailEvent.category} icon /></div>
@@ -4626,7 +4679,7 @@ export default function App() {
                   )}
                   {eventMembers.map(member=><button type="button" className="guest-row" key={member.uid} onClick={e=>openPerson(member.uid,e.currentTarget)}>
                     <span>{member.photoUrl?<img alt="" loading="lazy" src={member.photoUrl}/>:member.name.slice(0,1)}</span>
-                    <b>{member.name}</b>
+                    <b>{member.name} <PrimeBadge prime={member.prime} compact/></b>
                     {member.role==='organizer' && <small>Организатор</small>}<ChevronRight size={16}/>
                   </button>)}
                 </div>
@@ -4890,7 +4943,7 @@ export default function App() {
               />
             </div>
           ) : (
-            <div className="fs-banner-bg fs-banner-default pc-sky" aria-hidden="true" />
+            <div className="fs-banner-bg fs-banner-default pc-sky" aria-hidden="true"><WinterBanner paused/></div>
           )}
 
           <PersonDeck
@@ -5261,6 +5314,7 @@ export default function App() {
             <div><b>{profile.name}</b><small>{profile.city}</small></div>
           </div>
               <div className="settings-list">
+                <WinterSettings/>
                 <button
                   onClick={() => {
                     setSettingsOpen(false);

@@ -7,7 +7,10 @@ import './touchGuard.css';
 import './final.css';
 import './liquid.css';
 import './orbit.css';
+import { WinterMode } from './Winter';
+import '@fontsource-variable/golos-text';
+import './winter.css';
 import { installTouchGuard } from './touchGuard';
 
 installTouchGuard();
-ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><WinterMode><App /></WinterMode></React.StrictMode>);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useWinter, snowCovers, WinterBanner } from './Winter';
 import { Check, ChevronLeft, Lock, Trash2, Upload } from 'lucide-react';
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import { storage } from './firebase';
@@ -50,6 +51,28 @@ function baseOf(state: ApiPrimeState) {
     bannerType: (view.banner ? view.banner.type : 'none') as Draft['bannerType'],
     bannerPreset: view.banner ? view.banner.preset : '',
   };
+}
+
+// The built-in winter covers use the same permission, size and upload path as a custom banner.
+// Preview the local file directly. Only encode it after the owner chooses Save.
+async function winterCover(src: string) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  const {width,height,targetBytes} = BANNER_SPEC;
+  canvas.width = width;
+  canvas.height = height;
+  const scale = Math.max(width/img.naturalWidth,height/img.naturalHeight);
+  const w = img.naturalWidth*scale, h = img.naturalHeight*scale;
+  const ctx=canvas.getContext('2d');
+  if (!ctx) throw new Error('Не удалось подготовить баннер');
+  ctx.drawImage(img,(width-w)/2,(height-h)/2,w,h);
+  for (const q of [.94,.85,.75]) {
+    const blob = await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',q));
+    if (blob && blob.size <= targetBytes) return blob;
+  }
+  throw new Error('Не удалось сжать баннер');
 }
 
 // ---------- кадрирование баннера ----------
@@ -310,6 +333,8 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
     };
   }, [load]);
 
+  const {enabled:winter}=useWinter();
+  const selectedWinter = draft?.bannerType==='custom' && snowCovers.find(cover=>cover.src===draft.customPreview);
   const active = state?.tier === 'prime';
   const isFounder = Boolean(state && state.founder.number > 0);
 
@@ -397,7 +422,7 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
       (draft.frame !== style.frame && locked('frames', draft.frame)) ||
       (draft.decor !== style.decor && locked('decor', draft.decor)) ||
       (draft.bannerType === 'preset' && locked('banners', draft.bannerPreset)) ||
-      Boolean(draft.customBlob);
+      Boolean(draft.customBlob || selectedWinter);
 
     if (needsPrime && !active) {
       setShowHint('Оформление можно примерить, а сохранить — в GO-PRIME.');
@@ -409,13 +434,14 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
     let uploadedRef: ReturnType<typeof storageRef> | null = null;
 
     try {
+      const upload = selectedWinter ? await winterCover(selectedWinter.src) : draft.customBlob;
       const body: Parameters<typeof goSetPrimeStyle>[0] = {};
 
       if (draft.theme !== style.theme) body.theme = draft.theme;
       if (draft.frame !== style.frame) body.frame = draft.frame;
       if (draft.decor !== style.decor) body.decor = draft.decor;
 
-      if (!draft.customBlob) {
+      if (!upload) {
         if (draft.bannerType === 'none' && style.bannerType !== 'none') {
           body.bannerType = 'none';
         } else if (
@@ -429,12 +455,12 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
 
       if (Object.keys(body).length) await goSetPrimeStyle(body);
 
-      if (draft.customBlob) {
+      if (upload) {
         if (!storage) throw new Error('Хранилище недоступно');
 
         uploadedRef = storageRef(storage, `profilePhotos/${me.uid}/banners/${Date.now()}.jpg`);
 
-        const uploaded = await uploadBytes(uploadedRef, draft.customBlob, {
+        const uploaded = await uploadBytes(uploadedRef, upload, {
           contentType: 'image/jpeg',
           cacheControl: 'public,max-age=31536000,immutable',
         });
@@ -478,7 +504,7 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
       draft!.decor !== base!.decor ||
       draft!.bannerType !== base!.bannerType ||
       (draft!.bannerType === 'preset' && draft!.bannerPreset !== base!.bannerPreset) ||
-      Boolean(draft!.customBlob));
+      Boolean(draft!.customBlob || selectedWinter));
 
   const themeIds = state
     ? THEME_ORDER.filter((id) => state.collections.some((c) => c.themes.includes(id)))
@@ -505,7 +531,7 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
       <div className="fs-inner prime-inner">
         <header className="studio-head">
           <h1 className="prime-h1">Оформление профиля</h1>
-          <p className="prime-muted">Всё можно примерить до сохранения.</p>
+          <p className="prime-muted">{state&&!active?'Примерь обложку. Для сохранения своего баннера нужен GO-PRIME.':'Всё можно примерить до сохранения.'}</p>
         </header>
 
         {!state || !draft || !preview ? (
@@ -514,7 +540,8 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
           <>
             <div className="studio-preview" data-ptheme={preview.theme}>
               <div className={`prime-demo-card${frameClass(preview)}`}>
-                <ProfileBanner banner={preview.banner} decor={preview.decor} />
+                {preview.banner ? <ProfileBanner banner={preview.banner} decor={preview.decor} /> :
+                  <WinterBanner paused/>}
 
                 <div className="prime-demo-body">
                   <span className={`prime-demo-avatar${frameClass(preview)}`}>
@@ -531,6 +558,26 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
                 </div>
               </div>
             </div>
+
+            {winter && !cropFile && <section className="prime-section winter-covers">
+              <h2 className="prime-h2">Зимние баннеры</h2>
+              <div>
+                {snowCovers.map(cover=>{
+                  const chosen = selectedWinter ? cover.id===selectedWinter.id :
+                    draft.bannerType==='none' && cover.id==='midnight';
+                  return <button key={cover.id} type="button" aria-label={cover.title}
+                    aria-pressed={chosen} disabled={busy} onClick={()=>{
+                      if(chosen)return;
+                      setTab('preset');
+                      patch({bannerType: 'custom',customBlob:null,customPreview:cover.src});
+                    }}>
+                    <img alt="" src={cover.src} decoding="async" />
+                    {chosen && <Check size={17}/>}
+                  </button>
+                })}
+              </div>
+              <p>{selectedWinter ? selectedWinter.title : draft.bannerType==='none' ? 'Новогодняя ночь · по умолчанию' : 'Выбери обложку для примерки'}</p>
+            </section>}
 
             <section className="prime-section">
               <h2 className="prime-h2">Тема</h2>

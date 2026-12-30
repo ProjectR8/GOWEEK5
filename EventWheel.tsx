@@ -344,7 +344,7 @@ export function EventWheel<T extends Item>({
   };
 
   const down = (event: React.PointerEvent) => {
-    if (event.button > 0 || (event.target as Element).closest('.orbit-save')) return;
+    if (event.button > 0 || (event.target as Element).closest('.orbit-save,.orbit-join')) return;
     cancelAnimationFrame(fling.current);
     // касание по крутящемуся колесу только останавливает его, как на iPhone
     skipClick.current = Boolean(anim.current) && Math.abs((anim.current?.to ?? 0) - pos.current) > 0.35;

@@ -1,10 +1,11 @@
+import {useWinter, WinterDecor} from './Winter';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {glassMark} from './GlassMark';
 import LogoMark from './LogoMark';
 import {play} from './haptics';
 import './splash.css';
 
-const MIN_MS = 2200;
+const MIN_MS = 1250;
 const LEAVE_MS = 740;
 const COLORS = ['#d7c5ff', '#bba1ff', '#9874f5', '#e5a0d4', '#f2a5a0'];
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -51,6 +52,7 @@ function Signature({name}:{name:string}){
 export default function Splash({
   error,ready,onRetry,onDone
 }: {error:string;ready:boolean;onRetry:()=>void;onDone:()=>void}) {
+  const {enabled:winter, still}=useWinter();
   const root=useRef<HTMLDivElement>(null);
   const mark=useRef<HTMLDivElement>(null);
   const canvasRef=useRef<HTMLCanvasElement>(null);
@@ -64,16 +66,16 @@ export default function Splash({
   const leaving=ready && shown && !error;
 
   useEffect(()=>{
-    const timer=setTimeout(()=>setShown(true),reduce()?0:MIN_MS);
+    const timer=setTimeout(()=>setShown(true),(reduce()||still)?0:MIN_MS);
     return ()=>clearTimeout(timer);
-  },[]);
+  },[still]);
 
   useLayoutEffect(()=>{
     if(!leaving)return;
     const dest=document.querySelector('.app-shell[data-tab=home] .topbar .brand-logo');
     const el=mark.current!;
     const stage=root.current!;
-    const quiet=reduce();
+    const quiet=reduce()||still;
     exitTime.current=performance.now();
     const stop=quiet?undefined:play([[80,'soft'],[570,'light']]);
     if(dest && !quiet){
@@ -85,14 +87,14 @@ export default function Splash({
     }
     const timer=setTimeout(()=>done.current(),quiet?0:LEAVE_MS);
     return ()=>{stop?.();clearTimeout(timer);exitTime.current=0;delete stage.dataset.dock;};
-  },[leaving]);
+  },[leaving,still]);
 
   useEffect(()=>{
     const canvas=canvasRef.current!, emblem=object.current!, path=orbit.current!;
     const g=canvas.getContext('2d'), front=path.getContext('2d');
     if(!g||!front)return;
     const surface=plane.current!;
-    const quiet=reduce();
+    const quiet=reduce()||still;
     const ratio=Math.min(2,window.devicePixelRatio||1);
     const shade=g.createRadialGradient(0,0,0,0,0,1);
     shade.addColorStop(0,'black');shade.addColorStop(.64,'black');shade.addColorStop(1,'transparent');
@@ -119,7 +121,7 @@ export default function Splash({
     resize();
     const observer=new ResizeObserver(resize);
     observer.observe(canvas);observer.observe(path);
-    const count=(navigator.hardwareConcurrency||4)<=2?70:160;
+    const count=winter?0:(navigator.hardwareConcurrency||4)<=2?70:160;
     const spawn=(z=1)=>({
       angle:Math.random()*Math.PI*2,
       dist:.08+Math.random()*.9,z,
@@ -207,10 +209,11 @@ export default function Splash({
       path.removeEventListener('pointerleave',reset);path.removeEventListener('pointerup',reset);
       path.removeEventListener('pointercancel',reset);
     };
-  },[]);
+  },[winter,still]);
   const name=userName();
   return <div ref={root} className={'entry'+(leaving?' is-leaving':'')+(error?' has-error':'')} role="status" aria-live="polite">
     <div className="entry-space"/>
+    <WinterDecor scene="entry" paused={leaving||!!error}/>
     <canvas ref={canvasRef} className="entry-stars" aria-hidden/>
     <div className="entry-center">
       <h1 aria-label={greeting()+(name?', '+name:'')}><span>{greeting()}{name?',':''}</span></h1>

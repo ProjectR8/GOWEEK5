@@ -19,6 +19,7 @@ import {
   founderLabel,
   limitLabel,
 } from './primeConfig';
+import { WinterDecor, useWinter, WinterBanner } from './Winter';
 import { PrimeBadge, PrimeMark, ProfileBanner, NameLine, frameClass } from './PrimeKit';
 
 type Props = {
@@ -206,8 +207,9 @@ export default function PrimeScreen({ me, onClose, onOpenStudio, onChanged, onNo
     }
   };
 
-  const demoName = me?.name || 'Алиса';
-  const demoAge = me?.age || 16;
+  const {enabled:winter}=useWinter();
+  const demoName = me?.name || 'GO.WEEK';
+  const demoAge = me?.age;
 
   const demoBanner = { type: 'preset', preset: 'b-orbit', url: '' } as const;
 
@@ -235,6 +237,10 @@ export default function PrimeScreen({ me, onClose, onOpenStudio, onChanged, onNo
 
       <div className="fs-inner prime-inner">
         <header className="prime-hero">
+          <div className="winter-gem" aria-hidden="true">
+            <WinterDecor scene="prime" />
+            <PrimeMark size={120} />
+          </div>
           <h1 className="prime-wordmark">
             <span>GO</span>
             <i aria-hidden="true" />
@@ -242,12 +248,14 @@ export default function PrimeScreen({ me, onClose, onOpenStudio, onChanged, onNo
           </h1>
 
           <p className="prime-lead">
-            Анкета, которую замечают. Знакомства, в которых понятно, что работает.
+            Твой стиль в GO.WEEK
           </p>
 
           <div className="prime-demo" aria-label="Пример премиального профиля">
+            {!isActive && <p className="prime-example">Так может выглядеть твой профиль</p>}
             <div className={`prime-demo-card${frameClass({ frame: 'prime' })}`} data-ptheme="aurora">
-              <ProfileBanner banner={demoBanner} decor="sparks" />
+              {winter && !me?.prime?.banner ? <WinterBanner paused/> :
+                <ProfileBanner banner={me?.prime?.banner || demoBanner} decor={me?.prime?.decor || "sparks"}/>}
 
               <div className="prime-demo-body">
                 <span className={`prime-demo-avatar${frameClass({ frame: 'prime' })}`}>
@@ -260,7 +268,7 @@ export default function PrimeScreen({ me, onClose, onOpenStudio, onChanged, onNo
 
                 <NameLine name={demoName} age={demoAge} prime={{ active: true, founderNo: 0 }} />
 
-                <small>Любит настолки и ночные прогулки</small>
+                <small>{me?.city || 'Пример оформления'}</small>
               </div>
             </div>
 
@@ -268,7 +276,7 @@ export default function PrimeScreen({ me, onClose, onOpenStudio, onChanged, onNo
               <span className="prime-demo-mini">
                 <i className="pframe pframe-prime">{demoName.slice(0, 1).toUpperCase()}</i>
                 <span>
-                  <b>{demoName}, {demoAge}</b>
+                  <b>{demoName}{demoAge?', '+demoAge:''}</b>
                   <PrimeBadge prime={{ active: true, founderNo: 0 }} compact />
                 </span>
               </span>

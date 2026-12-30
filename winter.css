@@ -1,0 +1,1053 @@
+/* GO.WEEK • Winter 2027 */
+.snowFall {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  contain: strict;
+}
+.app-shell > .snowFall {
+  mask-image: linear-gradient(to bottom, transparent 4%, #000 10%, #000 89%, transparent 99%);
+}
+.snow-welcome,
+.snow-home {
+  z-index: 2;
+}
+.app-shell .snow-indoor {
+  opacity: 0.64;
+}
+.app-shell > .snow-home {
+  mask-image: linear-gradient(to bottom, transparent 4%, #000 9%, #000 68%, #0008 79%, transparent 92%);
+}
+.app-shell .snow-banner {
+  opacity: 0.87;
+}
+.app-shell .snow-detail {
+  opacity: 0.74;
+}
+.stringLights {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  user-select: none;
+  z-index: 3;
+  isolation: isolate;
+}
+.stringLights > img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 1px 2px #0f07265e);
+}
+.stringLights.gala {
+  aspect-ratio: 400/152;
+}
+.stringLights.festoon {
+  aspect-ratio: 400/54;
+}
+.stringLights i {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    circle,
+    rgba(255, 244, 206, 0.92) 1%,
+    rgba(var(--lamp), 0.67) 11%,
+    rgba(var(--lamp), 0.37) 22%,
+    rgba(var(--lamp), 0.12) 41%,
+    rgba(var(--lamp), 0) 69%
+  );
+  mix-blend-mode: screen;
+  animation: softGlimmer 4s ease-in-out infinite alternate;
+}
+.stringLights i:before {
+  content: "";
+  position: absolute;
+  inset: 40%;
+  border-radius: 50%;
+  background: #fffadd7a;
+  box-shadow: 0 0 7px 2px rgba(var(--lamp), 0.64);
+}
+@keyframes softGlimmer {
+  0% {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.88);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.09);
+  }
+  100% {
+    opacity: 0.83;
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+}
+
+:root {
+  --winter-bg: #191334 url("/winter/backdrop.webp") center / cover no-repeat;
+  --winter-rim: inset 0 1px 1.5px #fff6, inset 0 -1px 1px #cab8ff55, inset 0 0 0 1px #fff2;
+  --winter-glass: linear-gradient(120deg, #fff1, #d6caff0d), #24194150;
+}
+.app-shell,
+.entry,
+.winter-intro,
+.welcome {
+  font-family:
+    "Golos Text Variable",
+    -apple-system,
+    system-ui,
+    sans-serif;
+}
+html[data-winter]
+  :is(.entry-space, .welcome, .app-shell .prime-page, .app-shell .go-page, .app-shell .events-page),
+.winter-intro,
+.winter-sky {
+  background: var(--winter-bg);
+}
+.winter-sky {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+.app-shell > .snowFall {
+  position: fixed;
+}
+.app-shell > .snow-indoor {
+  z-index: -1;
+}
+.app-shell > .snow-home {
+  z-index: 4;
+}
+.entry .snow-welcome {
+  z-index: 1;
+  mask-image: linear-gradient(black 19%, #0004 46%, black 78%);
+}
+.entry .stringLights {
+  top: calc(var(--sat, 0px) + 1.5dvh);
+  width: min(100%, 520px, 70dvh);
+  margin: auto;
+}
+.entry.is-leaving :is(.snowFall, .stringLights) {
+  opacity: 0;
+  transition: opacity 0.32s ease-out;
+}
+.entry .entry-center,
+.entry .entry-bottom {
+  z-index: 2;
+}
+html[data-still] .stringLights i,
+.lite .stringLights i {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stringLights i {
+    animation: none;
+  }
+}
+.winter-intro {
+  position: fixed;
+  inset: 0;
+  color: white;
+  overflow-y: auto;
+  isolation: isolate;
+}
+.winter-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  margin: var(--sat, 0px) auto 0;
+  height: calc(100dvh - var(--sat, 0px) - var(--sab, 0px));
+  min-height: 515px;
+  max-width: 490px;
+  padding: clamp(14px, 3.8dvh, 38px) 7% clamp(13px, 3.9dvh, 36px);
+  padding-inline: min(7vw, 34px);
+  text-align: center;
+  overflow: hidden;
+}
+.winter-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  letter-spacing: -0.043em;
+  font-size: 23px;
+  font-weight: 720;
+  line-height: 1;
+  z-index: 4;
+}
+.winter-brand span {
+  color: #ffe0b9;
+  letter-spacing: 0.028em;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 4px 8px;
+  box-shadow:
+    inset 0 1px 1px #fff5,
+    inset 0 -1px 1px #ffcdaa42;
+  background: #e9a05f26;
+  border-radius: 9px;
+}
+.winter-stage .gala {
+  top: clamp(47px, 9dvh, 89px);
+}
+.winter-photos {
+  position: relative;
+  height: min(41dvh, 90vw, 412px);
+  width: min(100%, 49dvh);
+  isolation: isolate;
+  perspective: 970px;
+  margin-top: 3.5dvh;
+}
+.winter-photos img {
+  position: absolute;
+  left: 17%;
+  width: 66%;
+  height: 95%;
+  top: 3%;
+  object-fit: cover;
+  border-radius: min(7vw, 34px);
+  box-shadow:
+    0 13px 34px #0603255e,
+    0 0 0 1px #ffeaff70;
+}
+.winter-photos img:first-child {
+  transform: translate(-29%, 5%) rotate(-12deg) scale(0.86);
+  filter: brightness(0.85);
+}
+.winter-photos img:nth-child(2) {
+  transform: translate(29%, 5%) rotate(12deg) scale(0.86);
+  object-position: 85% 50%;
+  filter: brightness(0.85);
+}
+.winter-photos img:last-child {
+  object-position: 50% 40%;
+}
+.winter-copy,
+.winter-start {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+}
+.winter-copy h1 {
+  font: inherit;
+  font-weight: 680;
+  line-height: 1.06;
+  font-size: clamp(28px, min(9.55vw, 5dvh), 46px);
+  margin: 0;
+  letter-spacing: -0.048em;
+}
+.winter-copy p {
+  color: #efe6ff;
+  line-height: 1.38;
+  margin: 1.65dvh auto 0.4dvh;
+  letter-spacing: -0.018em;
+  max-width: 320px;
+  font-size: clamp(13px, 3.75vw, 16px);
+}
+.winter-start :is(button, a),
+.winter-empty button,
+.profile-events > div button {
+  font: inherit;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  border: none;
+  background: #ffead8;
+  color: #120c29;
+  min-height: 53px;
+  border-radius: 28px;
+  letter-spacing: -0.018em;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 6px 21px #ffcb9330;
+}
+.winter-start .winter-signup {
+  background: none;
+  color: #f9f7ff;
+  min-height: 42px;
+  box-shadow: none;
+  font-size: 14px;
+}
+.winter-stage:has(.winter-signup) {
+  padding-bottom: 8px;
+}
+.winter-stage:has(.winter-signup) .winter-photos {
+  height: min(38dvh, 82vw, 375px);
+}
+@media (max-height: 640px) {
+  .winter-stage {
+    padding-top: 12px;
+    padding-bottom: 10px;
+  }
+  .winter-photos {
+    height: 36dvh;
+  }
+  .winter-stage:has(.winter-signup) .winter-photos {
+    height: 32dvh;
+  }
+  .winter-stage .gala {
+    top: 38px;
+    max-height: 24dvh;
+  }
+  .winter-start :is(a, button) {
+    min-height: 45px;
+  }
+  .winter-copy p {
+    margin-top: 7px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-still]) .winter-photos img:last-child {
+    animation: winter-lift 0.54s cubic-bezier(0.16, 0.88, 0.25, 1.08);
+  }
+  @keyframes winter-lift {
+    from {
+      opacity: 0.6;
+      transform: translateY(8%) rotate(-5deg) scale(0.92);
+    }
+  }
+}
+html[data-winter] .app-shell .bottom-nav {
+  background:
+    radial-gradient(90% 95% at 20% 5%, #abafff38, transparent 83%),
+    linear-gradient(125deg, #d9ceff2e, #613b9338 58%, #ffa49739), #16093873;
+  box-shadow:
+    inset 0 1px 2px #fff9,
+    inset 0 -1px 1.5px #fbc4dd88,
+    inset 0 0 15px #ede4ff44,
+    0 7px 21px #0e042a55;
+}
+.app-shell[data-tab="home"] .topbar {
+  align-items: center;
+  gap: 10px;
+}
+.app-shell[data-tab="home"] .topbar .orbit-live {
+  margin: auto;
+  min-width: 0;
+  height: 44px;
+  font-weight: 450;
+  font-size: clamp(14px, 4vw, 17px);
+}
+.app-shell[data-tab="home"] .topbar .orbit-live .orbit-faces > span {
+  width: 26px;
+}
+.app-shell[data-tab="home"] .topbar .orbit-live > svg:last-child {
+  transform: rotate(90deg);
+}
+.home-days {
+  display: flex;
+  justify-content: space-evenly;
+  flex: none;
+  gap: 2px;
+  max-width: 450px;
+  width: 100%;
+  margin-inline: auto;
+}
+.home-days button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 40px;
+  background: none;
+  border: none;
+  color: #cfc0e7;
+  font-size: clamp(13px, 4vw, 17px);
+  padding: 0 6px 7px;
+  position: relative;
+  font-weight: 430;
+}
+.home-days button[aria-pressed="true"] {
+  color: white;
+  font-weight: 650;
+}
+.home-days button[aria-pressed="true"]:after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 20%;
+  width: 60%;
+  height: 3px;
+  background: #d1b6ff;
+  border-radius: 6px;
+}
+.app-shell[data-tab="home"] .screen-home .home-quick {
+  position: relative;
+  overflow: visible;
+}
+html[data-winter] .app-shell[data-tab="home"] .screen-home .home-quick {
+  margin-top: clamp(11px, 3dvh, 32px);
+}
+.home-quick .stringLights.festoon {
+  top: auto;
+  bottom: calc(100% - 5px);
+  width: min(100vw, 550px);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+.app-shell[data-tab="home"] .screen-home .wheel-stage {
+  --wheel-h: min(106vw, 50dvh, 494px);
+}
+@supports (height: 1cqh) {
+  .app-shell[data-tab="home"] .screen-home .wheel-stage {
+    --wheel-h: min(108vw, 51dvh, 500px, max(160px, 100cqh - 76px));
+    --wheel-w: min(72vw, 342px, max(60vw, var(--wheel-h) * 0.76));
+  }
+}
+.app-shell .screen-home .wheel-stage .wheel-card {
+  --panel-edge: clamp(6px, 1.8vw, 10px);
+  --panel-pad: clamp(10px, 3.45vw, 16px);
+}
+.app-shell .screen-home .wheel-stage .wheel-card::after {
+  background: linear-gradient(180deg, #10092919, transparent 26%, transparent 57%, #160c2a66);
+  box-shadow: var(--winter-rim);
+}
+.app-shell .screen-home .wheel-stage .wheel-card > .wheel-body {
+  inset: auto var(--panel-edge) var(--panel-edge);
+  padding: var(--panel-pad);
+  row-gap: clamp(5px, 0.9dvh, 10px);
+  border-radius: clamp(17px, 5.2vw, 26px);
+  background: linear-gradient(115deg, #d5b9eb24, #381c4533), #1a102f9e;
+  box-shadow:
+    var(--winter-rim),
+    inset 0 3px 18px #ffdecd2b;
+  color: white;
+}
+.app-shell .screen-home .wheel-card[data-offset="0"] > .wheel-body {
+  -webkit-backdrop-filter: blur(14px) saturate(1.23);
+  backdrop-filter: blur(14px) saturate(1.23);
+}
+.app-shell .screen-home .wheel-stage .wheel-card .wheel-title {
+  font-size: clamp(18px, 6.45vw, 29px);
+  font-weight: 655;
+  letter-spacing: -0.035em;
+  justify-self: center;
+  text-align: center;
+}
+.app-shell .screen-home .wheel-stage .wheel-card .wheel-meta {
+  font-size: clamp(12px, 3.7vw, 16px);
+}
+.app-shell .orbit-date {
+  gap: 6px;
+  max-width: calc(100% - 68px);
+  font-size: clamp(12px, 3.7vw, 16px);
+  font-weight: 480;
+}
+.app-shell .orbit-count {
+  font-size: clamp(12px, 3.55vw, 15px);
+  gap: 7px;
+  min-height: 31px;
+}
+.app-shell .orbit-count .orbit-faces > span {
+  width: clamp(21px, 6vw, 27px);
+}
+.orbit-join {
+  position: absolute;
+  z-index: 5;
+  right: calc(var(--panel-edge) + var(--panel-pad));
+  bottom: calc(var(--panel-edge) + var(--panel-pad));
+  height: 31px;
+  min-width: 67px;
+  padding-inline: 14px;
+  background: #ffeadc;
+  color: #170e28;
+  font-size: 14px;
+  font-weight: 520;
+  border-radius: 24px;
+  box-shadow: 0 3px 12px #f1b6da38;
+  border: none;
+}
+.orbit-join:before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.app-shell .screen-home .wheel-card:not([data-offset="0"]) .wheel-body {
+  visibility: hidden;
+}
+.app-shell .screen-home .winter-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  justify-content: center;
+  min-height: 0;
+  padding: 10px 0;
+}
+.winter-empty button,
+.profile-events > div button {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 18px;
+  font-size: 14px;
+  margin-inline: auto;
+}
+.winter-empty button:last-child {
+  color: #e2d9ff;
+  background: none;
+  box-shadow: none;
+}
+@media (max-width: 359px), (max-height: 680px) {
+  .home-quick .stringLights.festoon {
+    bottom: calc(100% - 12px);
+  }
+  .app-shell .screen-home .wheel-stage .wheel-card {
+    --panel-pad: 9px;
+    --panel-edge: 5px;
+  }
+  .app-shell .screen-home .wheel-stage .wheel-card .wheel-title {
+    font-size: 18px;
+  }
+  .app-shell .orbit-join {
+    font-size: 12px;
+    min-width: 58px;
+    padding-inline: 9px;
+  }
+  .home-days button {
+    font-size: 13px;
+  }
+}
+@container (max-height:338px) {
+  .screen-home .wheel-stage .wheel-card .wheel-title {
+    -webkit-line-clamp: 1;
+  }
+  .app-shell .screen-home .wheel-stage .wheel-card .wheel-title {
+    font-size: 17px;
+  }
+  .app-shell .screen-home .wheel-stage .wheel-card > .wheel-body {
+    row-gap: 3px;
+    padding-block: 7px;
+  }
+  .app-shell .screen-home .wheel-stage .orbit-date {
+    top: 9px;
+    left: 9px;
+    padding: 5px 8px;
+  }
+}
+
+/* Profile and Prime */
+.app-shell .profile-title {
+  font-size: clamp(20px, 5.75vw, 28px);
+  font-weight: 640;
+  letter-spacing: -0.04em;
+  margin-right: auto;
+}
+.app-shell[data-tab="profile"] .topbar {
+  gap: 9px;
+}
+.app-shell .ig-profile .pf-cover {
+  height: auto;
+  aspect-ratio: 2.56;
+  max-height: 210px;
+  box-shadow: var(--winter-rim);
+  isolation: isolate;
+}
+.app-shell .ig-profile .pf-cover::after {
+  box-shadow: var(--winter-rim);
+  border-radius: inherit;
+  background: linear-gradient(transparent 65%, #0a05232b);
+}
+.app-shell .pf-cover .pf-camera {
+  position: absolute;
+  bottom: 8px;
+  right: 9px;
+  z-index: 3;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #100a2b75;
+  box-shadow: var(--winter-rim);
+}
+.app-shell .pf-cover :is(.pf-share, .pf-settings, .pf-camera) {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.app-shell .pf-cover .pf-camera:before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+}
+.app-shell .ig-profile .pf-main {
+  --avatar: clamp(72px, 23vw, 94px);
+  grid-template-columns: var(--avatar) minmax(0, 1fr);
+  grid-template-rows: 35px auto auto;
+  gap: 4px 13px;
+  justify-items: start;
+  align-items: center;
+  margin-top: -33px;
+  padding: 0 3px;
+  text-align: left;
+  pointer-events: none;
+}
+.app-shell .ig-profile .pf-main > * {
+  pointer-events: auto;
+}
+.app-shell .ig-profile .ig-avatar-wrap {
+  width: var(--avatar);
+  height: var(--avatar);
+  grid-row: 1/4;
+  align-self: start;
+  grid-column: 1;
+}
+.app-shell .ig-profile .ig-avatar-ring {
+  width: 100%;
+  height: 100%;
+  box-shadow:
+    0 0 0 3px #1a1336,
+    0 6px 12px #08021755;
+}
+.app-shell .ig-profile .ig-avatar-ring:not(.pframe) {
+  background: linear-gradient(135deg, #d9c4ff, #a996ff, #ffc499);
+  padding: 2px;
+}
+.app-shell .ig-profile .ig-edit {
+  right: -2px;
+  bottom: -1px;
+  width: 32px;
+  height: 32px;
+  box-shadow: 0 0 0 2px #191333;
+  background: #33264f;
+}
+.app-shell .ig-profile .pf-name {
+  margin: 0;
+  grid-column: 2;
+  grid-row: 2;
+  align-self: end;
+  font-size: clamp(20px, 6.35vw, 27px);
+  min-width: 0;
+  width: 100%;
+}
+.app-shell .ig-profile .pf-nameline {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.app-shell .ig-profile .pf-nameline-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.045em;
+}
+.pf-nameline .pf-medal-slot {
+  width: auto;
+  height: auto;
+  flex: none;
+}
+.pf-nameline .pf-medal-slot:empty {
+  display: none;
+}
+.app-shell .pf-medal-prime,
+.app-shell .pbadge-prime {
+  color: white;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  width: auto;
+  gap: 3px;
+  background: linear-gradient(115deg, #dec9ff69, #a577ed5e, #ffc5a644), #382251;
+  box-shadow:
+    inset 0 1px 1px #fff7,
+    inset 0 -1px 1px #ffdbbf60,
+    0 3px 11px #9628ff23;
+  border-radius: 20px;
+  border: none;
+  font-size: 10.5px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  padding: 0 8px 0 4px;
+  position: relative;
+}
+.pf-medal-prime:before,
+.pf-medal-founder:before {
+  content: "";
+  position: absolute;
+  inset: -9px -2px;
+}
+.app-shell .pf-medal-founder {
+  position: relative;
+}
+.app-shell .pbadge-prime.compact {
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.app-shell .prime-mark {
+  object-fit: contain;
+  filter: drop-shadow(0 1px 5px #ad66fe73);
+}
+.app-shell .ig-profile .pf-meta {
+  grid-row: 3;
+  grid-column: 2;
+  align-self: start;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+  color: #f1e7ff;
+  min-width: 0;
+}
+.app-shell .ig-profile .pf-meta span:first-child {
+  color: #e1d5ff;
+}
+.app-shell .ig-profile .pf-bio,
+.app-shell .ig-profile .pf-tags {
+  grid-column: 1/-1;
+  justify-content: flex-start;
+  max-width: 100%;
+  margin-top: 7px;
+}
+.app-shell .ig-profile .pf-bio {
+  font-size: 15px;
+  line-height: 1.35;
+  color: #fff;
+  display: block;
+}
+.app-shell .ig-profile .ig-stats,
+.profile-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0;
+  align-items: center;
+  padding: 9px 5px;
+  border-radius: 21px;
+  background: var(--winter-glass);
+  box-shadow: var(--winter-rim);
+  margin: 14px 0;
+}
+.app-shell .ig-profile .ig-stats button {
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 0;
+  gap: 2px;
+  color: #fff;
+}
+.app-shell .ig-profile .ig-stats button + button {
+  border-left: 1px solid #fff2;
+}
+.app-shell .ig-profile .ig-stats span {
+  color: #e6dcfc;
+  font-weight: 440;
+}
+.app-shell .ig-profile .pf-prime {
+  min-height: 44px;
+}
+.profile-tabs {
+  grid-template-columns: 1fr 1.45fr 1fr;
+  padding: 4px;
+  border-radius: 32px;
+  margin-bottom: 6px;
+}
+.profile-tabs button {
+  font-size: clamp(12px, 3.55vw, 14px);
+  border: none;
+  min-height: 38px;
+  padding: 0 4px;
+  color: #f3e8ff;
+  background: none;
+  border-radius: 28px;
+}
+.profile-tabs button[aria-pressed="true"] {
+  color: white;
+  background: #d7c8ff34;
+  box-shadow:
+    var(--winter-rim),
+    inset 0 0 13px #d1bcff36;
+}
+.profile-events > button {
+  display: grid;
+  width: 100%;
+  padding: 10px 2px;
+  grid-template-columns: 54px minmax(0, 1fr) 22px;
+  gap: 12px;
+  align-items: center;
+  border: none;
+  color: white;
+  text-align: left;
+  background: none;
+}
+.profile-events > button + button {
+  border-top: 1px solid #fff2;
+}
+.profile-events .ep2-cover {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  border-radius: 15px;
+}
+.profile-events .ep2-cover > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile-events > button > span:nth-child(2) {
+  display: grid;
+  gap: 2px;
+}
+.profile-events :is(small, b) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profile-events small {
+  font-size: 13px;
+  color: #ede3ff;
+}
+.profile-events b {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.profile-events > div {
+  padding: 10px 14px 20px;
+  display: grid;
+  gap: 12px;
+}
+.profile-events p {
+  font-size: 14px;
+  color: #ebe0ff;
+  margin: 0;
+}
+.app-shell .winter-banner {
+  overflow: hidden;
+  position: relative;
+}
+.app-shell .winter-banner img {
+  object-position: center 46%;
+}
+.app-shell .pc-sky .winter-banner {
+  height: 100%;
+  border-radius: 0;
+}
+.app-shell .winter-gem {
+  height: 140px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.app-shell .winter-gem .prime-mark {
+  filter: drop-shadow(0 0 27px #b776fa99);
+  width: 128px;
+  height: 128px;
+}
+.app-shell .winter-covers > div {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+.app-shell .winter-covers button {
+  position: relative;
+  padding: 0;
+  border-radius: 15px;
+  border: none;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: none;
+}
+.winter-covers img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.winter-covers [aria-pressed="true"] {
+  outline: 2px solid #d5bdff;
+  outline-offset: 2px;
+}
+.winter-covers svg {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  color: #201536;
+  border-radius: 50%;
+  padding: 2px;
+  background: #efe2ff;
+}
+.winter-covers p {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #e3daf6;
+}
+.app-shell .ep-cover .snow-detail {
+  z-index: 1;
+}
+html[data-winter] .app-shell .event-deck .ep-cta:not(:disabled) {
+  background: #ffead8;
+  color: #140e25;
+  border-radius: 30px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-shell .screen-home .wheel-stage .wheel-card > .wheel-body,
+  .app-shell .bottom-nav {
+    background: #211b38;
+  }
+}
+
+/* Space for Telegram's controls when fullscreen safe areas are present. */
+.app-shell .prime-page .prime-inner {
+  padding-top: calc(68px + var(--sat, 0px));
+  padding-bottom: calc(50px + var(--sab, 0px));
+}
+.app-shell .prime-page .studio-head {
+  margin-bottom: 14px;
+}
+.app-shell .studio-head .prime-h1 {
+  font-size: clamp(20px, 5.75vw, 26px);
+  font-weight: 655;
+  letter-spacing: -0.036em;
+}
+.app-shell .prime-page .studio-save {
+  z-index: 5;
+  isolation: isolate;
+  box-shadow: none;
+  background: none;
+  border-radius: 26px;
+  padding: 0;
+}
+.app-shell .prime-page .studio-save .prime-cta {
+  min-height: 50px;
+  border-radius: 26px;
+  background: #e6d9ff;
+  color: #160f2c;
+  box-shadow: 0 6px 24px #10072d47;
+  opacity: 1;
+}
+.app-shell .prime-page .studio-save .prime-cta:disabled {
+  background: #363059;
+  color: #d0c7e9;
+}
+.app-shell .winter-gem + .prime-wordmark {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.app-shell .prime-page .prime-example {
+  color: #e4d7ff;
+  font-size: 13px;
+  font-weight: 450;
+  margin: 0 0 10px;
+}
+.app-shell .prime-page .prime-demo-card {
+  background: var(--winter-glass);
+  box-shadow: var(--winter-rim);
+}
+.app-shell .prime-page .prime-demo-body {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: end;
+  column-gap: 12px;
+  padding: 0 12px 12px;
+}
+.app-shell .prime-page .prime-demo-body > .prime-demo-avatar {
+  grid-row: 1/3;
+  align-self: start;
+  margin-top: -22px;
+}
+.app-shell .prime-demo-body > .name-line {
+  margin-top: 7px;
+  font-size: 19px;
+  font-weight: 630;
+  line-height: 1.15;
+  justify-content: flex-start;
+}
+.app-shell .prime-page .prime-demo-body > small {
+  grid-column: 2;
+  align-self: start;
+  text-align: left;
+  color: #e3def3;
+}
+.app-shell .prime-page .prime-demo-body .prime-badges {
+  flex-wrap: wrap;
+}
+.app-shell .ig-profile .pf-prime {
+  margin-top: 14px;
+}
+.app-shell .ig-profile .pf-prime .prime-mark {
+  width: 24px;
+  height: 24px;
+}
+.app-shell .ig-profile .pf-name:has(.pf-medal-founder) .pf-nameline-text {
+  max-width: 100%;
+}
+.app-shell .ig-profile .pf-nameline .pf-medal-slot:first-child {
+  order: 1;
+}
+.app-shell .ig-profile .pf-meta span {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.app-shell .ig-profile .profile-events {
+  padding-bottom: 3px;
+}
+.app-shell .ig-profile .ig-stats + .profile-tabs {
+  margin-top: 0;
+}
+.app-shell .ig-profile .profile-tabs + .pf-posts-head {
+  margin-top: 9px;
+}
+.app-shell .profile-events button:active,
+.app-shell .home-days button:active,
+.winter-start :is(button, a):active {
+  opacity: 0.82;
+}
+.app-shell .home-quick[data-paused] .stringLights i {
+  animation-play-state: paused;
+}
+.app-shell .winter-empty button:only-of-type {
+  box-shadow: 0 3px 14px #f1b6da38;
+  background: #ffead8;
+  color: #120c29;
+}
+.app-shell:not([data-tab="home"]) .bottom-nav {
+  backdrop-filter: blur(26px) saturate(1.46);
+  -webkit-backdrop-filter: blur(26px) saturate(1.46);
+}
+.app-shell .screen-home .wheel-stage .wheel-card .wheel-title {
+  font-family: inherit;
+}
+.app-shell .topbar .orbit-live {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-shell .topbar .orbit-live svg {
+  flex: none;
+}
+@media (max-width: 357px) {
+  .app-shell .topbar .orbit-live .orbit-faces > span:nth-child(n + 2) {
+    display: none;
+  }
+  .app-shell .ig-profile .pf-nameline-text {
+    font-size: 18px;
+  }
+  .app-shell .ig-profile .ig-stats span {
+    font-size: 10px;
+  }
+}
+@media (max-height: 575px) {
+  .app-shell[data-tab="home"] .main-content .onboard-card {
+    padding: 3px 9px;
+    min-height: 42px;
+  }
+  .app-shell[data-tab="home"] .main-content .onboard-card small {
+    display: none;
+  }
+}

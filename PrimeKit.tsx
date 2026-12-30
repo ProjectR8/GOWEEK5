@@ -5,19 +5,11 @@ import { BANNERS, founderLabel } from './primeConfig';
 
 type BadgeSource = { active: boolean; founderNo: number } | undefined | null;
 
-// Фирменный знак: огранённый кристалл. Рисуется в SVG, без внешних картинок.
+// Shared transparent render for profile badges and GO-PRIME.
 export function PrimeMark({ size = 12 }: { size?: number }) {
   return (
-    <svg
-      className="prime-mark"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-    >
-      <path d="M12 2 21 9 12 22 3 9Z" fill="currentColor" opacity=".92" />
-      <path d="M3 9h18M12 2 8 9l4 13 4-13-4-7" fill="none" stroke="rgba(10,6,19,.55)" strokeWidth="1.1" strokeLinejoin="round" />
-    </svg>
+    <img className="prime-mark" width={size} height={size} alt="" draggable={false}
+      src={import.meta.env.BASE_URL + 'winter/prism.webp'} />
   );
 }
 
@@ -43,7 +35,7 @@ export function PrimeBadge({
           aria-label="GO-PRIME"
           title="GO-PRIME"
         >
-          <PrimeMark size={compact ? 11 : 12} />
+          <PrimeMark size={compact ? 15 : 17} />
           {!compact && <b>PRIME</b>}
         </span>
       )}
@@ -191,18 +183,20 @@ function FounderMark({ size = 14 }: { size?: number }) {
 
 /**
  * Имя в шапке профиля: значок основателя слева, значок PRIME справа,
- * имя остаётся по центру и не сдвигается. Только знаки, без текста; по нажатию — подсказка.
+ * для владельца подписки значок ведёт на страницу GO-PRIME.
  */
 export function ProfileNameLine({
   name,
   age,
   prime,
   onHint,
+  onPrime,
 }: {
   name: string;
   age?: number;
   prime: { active: boolean; founderNo: number } | undefined | null;
   onHint?: (text: string) => void;
+  onPrime?: () => void;
 }) {
   const founder = Boolean(prime && prime.founderNo > 0);
   const active = Boolean(prime && prime.active);
@@ -234,9 +228,9 @@ export function ProfileNameLine({
             className="pf-medal pf-medal-prime"
             aria-label="GO-PRIME"
             title="GO-PRIME"
-            onClick={() => onHint?.('GO-PRIME активен')}
+            onClick={onPrime ?? (() => onHint?.('GO-PRIME активен'))}
           >
-            <PrimeMark size={14} />
+            <PrimeMark size={17} /><b>PRIME</b>
           </button>
         )}
       </span>

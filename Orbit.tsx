@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {ChevronRight,Footprints,UsersRound,MapPin,Check} from 'lucide-react';
+import {Clock3,ChevronRight,Footprints,UsersRound,MapPin,Check} from 'lucide-react';
 import {goGetWalkers,type ApiWalker} from './goApi';
 import {useEventMembers,type MemberStore} from './EventAttendance';
 
@@ -30,8 +30,9 @@ export function WalkPreview({city,paused,open}:{city?:string;paused:boolean;open
     return ()=>{active=false;clearTimeout(timer);clearInterval(interval);document.removeEventListener('visibilitychange',refresh);};
   },[city,paused]);
   const n=list?.length||0;
-  return <button type="button" className="orbit-live" onClick={open}>
-    {list&&n>0?<><Faces people={list}/><i/>{n} {n%10===1 && n%100!==11?'хочет':'хотят'} гулять</>:<><Footprints size={20}/>{list?'Позвать на прогулку':'Кто хочет гулять?'}</>}
+  return <button type="button" className="orbit-live" onClick={open}
+    aria-label={n ? undefined : 'Кто хочет гулять'+(city?' · '+city:'')}>
+    {list&&n>0?<><Faces people={list}/><i/>{n} {n%10===1 && n%100!==11?'хочет':'хотят'} гулять</>:<>{city || <><Footprints size={20}/>{list?'Позвать на прогулку':'Кто хочет гулять?'}</>}</>}
     <ChevronRight size={19}/>
   </button>;
 }
@@ -44,7 +45,7 @@ export function OrbitInfo({item,today,store,near}:{item:EventInfo;today:string;s
   const label=item.date===today?'Сегодня':/^\d{4}-\d{2}-\d{2}$/.test(item.date)
     ?dateFormat.format(new Date(item.date+'T12:00:00')).replace('.',''):item.date;
   return <>
-    <span className="orbit-date">{[label,item.time].filter(Boolean).join(', ')}</span>
+    <span className="orbit-date"><Clock3 size={16}/>{[label==='Сегодня'&&item.time?null:label,item.time].filter(Boolean).join(', ')}</span>
     <span className="wheel-body">
       <span className="wheel-title">{item.title}</span>
       {item.place&&<span className="wheel-meta"><MapPin size={16}/><span>{item.place}</span></span>}
@@ -73,4 +74,31 @@ export function useEventBookmarks(uid?:string) {
     try{localStorage.setItem(key,JSON.stringify(next));return true;}catch{return false;}
   }
   return {ids,toggle};
+}
+
+const periods = {all:'Все',today:'Сегодня',tomorrow:'Завтра',weekend:'Выходные'};
+export type HomePeriod = keyof typeof periods;
+
+export function datesForPeriod(period: HomePeriod,today: string) {
+  // Local calendar arithmetic also works on New Year's Eve and across DST changes.
+  if (period === 'all') return null;
+  const local = new Date(today+'T12:00:00');
+  const day = local.getDay();
+  function after(days:number){
+    const d = new Date(local);
+    d.setDate(d.getDate()+days);
+    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  }
+  if(period==='today') return [today];
+  if(period==='tomorrow') return [after(1)];
+  return day===0?[today]:[after(6-day),after(7-day)];
+}
+
+export function HomeDays({period,change}:{period:HomePeriod;change:(day:HomePeriod)=>void}){
+  return <div className="home-days" role="group" aria-label="Когда встречаемся">
+    {(Object.keys(periods) as HomePeriod[]).map(day=>
+      <button key={day} type="button" aria-pressed={day===period} onClick={()=>change(day)}>
+        {periods[day]}
+      </button>)}
+  </div>;
 }
