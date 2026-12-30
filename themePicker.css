@@ -1,0 +1,162 @@
+.app-shell .appearance .go-body {
+  max-width:490px;
+  padding-top:clamp(16px,3.8dvh,38px);
+  font-family:'Golos Text Variable',system-ui,sans-serif;
+}
+.theme-picker {text-align:left;color:#fff;--tile-gap:clamp(9px,3.25vw,16px)}
+.theme-caption {display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:16px}
+.theme-caption h2 {margin:0;font-size:clamp(19px,5.6vw,24px);font-weight:680;line-height:1.2;letter-spacing:-.04em}
+.theme-caption span {font-size:14px;font-weight:540;color:var(--ui-accent)}
+.theme-sample {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  justify-content:center;
+  min-height:clamp(131px,20dvh,194px);
+  margin:0 0 clamp(16px,3.2dvh,30px);
+  border-radius:25px;
+  padding:clamp(13px,4.2vw,22px);
+  background:var(--ui-scene);
+  box-shadow:inset 0 0 0 1px #ffffff20,inset 0 1px 1px #fff3,0 8px 26px #0505121a;
+}
+.theme-sample>div {
+  align-self:flex-start;
+  max-width:97%;
+  border-radius:19px 19px 19px 6px;
+  padding:9px 13px 8px;
+  background:var(--ui-in);
+  box-shadow:inset 0 1px #ffffff24;
+  font-size:clamp(14px,4.1vw,17px);
+  line-height:1.33;
+  letter-spacing:-.012em;
+}
+.theme-sample>div+div {align-self:flex-end;background:var(--ui-out);border-radius:19px 19px 6px 19px}
+.theme-sample time {display:inline-flex;align-items:center;font-size:10.5px;line-height:14px;opacity:.86;gap:3px;float:right;margin:6px -2px -1px 9px}
+.theme-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px var(--tile-gap)}
+.theme-picker button.theme-choice {
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  gap:8px;
+  padding:0;
+  background:none;
+  color:#fff;
+  border:none;
+  font-size:clamp(13px,3.67vw,16px);
+  font-weight:510;
+  line-height:1.26;
+  border-radius:17px;
+  align-items:center;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.theme-art {
+  width:100%;
+  aspect-ratio:1.32;
+  position:relative;
+  border-radius:17px;
+  overflow:hidden;
+  isolation:isolate;
+  background:var(--ui-art);
+  box-shadow:0 3px 12px #0001;
+}
+.theme-land {display:block;width:100%;height:auto;position:absolute;inset:auto 0 0}
+.theme-art:after {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 1px #fff4,inset 0 0 0 1px #fff2}
+.theme-choice i {
+  position:absolute;
+  right:6px;
+  top:6px;
+  display:grid;
+  place-items:center;
+  width:21px;
+  height:21px;
+  border-radius:50%;
+  color:var(--ui-base);
+  background:var(--ui-accent);
+  box-shadow:0 2px 6px #0003;
+}
+.theme-choice i.theme-lock {background:#151006bb;color:#f4d396;box-shadow:inset 0 0 0 1px #e6ca8542}
+.theme-picker .theme-choice[aria-pressed=true] {color:var(--ui-accent);font-weight:650}
+.theme-choice[aria-pressed=true] .theme-art {outline:2px solid var(--ui-accent);outline-offset:2px}
+.theme-choice[data-preview] .theme-art {outline:1.5px dashed var(--ui-accent);outline-offset:2px}
+.theme-choice:focus-visible {outline:2px solid white;outline-offset:5px}
+.theme-feedback {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  text-align:center;
+  color:var(--ui-quiet);
+  font-size:13px;
+  line-height:1.35;
+  margin-top:17px;
+  text-wrap:balance;
+}
+.theme-feedback button {padding:0 4px;display:inline-flex;gap:5px;align-items:center;color:var(--ui-accent);background:none;border:none;min-height:44px;font-weight:630}
+.theme-studio {
+  display:flex;
+  align-items:center;
+  gap:13px;
+  width:100%;
+  background:var(--ui-surface);
+  color:var(--ui-accent);
+  padding:16px;
+  text-align:left;
+  min-height:70px;
+  border:0;
+  box-shadow:var(--ui-rim);
+  border-radius:21px;
+  margin-top:clamp(18px,3.2dvh,32px);
+}
+.theme-studio>span {display:grid;gap:3px;flex:1}
+.theme-studio b {color:#fff;font-size:16px;font-weight:590;letter-spacing:-.025em}
+.theme-studio>span span {color:var(--ui-quiet);font-size:13px}
+.theme-studio svg {flex:none}
+.theme-studio:active {background:#ffffff24}
+@media (prefers-reduced-motion:no-preference) {
+  .theme-choice:active .theme-art {scale:.96}
+  .theme-choice .theme-art {transition:scale .18s ease-out}
+  .theme-choice[aria-pressed=true] i {animation:theme-tick .25s ease-out}
+  @keyframes theme-tick {from{opacity:0;transform:scale(.6)}70%{transform:scale(1.13)}}
+}
+
+.welcome[data-step="3"] .welcome-stage {min-height:clamp(168px,24dvh,247px);max-height:300px}
+.welcome[data-step="3"] .welcome-pass {width:min(72%,37dvh,304px)}
+.welcome[data-step="3"] .welcome-page {padding-bottom:10px}
+.welcome[data-step="3"] .welcome-page>p {margin:6px auto clamp(13px,2.4dvh,22px)}
+.welcome[data-step="3"] .welcome-fields textarea {height:43px;line-height:1.34}
+.welcome[data-step="3"] .welcome-fields label {padding-block:10px}
+.theme-picker.compact {margin-bottom:clamp(12px,2dvh,18px)}
+.compact .theme-caption {margin-bottom:11px}
+.compact .theme-caption h2 {font-size:16px;font-weight:600;letter-spacing:-.02em}
+.compact .theme-caption span {font-size:13px}
+.compact .theme-grid {row-gap:11px}
+.compact button.theme-choice {font-size:13px;gap:5px}
+.compact .theme-art {aspect-ratio:auto;height:clamp(46px,7.3dvh,70px);border-radius:13px}
+.compact .theme-art i {right:4px;top:4px;width:19px;height:19px}
+.compact .theme-land {width:100%;height:auto;max-height:none;bottom:0}
+.compact .theme-feedback {font-size:12px;margin-top:10px}
+.compact .theme-sample {min-height:0;padding:12px;gap:6px;margin-bottom:16px}
+.compact .theme-sample>div {font-size:14px}
+@media(max-height:710px) {
+  .welcome[data-step="3"] .welcome-stage {min-height:151px}
+  .welcome[data-step="3"] .welcome-ticket {min-height:127px}
+  .welcome[data-step="3"] .welcome-page>p {margin:3px auto 10px}
+  .welcome[data-step="3"] .welcome-page h1 {font-size:23px}
+  .compact .theme-grid {row-gap:9px}
+  .compact .theme-art {height:46px}
+}
+@media(max-width:350px) {
+  .compact .theme-art i {width:17px;height:17px}
+  .theme-picker {--tile-gap:10px}
+  .theme-sample>div {padding:8px 10px}
+}
+
+@media(max-height:610px) {
+  .welcome[data-step="3"]:not(.is-short) .welcome-stage {min-height:131px}
+  .welcome[data-step="3"] .welcome-ticket {min-height:116px;padding-block:9px}
+  .welcome[data-step="3"] .welcome-pass {width:min(65%,206px)}
+  .welcome[data-step="3"] .welcome-page>p {font-size:13px;margin:2px auto 9px}
+  .compact .theme-caption {margin-bottom:8px}
+  .compact .theme-grid {row-gap:7px}
+}

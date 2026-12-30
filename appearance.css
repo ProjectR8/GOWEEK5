@@ -1,0 +1,259 @@
+/* Application palettes are private. Public banners, photos, map tiles, user
+   frames and the colors of individual chat authors keep their own artwork.
+   Aurora uses the original styles, including the optional winter backdrop. */
+[data-palette="aurora"] {
+  --ui-base:#17122f;
+  --ui-accent:#d5c1ff;
+  --ui-quiet:#d0c8e5;
+  --ui-surface:#ffffff0f;
+  --ui-rim:inset 0 1px 1px #ffffff42,inset 0 0 0 1px #e8ddff18;
+  --ui-art:radial-gradient(ellipse at 87% 2%,#ec9cad,transparent 58%),linear-gradient(130deg,#6540c2,#493087 82%);
+  --ui-scene:radial-gradient(ellipse at 110% 15%,#753974,transparent 66%),
+    radial-gradient(ellipse at 0% 100%,#5634a4,transparent 80%),#201541;
+  --ui-in:linear-gradient(139deg,#ffffff1e,#f8edff0b 82%),#372e56a8;
+  --ui-out:linear-gradient(124deg,#956be6c9,#7a57d1b3 52%,#9268dda6),#50378d66;
+}
+[data-palette="graphite"] {
+  --ui-base:#141518;
+  --ui-panel:#24262a;
+  --ui-accent:#f0f1f3;
+  --ui-glint:#ffffff;
+  --ui-quiet:#c1c4cb;
+  --ui-deep:#383b42;
+  --ui-tone:#73767c;
+  --ui-art:#34373c;
+  --ui-scene:var(--ui-base);
+  --ui-in:#282a30;
+  --ui-out:#454950;
+}
+[data-palette="lagoon"] {
+  --ui-base:#041c30;
+  --ui-panel:#0d3450;
+  --ui-accent:#8cf3ee;
+  --ui-glint:#c3fff8;
+  --ui-quiet:#b8dce8;
+  --ui-deep:#124a65;
+  --ui-tone:#117584;
+  --ui-art:linear-gradient(127deg,#08788a,#63d4ce 85%);
+  --ui-scene:radial-gradient(ellipse 104% 39% at -15% 23%,#117ba7a6,transparent 92%),
+    radial-gradient(ellipse 91% 45% at 112% 74%,#0cb5a690,transparent 89%),
+    radial-gradient(ellipse 73% 10% at 7% 85%,#216a8b70,transparent),
+    linear-gradient(153deg,#041c30,#082844 55%,#051626);
+  --ui-in:#18445cdb;
+  --ui-out:linear-gradient(123deg,#11668a,#08716e);
+}
+[data-palette="sunset"] {
+  --ui-base:#2a101c;
+  --ui-panel:#492132;
+  --ui-accent:#ffccab;
+  --ui-glint:#ffe5cb;
+  --ui-quiet:#f4d0d5;
+  --ui-deep:#6c2b43;
+  --ui-tone:#a44255;
+  --ui-art:linear-gradient(175deg,#ad3c5a,#ff955c 55%,#ffd986);
+  --ui-scene:radial-gradient(ellipse 90% 45% at 112% 26%,#cd655582,transparent 90%),
+    radial-gradient(ellipse 107% 36% at -20% 75%,#c33f6994,transparent 92%),
+    radial-gradient(ellipse 80% 17% at 85% 98%,#e6763a52,transparent),
+    linear-gradient(162deg,#2a101c,#521e3c 59%,#290f20);
+  --ui-in:#603046dd;
+  --ui-out:linear-gradient(118deg,#aa4453,#943159);
+}
+[data-palette="pine"] {
+  --ui-base:#0b2623;
+  --ui-panel:#163932;
+  --ui-accent:#b2edc9;
+  --ui-glint:#d6ffde;
+  --ui-quiet:#bddad0;
+  --ui-deep:#1e4a42;
+  --ui-tone:#2c705e;
+  --ui-art:#418577;
+  --ui-scene:var(--ui-base);
+  --ui-in:#1f433d;
+  --ui-out:#236350;
+}
+[data-palette="onyx"] {
+  --ui-base:#100e0c;
+  --ui-panel:#28221c;
+  --ui-accent:#f2d39d;
+  --ui-glint:#fff1cf;
+  --ui-quiet:#dbcebd;
+  --ui-deep:#403325;
+  --ui-tone:#82653c;
+  --ui-art:linear-gradient(135deg,#100e0c,#573f20 56%,#14110d);
+  --ui-scene:radial-gradient(ellipse 120% 79% at -36% 4%,transparent 93%,#dca95e38 93.25%,transparent 93.55%,transparent 97%,#f9d39821 97.2%,transparent 97.6%),
+    radial-gradient(ellipse 115% 65% at 124% 111%,transparent 78%,#a78d5a35 78.25%,transparent 78.55%),
+    radial-gradient(ellipse 93% 59% at 124% 67%,#9f723d50,transparent),
+    linear-gradient(136deg,#100e0c,#292016 36%,#110f0d 62%,#080807);
+  --ui-in:#302c26ef;
+  --ui-out:linear-gradient(130deg,#785e3c,#564023);
+}
+
+/* Rebind legacy glass tokens once, leaving the stock palette untouched. */
+:root[data-palette]:not([data-palette="aurora"]) {
+  --ui-rim:inset 0 1px 1px #ffffff38,inset 0 0 0 1px #ffffff13,0 4px 16px #0001;
+  --ui-surface:linear-gradient(125deg,#ffffff12,#ffffff08);
+  --ui-frost:linear-gradient(135deg,#ffffff16,#ffffff08),color-mix(in srgb,var(--ui-panel) 61%,transparent);
+  --ui-action:linear-gradient(128deg,var(--ui-glint),var(--ui-accent));
+  --ui-card:color-mix(in srgb,var(--ui-base) 70%,transparent);
+  --au-base:var(--ui-base);
+  --au-indigo:var(--ui-panel);
+  --au-deep:var(--ui-deep);
+  --au-violet:var(--ui-tone);
+  --au-purple:var(--ui-accent);
+  --au-lavender:var(--ui-accent);
+  --au-rose:var(--ui-accent);
+  --au-glint:var(--ui-glint);
+  --au-peach:var(--ui-glint);
+  --au-text:#fcfcfc;
+  --glass-aurora:var(--ui-frost);
+  --glass-frost:var(--ui-frost);
+  --glass-dark:var(--ui-panel);
+  --glass-solid:var(--ui-panel);
+  --accent-grad:var(--ui-out);
+  --accent-shadow:0 6px 16px #0002;
+  --winter-bg:var(--ui-scene);
+  --winter-rim:var(--ui-rim);
+  --winter-glass:var(--ui-frost);
+  background:var(--ui-base);
+}
+html:root[data-palette]:is([data-palette="graphite"],[data-palette="pine"]) {
+  --ui-surface:#ffffff0b;
+  --ui-frost:color-mix(in srgb,var(--ui-panel) 88%,transparent);
+  --ui-action:var(--ui-accent);
+  --ui-rim:inset 0 0 0 1px #ffffff17;
+}
+.palette-sky {
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:-1;
+  background:var(--ui-scene);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell {
+  --quiet:var(--ui-quiet);
+  --night:var(--ui-scene);
+  --surface:var(--ui-surface);
+  --rim:var(--ui-rim);
+  --lens:var(--ui-frost);
+  --control-edge:var(--ui-rim);
+  --go-glass:var(--ui-frost);
+  --go-rim:var(--ui-rim);
+}
+html[data-palette]:not([data-palette="aurora"]) .entry {background-color:var(--ui-base)}
+html[data-palette]:not([data-palette="aurora"]) :is(.entry-space,.winter-intro,.welcome),
+html[data-palette]:not([data-palette="aurora"]) .app-shell .fs-screen:not(.map-screen) {
+  background:var(--ui-scene);
+  --room-lens:var(--ui-frost);
+  --room-light:var(--ui-rim);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.go-head,.find-bar,.ep2-head,.msg-strip:not(.composing)) {
+  background:var(--ui-card);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .bottom-nav,
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.go-page .settings-list,.menu-choices,.pop-menu,.pc-tabs,.glass-search,.inbox-search) {
+  background:var(--ui-frost);
+  box-shadow:var(--ui-rim);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.pc-tabs .pc-ind,.g-icon.is-on),
+html[data-palette]:not([data-palette="aurora"]) .bottom-nav .nav-glow::before {
+  background:color-mix(in srgb,var(--ui-accent) 24%,transparent);
+  box-shadow:var(--ui-rim);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .screen-home .wheel-stage .wheel-card > .wheel-body,
+html[data-palette]:not([data-palette="aurora"]) .screen-home .wheel-stage .wheel-card .orbit-date {
+  background:var(--ui-card);
+  box-shadow:var(--ui-rim);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.bottom-nav button.nav-create .nav-icon,.orbit-join,.winter-empty button:only-of-type,
+    .ep-cta:not(:disabled),.chat-send:not(:disabled),.primary:not(:disabled),.prime-cta:not(:disabled),.ig-btn-accent:not(:disabled)) {
+  background:var(--ui-action);
+  color:var(--ui-base);
+  text-shadow:none;
+  box-shadow:var(--ui-rim);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.bottom-nav .nav-create .nav-icon svg,.chat-send:not(:disabled) svg) {color:var(--ui-base)}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.home-days button:not([aria-pressed=true]),.pf-meta,.pf-bio,.ig-stats span,.thread-text small,
+    .bottom-nav button:not(.active),.chat-list .chat-day,.group-title small,.go-body .muted) {color:var(--ui-quiet)}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.bottom-nav button.active:not(.nav-create),.pf-meta a,.pf-meta button,.settings-list button .settings-icon,
+    .orbit-save[aria-pressed=true],.ig-profile .pf-prime .prime-mark,.inbox .contact-write svg,.chat-check) {color:var(--ui-accent)}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .screen-home .wheel-ruler::after,
+html[data-palette]:not([data-palette="aurora"]) .app-shell .home-days button[aria-pressed=true]::after {
+  background:var(--ui-accent);
+  box-shadow:none;
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.ig-edit,.inbox .unread-count,.switch.on,.pf-edit,
+    .conversation-face,.inbox .contact-write,.passport-bar i,.person-screen .pc-ind) {background:var(--ui-tone)}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.settings-list button .settings-icon,.pf-tags span,.passport-mini,.pf-share,.pf-settings) {
+  background:var(--ui-surface);
+  box-shadow:var(--ui-rim);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .ig-profile .pf-cover-default:not(.themed) {background:var(--ui-out)}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .group-screen .chat-list .chat-row .chat-bubble:not(.failed),
+html[data-palette]:not([data-palette="aurora"]) .app-shell .menu-sample {background:var(--ui-in)}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .group-screen .chat-list .chat-row.mine .chat-bubble:not(.failed),
+html[data-palette]:not([data-palette="aurora"]) .app-shell .own .menu-sample {background:var(--ui-out)}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .chat-input .chat-send:disabled {background:#ffffff16;color:#fff9}
+
+html[data-palette]:not([data-palette="aurora"]) .app-shell .topbar::before {
+  background:linear-gradient(to bottom,var(--ui-base) 0%,transparent);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .ig-profile .ig-edit {
+  background:var(--ui-deep);
+  box-shadow:0 0 0 3px var(--ui-base);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .ig-profile .ig-avatar-ring {
+  box-shadow:0 0 0 4px var(--ui-base),0 10px 24px #0003;
+}
+html[data-palette]:not([data-palette="aurora"]) .welcome-fields :is(input,textarea)::placeholder {
+  color:var(--ui-quiet);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.chip.on,.inbox-global .thread-face,
+    .create-page .invite-art span,.wizard-dots .on,.wizard-dots .done) {
+  background:var(--ui-deep);
+  color:var(--ui-glint);
+  box-shadow:var(--ui-rim);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .invite-art span:nth-child(2) {background:var(--ui-tone)}
+html[data-palette]:not([data-palette="aurora"]) .app-shell .invite-art span:last-child {
+  background:var(--ui-frost);
+  color:var(--ui-accent);
+}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.inbox h2,.inbox-global>svg,.create-page>p,
+    .chip:not(.on),.pf-tags span) {color:var(--ui-quiet)}
+html[data-palette]:not([data-palette="aurora"]) .app-shell :is(.inbox-search input,.chat-input textarea,.glass-search input)::placeholder {color:var(--ui-quiet)}
+
+/* Only change the UI. The registration ticket is an immediate preview. */
+html[data-palette]:not([data-palette="aurora"]) .welcome {
+  --mist:var(--ui-quiet);
+  --wash:var(--ui-surface);
+  --shine:var(--ui-rim);
+}
+html[data-palette]:not([data-palette="aurora"]) .welcome::before {content:none}
+html[data-palette]:not([data-palette="aurora"]) .welcome .welcome-ticket {
+  background:var(--ui-out);
+  box-shadow:var(--ui-rim),0 18px 28px -12px #0005;
+}
+html[data-palette]:not([data-palette="aurora"]) .welcome :is(.welcome-next,.welcome-choices button[aria-pressed=true],.welcome-progress i.done) {
+  background:var(--ui-action);
+  color:var(--ui-base);
+  box-shadow:var(--ui-rim);
+}
+html[data-palette]:not([data-palette="aurora"]) .welcome :is(.welcome-fields label,.welcome-choices svg,.welcome-model) {color:var(--ui-quiet)}
+html[data-palette]:not([data-palette="aurora"]) .welcome .welcome-choices [aria-pressed=true] svg {color:inherit}
+html[data-palette="graphite"] .welcome-sky,
+html[data-palette="graphite"] .welcome-ticket::before,
+html[data-palette="graphite"] .welcome-ticket::after {display:none}
+html[data-palette="graphite"] .welcome-ticket {animation:none}
+@supports not (background:color-mix(in srgb,black,white)) {
+  html:root[data-palette]:not([data-palette="aurora"]) {
+    --ui-frost:var(--ui-panel);
+    --ui-card:var(--ui-base);
+  }
+  html[data-palette]:not([data-palette="aurora"]) .app-shell .bottom-nav .nav-glow::before {background:#ffffff24}
+}
+@media (prefers-reduced-transparency:reduce) {
+  html:root[data-palette]:not([data-palette="aurora"]) {
+    --ui-card:var(--ui-base);
+    --ui-frost:var(--ui-panel);
+  }
+}

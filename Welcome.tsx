@@ -6,6 +6,8 @@ import {createArt} from './WelcomeArt';
 import {success, tap, tick} from './haptics';
 import LogoMark from './LogoMark';
 import './welcome.css';
+import { ThemePicker } from './ThemePicker';
+import type { Appearance } from './useAppearance';
 
 const topics = [
   ['Музыка', Music2], ['Кино', Film], ['Игры', Gamepad2], ['Прогулки', Footprints],
@@ -18,6 +20,7 @@ const fallback=[MessageCircle,MapPin,Headphones];
 const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 type Profile={name:string;age:number;city:string;interests:string[];bio:string};
 type Props={
+  appearance: Appearance;
   name:string;
   cities:string[];
   back:RefObject<(()=>void)|null>;
@@ -136,7 +139,7 @@ function Pass({name,age,city,interests}:Profile){
   </div>;
 }
 
-export default function Welcome({name:initialName,cities,back,postpone,save,reload}:Props){
+export default function Welcome({appearance,name:initialName,cities,back,postpone,save,reload}:Props){
   const [name,setName]=useState(initialName.slice(0,40));
   const [age,setAge]=useState('');
   const [city,setCity]=useState('');
@@ -300,10 +303,13 @@ export default function Welcome({name:initialName,cities,back,postpone,save,relo
             placeholder="Свой интерес" value={custom} onChange={e=>setCustom(e.target.value)}/>
             <button type="button" aria-label="Отменить" onClick={()=>setCustom(null)}><X/></button></label></div>}
         </>}
-        {step===3&&<div className="welcome-fields">
-          <label><span>О себе · по желанию<textarea rows={2} placeholder="Например, ищу компанию на каток" value={bio}
-            onChange={e=>setBio(e.target.value)} maxLength={300} disabled={saved||busy}/></span></label>
-        </div>}
+        {step===3&&<>
+          <ThemePicker appearance={appearance} compact/>
+          <div className="welcome-fields">
+            <label><span>О себе · по желанию<textarea rows={2} placeholder="Например, ищу компанию на каток" value={bio}
+              onChange={e=>setBio(e.target.value)} maxLength={300} disabled={saved||busy}/></span></label>
+          </div>
+        </>}
       </div>
     </div>
     <footer>

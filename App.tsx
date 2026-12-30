@@ -10,6 +10,7 @@ import { eventCover as coverForEvent } from './eventCover';
 import {EventAttendance, useEventMembers} from './EventAttendance';
 import { lightAtTouch } from "./glass";
 import Subpage from './Subpage';
+import { useAppearance } from './useAppearance';
 import { makePreviews } from './previewCache';
 import { plural } from './format';
 import { lazy, Suspense, useMemo, useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -96,6 +97,7 @@ import {
 import GroupScreen from './GroupScreen';
 import ChatsScreen from './ChatsScreen';
 import EventTabs from './EventTabs';
+const AppearancePanel = lazy(() => import('./ThemePicker'));
 const Welcome = lazy(() => import('./Welcome'));
 const MapScreen = lazy(() => import('./MapScreen'));
 const FindScreen = lazy(() => import('./find/FindScreen'));
@@ -118,6 +120,7 @@ type TelegramWebApp = {
   initData: string;
   initDataUnsafe?: {
     user?: {
+      id?: number;
       first_name?: string;
       last_name?: string;
       username?: string;
@@ -1353,7 +1356,7 @@ export default function App() {
   const [filtersSaving, setFiltersSaving] = useState(false);
   const [swipeCount, setSwipeCount] = useState(0);
   const [savedOpen, setSavedOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean | 'appearance'>(false);
   const [savedPeople, setSavedPeople] = useState<ApiProfile[]>([]);
   const [savedUids, setSavedUids] = useState<string[]>([]);
   const [savedLimit, setSavedLimit] = useState<number | null>(null);
@@ -1448,6 +1451,7 @@ export default function App() {
   };
 
   const isPrime = Boolean(profile?.prime?.active);
+  const appearance = useAppearance(isPrime);
 
   // Самые частые интересы среди загруженных анкет — варианты для расширенного поиска.
   const discoveryOptions = (() => {
@@ -1579,8 +1583,6 @@ export default function App() {
     tg.ready();
     tg.expand();
     tg.disableVerticalSwipes?.();
-    tg.setHeaderColor?.('#0a0613');
-    tg.setBackgroundColor?.('#0a0613');
 
     const telegramName = [
       tg.initDataUnsafe?.user?.first_name,
@@ -2068,7 +2070,7 @@ export default function App() {
     } else if (primeScreen) {
       setPrimeScreen('');
     } else if (settingsOpen) {
-      setSettingsOpen(false);
+      setSettingsOpen(settingsOpen === 'appearance');
     } else if (savedOpen) {
       setSavedOpen(false);
     } else if (notificationsOpen) {
@@ -3291,7 +3293,7 @@ export default function App() {
     return <>{splash}
       <Suspense fallback={<div className="entry-space" role="status" aria-label="Загружаем анкету"/>}>
         <div inert={showSplash}>
-          <Welcome back={welcomeBack} cities={CITIES}
+          <Welcome back={welcomeBack} cities={CITIES} appearance={appearance}
             name={window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name || ''}
             postpone={()=>setPostponed(true)}
             save={goSaveProfile}
@@ -3334,9 +3336,10 @@ export default function App() {
   return (
     <>{splash}
     <div inert={showSplash} onPointerDownCapture={lightAtTouch} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
-      {winter && tab!=='profile' ? <div className="winter-sky" aria-hidden="true"/> : <AuroraBackground tab={tab} />}
+      {appearance.current !== 'aurora' ? <div className="palette-sky" aria-hidden="true"/> :
+        winter && tab!=='profile' ? <div className="winter-sky" aria-hidden="true"/> : <AuroraBackground tab={tab} />}
       {!showSplash && tab!=='profile' && <WinterDecor scene={tab==='home'?'home':'indoor'} paused={canGoBack||kbOpen}/>}
-      {!winter&&tab==='home'&&<div className="orbit-sky" aria-hidden><div key={tone} data-tone={tone}/></div>}
+      {appearance.current==='aurora'&&!winter&&tab==='home'&&<div className="orbit-sky" aria-hidden><div key={tone} data-tone={tone}/></div>}
       <header className="topbar">
         <button
           className="brand"
@@ -5282,7 +5285,17 @@ export default function App() {
         </Subpage>
       )}
 
-      {settingsOpen && profile && (
+      {settingsOpen === 'appearance' && profile && !primeScreen && (
+        <Subpage title="Оформление" variant="appearance" onClose={() => setSettingsOpen(true)}>
+          <Suspense fallback={<p role="status">Загружаем темы…</p>}>
+            <AppearancePanel appearance={appearance}
+              onStudio={() => setPrimeScreen('studio')}
+              onPrime={() => setPrimeScreen('page')}/>
+          </Suspense>
+        </Subpage>
+      )}
+
+      {settingsOpen === true && profile && (
         <Subpage title="Настройки" variant="preferences" onClose={() => setSettingsOpen(false)}>
           <div className="pref-user">
             <span>{profile.photoUrl ? <img src={profile.photoUrl} alt=""/> : profile.name.slice(0,1)}</span>
@@ -5311,10 +5324,7 @@ export default function App() {
                 </button>
 
                 <button
-                  onClick={() => {
-                    setSettingsOpen(false);
-                    setPrimeScreen('studio');
-                  }}
+                  onClick={() => setSettingsOpen('appearance')}
                 >
                   <span className="settings-icon"><Palette size={17} /></span>
                   <b>Оформление</b>
