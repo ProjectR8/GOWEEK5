@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { useWinter, snowCovers, WinterBanner } from './Winter';
+import { useWinter, snowCovers } from './Winter';
 import { Check, ChevronLeft, Lock, Trash2, Upload } from 'lucide-react';
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import { storage } from './firebase';
@@ -541,7 +541,7 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
             <div className="studio-preview" data-ptheme={preview.theme}>
               <div className={`prime-demo-card${frameClass(preview)}`}>
                 {preview.banner ? <ProfileBanner banner={preview.banner} decor={preview.decor} /> :
-                  <WinterBanner paused/>}
+                  <div className="pbanner" aria-hidden="true"><div className={active ? 'pf-cover-default themed' : 'pf-cover-default'}/></div>}
 
                 <div className="prime-demo-body">
                   <span className={`prime-demo-avatar${frameClass(preview)}`}>
@@ -563,8 +563,7 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
               <h2 className="prime-h2">Зимние баннеры</h2>
               <div>
                 {snowCovers.map(cover=>{
-                  const chosen = selectedWinter ? cover.id===selectedWinter.id :
-                    draft.bannerType==='none' && cover.id==='midnight';
+                  const chosen = Boolean(selectedWinter && cover.id===selectedWinter.id);
                   return <button key={cover.id} type="button" aria-label={cover.title}
                     aria-pressed={chosen} disabled={busy} onClick={()=>{
                       if(chosen)return;
@@ -576,7 +575,7 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
                   </button>
                 })}
               </div>
-              <p>{selectedWinter ? selectedWinter.title : draft.bannerType==='none' ? 'Новогодняя ночь · по умолчанию' : 'Выбери обложку для примерки'}</p>
+              <p>{selectedWinter ? selectedWinter.title : 'Выбери обложку для примерки'}</p>
             </section>}
 
             <section className="prime-section">

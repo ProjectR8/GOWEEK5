@@ -1,5 +1,4 @@
-import {Camera} from 'lucide-react';
-import {WinterDecor, WinterIntro, WinterLights, WinterBanner, WinterSettings, useWinter} from './Winter';
+import {WinterDecor, WinterIntro, WinterLights, WinterSettings, useWinter} from './Winter';
 import {HomeDays, datesForPeriod, type HomePeriod} from './Orbit';
 import {ShareDialog,type ShareItem} from './Actions';
 import {ShieldCheck} from 'lucide-react';
@@ -82,7 +81,7 @@ import {
   type PrimeFilters,
   type PrimeView,
 } from './goApi';
-import { PrimeBadge, PrimeMark, ProfileBanner, ProfileNameLine, frameClass } from './PrimeKit';
+import { PrimeBadge, ProfilePrimeMark as PrimeMark, ProfileBanner, ProfileNameLine, frameClass } from './PrimeKit';
 import PrimeDiscovery from './PrimeDiscovery';
 import SavedSheet from './SavedSheet';
 import {
@@ -1219,7 +1218,6 @@ export default function App() {
   const {enabled:winter}=useWinter();
   const [introDone,setIntroDone]=useState(false);
   const [period,setPeriod]=useState<HomePeriod>('all');
-  const [profileTab,setProfileTab]=useState<'plans'|'saved'|'photos'>('plans');
   const [tab, setTab] = useState<Tab>('home');
   const [swipeLock, setSwipeLock] = useState(false);
   const [tabDir, setTabDir] = useState<'left' | 'right' | ''>('');
@@ -3170,9 +3168,6 @@ export default function App() {
   const listedEvents=eventsOpen==='saved'?events.filter(e=>bookmarks.ids.includes(e.id)).map(e=>({...e,forYou:false})):eventsOpen==='joined' ? events.filter(e=>e.joined).map(e=>({...e,forYou:false})) : filteredEvents;
   const days = datesForPeriod(period,todayStr());
   const wheelEvents = (days ? upcomingEvents.filter(event=>days.includes(event.date)) : upcomingEvents).slice(0,10);
-  const myEvents = profileTab==='plans' ? upcomingEvents.filter(event=>event.joined)
-    : events.filter(event=>bookmarks.ids.includes(event.id));
-
   const detailMatch = detailPerson
     ? scorePerson(profile, detailPerson)
     : null;
@@ -3339,8 +3334,8 @@ export default function App() {
   return (
     <>{splash}
     <div inert={showSplash} onPointerDownCapture={lightAtTouch} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
-      {winter ? <div className="winter-sky" aria-hidden="true"/> : <AuroraBackground tab={tab} />}
-      {!showSplash && <WinterDecor scene={tab==='home'?'home':'indoor'} paused={canGoBack||kbOpen}/>}
+      {winter && tab!=='profile' ? <div className="winter-sky" aria-hidden="true"/> : <AuroraBackground tab={tab} />}
+      {!showSplash && tab!=='profile' && <WinterDecor scene={tab==='home'?'home':'indoor'} paused={canGoBack||kbOpen}/>}
       {!winter&&tab==='home'&&<div className="orbit-sky" aria-hidden><div key={tone} data-tone={tone}/></div>}
       <header className="topbar">
         <button
@@ -3355,7 +3350,6 @@ export default function App() {
         {tab==='home' && authStatus==='signed-in' && profile && (
           <WalkPreview key={profile.uid} city={profile.city} paused={canGoBack} open={openWalk}/>
         )}
-        {tab==='profile'&&<strong className="profile-title">Профиль</strong>}
         <div className="top-actions">
           {tab === 'people' && (
             <GlassIconButton
@@ -3498,7 +3492,7 @@ export default function App() {
               </div>
             )}
 
-            <div className="home-quick" data-paused={canGoBack||showSplash||undefined}>
+            <div className="home-quick">
               <WinterLights/>
               <button
                 className="quick-tile quick-walk"
@@ -4106,12 +4100,9 @@ export default function App() {
                   {profile.prime?.banner ? (
                     <ProfileBanner banner={profile.prime.banner} decor={profile.prime.decor} />
                   ) : (
-                    winter ? <WinterBanner paused={Boolean(primeScreen||settingsOpen||detail||chatsOpen||eventsOpen||viewPost||kbOpen)}/> :
                     <div className={`pf-cover-default${profile.prime?.active ? ' themed' : ''}`} aria-hidden="true" />
                   )}
 
-                  <GlassIconButton label="Изменить баннер" size="sm" className="pf-camera"
-                    onClick={()=>setPrimeScreen('studio')}><Camera size={18}/></GlassIconButton>
                   <GlassIconButton
                     label="Поделиться профилем"
                     size="sm"
@@ -4160,7 +4151,7 @@ export default function App() {
                   </div>
 
                   <h1 className="pf-name">
-                    <ProfileNameLine onPrime={()=>setPrimeScreen('page')} name={profile.name} age={profile.age} prime={profile.prime} onHint={(text) => setNotice(text)} />
+                    <ProfileNameLine name={profile.name} age={profile.age} prime={profile.prime} onHint={(text) => setNotice(text)} />
                   </h1>
 
                   {(profile.username || profile.city) && (
@@ -4199,21 +4190,16 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="profile-tabs" role="group" aria-label="В профиле">
-                  {([['plans','Планы'],['saved','Сохранённые'],['photos','Фото']] as const).map(([id,title])=>
-                    <button type="button" key={id} aria-pressed={profileTab===id} onClick={()=>setProfileTab(id)}>{title}</button>)}
-                </div>
-                {profileTab!=='photos' ? <div className="profile-events">
-                  {myEvents.map(event=><button type="button" key={event.id} onClick={()=>openEvent(event.id)}>
-                    <span className="ep2-cover"><CoverArt frame={event.frame} url={coverForEvent(event)} category={event.category} icon /></span>
-                    <span><small>{event.date===todayStr()?'Сегодня':displayDate(event.date)}, {event.time}</small><b>{event.title}</b><small>{event.place}</small></span>
-                    {event.joined?<Check size={18} aria-label="Ты участвуешь"/>:<ChevronRight size={17}/>}
-                  </button>)}
-                  {!myEvents.length && <div>
-                    <p>{profileTab==='plans'?'Здесь будут встречи, на которые ты запишешься.':'Нажми на закладку у встречи, чтобы сохранить её на этом устройстве.'}</p>
-                    <button type="button" onClick={()=>changeTab('home')}>Найти встречу</button>
-                  </div>}
-                </div> : <>
+                <button
+                  className="pf-prime"
+                  onClick={() => setPrimeScreen('page')}
+                >
+                  <PrimeMark size={16} />
+                  <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
+                </button>
+
+                {authStatus === 'signed-in' && <PassportCard />}
+
                 <div className="pf-posts-head">
                   <b>Публикации</b>
 
@@ -4253,17 +4239,6 @@ export default function App() {
                     Добавить первое фото
                   </button>
                 )}
-                </>}
-                <button
-                  className="pf-prime"
-                  onClick={() => setPrimeScreen('page')}
-                >
-                  <PrimeMark size={16} />
-                  <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
-                </button>
-
-                {authStatus === 'signed-in' && <PassportCard />}
-
               </>
             ) : (
               <>
@@ -4943,7 +4918,7 @@ export default function App() {
               />
             </div>
           ) : (
-            <div className="fs-banner-bg fs-banner-default pc-sky" aria-hidden="true"><WinterBanner paused/></div>
+            <div className="fs-banner-bg fs-banner-default pc-sky" aria-hidden="true" />
           )}
 
           <PersonDeck

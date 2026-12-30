@@ -181,22 +181,36 @@ function FounderMark({ size = 14 }: { size?: number }) {
   );
 }
 
+// Фирменный знак: огранённый кристалл. Рисуется в SVG, без внешних картинок.
+export function ProfilePrimeMark({ size = 12 }: { size?: number }) {
+  return (
+    <svg
+      className="prime-mark"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path d="M12 2 21 9 12 22 3 9Z" fill="currentColor" opacity=".92" />
+      <path d="M3 9h18M12 2 8 9l4 13 4-13-4-7" fill="none" stroke="rgba(10,6,19,.55)" strokeWidth="1.1" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /**
  * Имя в шапке профиля: значок основателя слева, значок PRIME справа,
- * для владельца подписки значок ведёт на страницу GO-PRIME.
+ * имя остаётся по центру и не сдвигается. Только знаки, без текста; по нажатию — подсказка.
  */
 export function ProfileNameLine({
   name,
   age,
   prime,
   onHint,
-  onPrime,
 }: {
   name: string;
   age?: number;
   prime: { active: boolean; founderNo: number } | undefined | null;
   onHint?: (text: string) => void;
-  onPrime?: () => void;
 }) {
   const founder = Boolean(prime && prime.founderNo > 0);
   const active = Boolean(prime && prime.active);
@@ -228,9 +242,9 @@ export function ProfileNameLine({
             className="pf-medal pf-medal-prime"
             aria-label="GO-PRIME"
             title="GO-PRIME"
-            onClick={onPrime ?? (() => onHint?.('GO-PRIME активен'))}
+            onClick={() => onHint?.('GO-PRIME активен')}
           >
-            <PrimeMark size={17} /><b>PRIME</b>
+            <ProfilePrimeMark size={14} />
           </button>
         )}
       </span>

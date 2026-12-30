@@ -6,7 +6,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react"
 import { ArrowRight, Snowflake, Wind } from "lucide-react"
@@ -188,72 +187,12 @@ export const WinterLights = memo(function WinterLights() {
   return useWinter().enabled ? <StringLights /> : null
 })
 
-// The two strings have different arcs. Positions are exported in the camera's
-// orthographic coordinates alongside the transparent renders.
-const fixtures = {
-  gala: [
-    [8, 24.116, 3.788, "Champagne"],
-    [46, 41.675, 4.098, "Apricot"],
-    [74, 47.202, 4.181, "Champagne"],
-    [102, 52.428, 4.49, "Arctic"],
-    [128, 50.368, 4.172, "Peach"],
-    [157, 52.096, 3.854, "Champagne"],
-    [187, 47.286, 4.182, "Apricot"],
-    [216, 49.527, 4.077, "Arctic"],
-    [245, 52.171, 3.887, "Champagne"],
-    [273, 51.279, 4.783, "Apricot"],
-    [303, 45.377, 4.75, "Champagne"],
-    [330, 42.54, 4.318, "Arctic"],
-    [359, 40.782, 4.767, "Peach"],
-    [391, 26.173, 4.696, "Apricot"],
-  ],
-  festoon: [
-    [8, 10.825, 2.342, "Champagne"],
-    [39, 19.878, 3.025, "Apricot"],
-    [68, 18.416, 2.529, "Champagne"],
-    [97, 19.436, 2.905, "Arctic"],
-    [128, 18.682, 2.195, "Peach"],
-    [158, 21.555, 2.477, "Champagne"],
-    [188, 24.672, 2.47, "Apricot"],
-    [216, 28.01, 2.552, "Arctic"],
-    [247, 26.883, 2.499, "Champagne"],
-    [276, 23.277, 2.205, "Apricot"],
-    [306, 20.032, 2.652, "Champagne"],
-    [333, 15.577, 2.429, "Arctic"],
-    [360, 14.284, 2.306, "Peach"],
-    [391, 14.929, 2.726, "Apricot"],
-  ],
-} as const
-const glowColors = {
-  Champagne: "255,173,69",
-  Apricot: "255,125,32",
-  Arctic: "169,156,255",
-  Peach: "255,88,79",
-}
+// The warm light is already baked into each render.
 function StringLights({ long = false }: { long?: boolean }) {
-  const key = long ? "gala" : "festoon",
-    height = long ? 152 : 54
-  return (
-    <div className={"stringLights " + key} aria-hidden="true">
-      <img src={pic(key)} alt="" draggable={false} />
-      {fixtures[key].map(([x, y, r, hue], i) => (
-        <i
-          key={x}
-          style={
-            {
-              left: x / 4 + "%",
-              top: (y * 100) / height + "%",
-              width: r * (long ? 3.5 : 4.25) + "%",
-              "--lamp": glowColors[hue],
-              animationDelay: -i * 1.66 + "s",
-              animationDuration: 3.4 + 0.68 * (i % 4) + "s",
-            } as CSSProperties
-          }
-        />
-      ))}
-    </div>
-  )
+  const name = long ? "gala" : "festoon"
+  return <img className={"stringLights " + name} src={pic(name)} alt="" aria-hidden="true" draggable={false} />
 }
+
 // A small camera-space particle field. A flake travels through successive
 // planes of focus. Its apparent velocity, scale and drift depend on depth.
 // Sprites are prepared once, not rebuilt during animation.
