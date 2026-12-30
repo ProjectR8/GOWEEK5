@@ -256,6 +256,7 @@ export default function Welcome({appearance,name:initialName,cities,back,postpon
     }
   }
 
+  const PlainIcon = fallback[step];
   return <form ref={root} className="welcome" aria-label={titles[step]} tabIndex={-1} data-step={step} data-no-tab-swipe
     onSubmit={e=>{e.preventDefault();void advance();}} onInput={()=>setError('')}>
     <header>
@@ -270,7 +271,8 @@ export default function Welcome({appearance,name:initialName,cities,back,postpon
       <div ref={stage} className="welcome-stage">
         <Sky/>
         <WinterDecor scene="indoor"/>
-        {step!==3?<Sculpture step={step}/>:<Pass {...profile}/>}
+        {step===3 ? <Pass {...profile}/> : appearance.glass ? <Sculpture step={step}/> :
+          <div className="welcome-model" aria-hidden><PlainIcon size={106} strokeWidth={1.45}/></div>}
       </div>
       <div className="welcome-page" key={step} ref={page}>
         <h1 tabIndex={-1}>{titles[step]}</h1>

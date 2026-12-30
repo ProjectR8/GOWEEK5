@@ -3280,7 +3280,7 @@ export default function App() {
   }, [authStatus, dataLoading, profile, setNotice]);
 
   // Keep the splash mounted while the first screen paints underneath it.
-  const splash = showSplash && <Splash key="launch" error={bootError}
+  const splash = showSplash && <Splash key="launch" glass={appearance.glass} error={bootError}
     ready={initialLoaded} onRetry={retryBoot} onDone={()=>setGreeted(true)}/>;
   if (showSplash && (!initialLoaded || bootError)) return <>{splash}</>;
 
@@ -3335,7 +3335,7 @@ export default function App() {
 
   return (
     <>{splash}
-    <div inert={showSplash} onPointerDownCapture={lightAtTouch} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
+    <div inert={showSplash} onPointerDownCapture={appearance.glass ? lightAtTouch : undefined} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
       {appearance.current !== 'aurora' ? <div className="palette-sky" aria-hidden="true"/> :
         winter && tab!=='profile' ? <div className="winter-sky" aria-hidden="true"/> : <AuroraBackground tab={tab} />}
       {!showSplash && tab!=='profile' && <WinterDecor scene={tab==='home'?'home':'indoor'} paused={canGoBack||kbOpen}/>}

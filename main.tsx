@@ -11,6 +11,7 @@ import { WinterMode } from './Winter';
 import '@fontsource-variable/golos-text';
 import './winter.css';
 import './appearance.css';
+import './flat.css';
 import { installTouchGuard } from './touchGuard';
 
 installTouchGuard();

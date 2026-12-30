@@ -21,9 +21,36 @@ function read(key: string): Palette {
   }
 }
 
+function readGlass(key: string) {
+  try {
+    return localStorage.getItem(key) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
 export function useAppearance(prime: boolean) {
   const account = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
   const key = 'go:appearance:v1:' + (account ?? 'device');
+  const glassKey = 'go:liquid-glass:v1:' + (account ?? 'device');
+  const [material, setMaterial] = useState(() => ({
+    key: glassKey, enabled: readGlass(glassKey), temporary: false,
+  }));
+  const glass = material.key === glassKey ? material.enabled : readGlass(glassKey);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute('data-flat', !glass);
+    return () => root.removeAttribute('data-flat');
+  }, [glass]);
+
+  function toggleGlass() {
+    let saved = true;
+    try {
+      localStorage.setItem(glassKey, glass ? 'off' : 'on');
+    } catch { saved = false; }
+    setMaterial({ key: glassKey, enabled: !glass, temporary: !saved });
+  }
+
   const [choice, setChoice] = useState(() => ({ key, id: read(key) }));
   const [temporary, setTemporary] = useState(false);
   const preferred = choice.key === key ? choice.id : read(key);
@@ -48,7 +75,8 @@ export function useAppearance(prime: boolean) {
       setTemporary(false);
     } catch { setTemporary(true); }
   }
-  return { current, prime, choose, temporary };
+  return { current, prime, choose, temporary, glass, toggleGlass,
+    glassTemporary: material.key === glassKey && material.temporary };
 }
 
 export type Appearance = ReturnType<typeof useAppearance>;

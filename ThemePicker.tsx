@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CheckCheck, ChevronRight, Gem, LockKeyhole, PanelsTopLeft } from 'lucide-react';
+import { Check, CheckCheck, ChevronRight, Gem, Layers, LockKeyhole, PanelsTopLeft } from 'lucide-react';
 import { tick } from './haptics';
 import { palettes, type Appearance, type Palette } from './useAppearance';
 import './themePicker.css';
@@ -113,6 +113,16 @@ export default function AppearancePanel({ appearance, onStudio, onPrime }: {
 }) {
   return <>
     <ThemePicker appearance={appearance} onPrime={onPrime}/>
+    <button type="button" className="material-switch" role="switch" aria-checked={appearance.glass}
+      aria-label="Жидкое стекло" aria-describedby="material-summary"
+      onClick={() => { tick(); appearance.toggleGlass(); }}>
+      <Layers size={22} aria-hidden="true"/>
+      <span><b>Жидкое стекло</b>
+        <span id="material-summary">{appearance.glass ? 'Размытие и блики при касании' : 'Непрозрачные панели без бликов'}</span>
+      </span>
+      <i aria-hidden="true"/>
+    </button>
+    {appearance.glassTemporary && <p className="theme-feedback" role="status">Настройка действует до закрытия приложения.</p>}
     <button className="theme-studio" type="button" onClick={onStudio}>
       <PanelsTopLeft size={22} />
       <span><b>Оформление профиля</b><span>Баннер, рамка и украшения</span></span>

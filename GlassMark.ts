@@ -44,50 +44,38 @@ function mesh(){
 
 const vertex=`
 attribute vec3 pos, normal;
-uniform vec3 angle;
+uniform vec2 angle;
 varying vec3 N,P;
 void main(){
-  vec3 c=cos(angle),s=sin(angle);
-  mat3 R=mat3(c.z,s.z,0., -s.z,c.z,0., 0.,0.,1.)
-        *mat3(c.y,0.,-s.y, 0.,1.,0., s.y,0.,c.y)
+  vec2 c=cos(angle),s=sin(angle);
+  mat3 R=mat3(c.y,0.,-s.y, 0.,1.,0., s.y,0.,c.y)
         *mat3(1.,0.,0., 0.,c.x,s.x, 0.,-s.x,c.x);
   P=R*pos;
   N=normalize(R*normal);
   gl_Position=vec4(P.xy*.849,-P.z*.4,1.-P.z*.19);
 }`;
 
+// A broad key light and a soft, palette-tinted rim. Light stays fixed in
+// the room: reflections move only when the user actually tilts the mark.
 const fragment=`
 precision highp float;
 varying vec3 N,P;
-uniform float time;
-float line(float x,float w){return exp(-abs(x)/w);}
+uniform vec3 tint;
 void main(){
   vec3 v=normalize(vec3(0.,0.,5.26)-P), n=normalize(N);
   if(dot(n,v)<0.)n=-n;
-  vec3 r=reflect(-v,n);
-  float edge=pow(1.-clamp(dot(n,v),0.,1.),2.);
-  float phase=sin(time*1.55);
-  float h=r.y+.25*r.x+.15*phase+.20*P.x;
-  vec3 ice=vec3(.39,.75,1.), pink=vec3(1.,.43,.67);
-  vec3 ink=vec3(.065,.018,.20), lilac=vec3(.51,.32,.96);
-  vec3 tint=mix(ice,pink,smoothstep(-.86,.8,P.x-P.y*.7));
-  vec3 col=mix(ink,lilac,.31+.24*sin(4.*P.y+2.*P.x+time)+.18*r.z);
-  col+=tint*(.11+.42*max(0.,r.y));
-  // Studio softboxes, a narrow rim and a moving band of dispersed light.
-  col+=vec3(.78,.74,1.)*(line(h-.65,.24)+.62*line(h-.63,.025));
-  col+=tint*(line(h+.56,.19)+.65*line(h+.52,.035));
-  col+=vec3(1.,.91,.73)*line(h+.68,.035)*smoothstep(-.7,.6,P.x);
-  float strip=r.x+.48*r.y+.38*P.x+.35*phase;
-  col+=vec3(.94,.88,1.)*(.75*line(strip+.68,.18)+.9*line(strip+.69,.022));
-  col+=vec3(.78,.66,1.)*(.64*line(strip-.93,.12)+.85*line(strip-.88,.03));
-  col+=tint*edge*1.9+vec3(.96,.88,1.)*pow(edge,3.);
-  float shine=P.x+.46*P.y-1.6*sin(time*1.52-1.66);
-  col+=vec3(1.,.98,.97)*line(shine,.13)*(.53+.54*r.y);
-  col+=tint*pow(max(0.,1.-abs(n.z)),4.)*.36;
-  gl_FragColor=vec4(col*vec3(.90,.86,.98),1.);
+  vec3 key=normalize(vec3(-.52,.79,.64));
+  float diffuse=.5+.5*dot(n,key);
+  float edge=1.-clamp(dot(n,v),0.,1.);
+  float upper=smoothstep(-1.,1.,P.y-.38*P.x);
+  float sheen=pow(max(0.,dot(n,normalize(key+v))),16.);
+  vec3 pearl=mix(tint,vec3(1.),.24+.52*upper);
+  vec3 col=pearl*(.62+.38*diffuse)+.16*sheen;
+  col=mix(col,vec3(1.),.72*edge*edge);
+  gl_FragColor=vec4(col,1.);
 }`;
 
-// One small draw per frame; the caller retains a static image on unsupported devices.
+// Leave the standard white mark visible if the graphics context is unavailable.
 export function glassMark(canvas:HTMLCanvasElement){
   const gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power'});
   if(!gl)return;
@@ -123,19 +111,15 @@ export function glassMark(canvas:HTMLCanvasElement){
     gl.enableVertexAttribArray(slot);
   }
   upload(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices));
-  const angle=gl.getUniformLocation(program,'angle'), time=gl.getUniformLocation(program,'time');
+  const angle=gl.getUniformLocation(program,'angle'), tint=gl.getUniformLocation(program,'tint');
   gl.enable(gl.DEPTH_TEST);
-  return {dispose,draw(t:number,x:number,y:number,settle:number){
+  return {dispose,draw(pitch:number,yaw:number,accent:number){
     if(gl.isContextLost())return false;
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    const k=1-settle;
-    const pitch=k*(.245*Math.sin(t*1.8)+y);
-    const yaw=k*(-1.11*Math.exp(-t*3.05)+.57*Math.sin(2.38*t-1.02)+x);
-    const roll=k*(-.35*Math.exp(-t*3)+.05*Math.cos(1.7*t));
-    gl.uniform3f(angle,pitch,yaw,roll);
-    gl.uniform1f(time,t);
+    gl.uniform2f(angle,pitch,yaw);
+    gl.uniform3f(tint,(accent>>16&255)/255,(accent>>8&255)/255,(accent&255)/255);
     gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
-    return {pitch,yaw,roll};
+    return true;
   }};
 }

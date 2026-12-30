@@ -1,0 +1,159 @@
+/* Keep this preference independent of the winter switch and the palette. */
+.appearance .material-switch {
+  display:flex;
+  align-items:center;
+  gap:13px;
+  min-height:70px;
+  padding:13px 15px;
+  margin-top:17px;
+  width:100%;
+  border:0;
+  background:var(--ui-surface);
+  color:var(--ui-accent);
+  border-radius:21px;
+  box-shadow:var(--ui-rim);
+  text-align:left;
+}
+.appearance .material-switch + .theme-studio { margin-top:10px }
+.appearance .material-switch > span { flex:1; display:grid; gap:3px; min-width:0 }
+.material-switch b { font-size:16px; font-weight:590; letter-spacing:-.025em; color:white }
+.material-switch span span { color:var(--ui-quiet); font-size:13px; line-height:1.26 }
+.material-switch > i {
+  flex:none;
+  width:46px;
+  height:28px;
+  display:block;
+  border-radius:18px;
+  padding:3px;
+  background:#686975;
+}
+.material-switch > i::after {
+  content:"";
+  display:block;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  background:white;
+}
+.material-switch[aria-checked=true] > i { background:var(--ui-accent) }
+.material-switch[aria-checked=true] > i::after { transform:translateX(18px); background:var(--ui-base) }
+.material-switch:focus-visible { outline:2px solid currentColor; outline-offset:3px }
+@media(prefers-reduced-motion:no-preference) {
+  .material-switch > i::after { transition:transform .18s ease-out }
+}
+@media(max-width:359px) {
+  .appearance .material-switch { gap:9px; padding-inline:12px }
+}
+
+/* Solid material. Palette-specific fallback values belong to stock Aurora. */
+[data-flat] [data-palette], html[data-flat] {
+  --flat-panel:var(--ui-panel,#292245);
+  --flat-raised:var(--ui-deep,#41365f);
+  --flat-reply:var(--ui-tone,#6448a9);
+}
+html[data-flat], html[data-flat] .app-shell {
+  --glass-frost:var(--flat-panel);
+  --glass-dark:var(--flat-panel);
+  --glass-aurora:var(--flat-panel);
+  --glass-crystal:var(--flat-panel);
+  --go-glass:var(--flat-panel);
+  --glass:var(--flat-panel);
+  --winter-glass:var(--flat-panel);
+  --surface:var(--flat-panel);
+  --lens:var(--flat-panel);
+  --ui-surface:var(--flat-panel);
+  --ui-frost:var(--flat-panel);
+  --ui-card:var(--flat-panel);
+  --ui-action:var(--ui-accent);
+  --rim:none;
+  --ui-rim:none;
+  --go-rim:none;
+  --winter-rim:none;
+  --control-edge:none;
+  --inner-hi:none;
+  --inner-lo:none;
+  --go-blur:none;
+  --frost:none;
+}
+/* Include lazy-loaded screens, portals, pseudo-elements and native dialogs.
+   Preserve focus rings, badges, artwork and functional state colors. */
+html[data-flat] *,
+html[data-flat] *::before,
+html[data-flat] *::after,
+html[data-flat] *::backdrop {
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+}
+html[data-flat] :is(button, .nav-icon, .nav-glow, .wheel-card, .wheel-body, .orbit-date,
+  .fs-block, .chat-input, .chat-bubble, .go-links, .settings-list, .settings-sheet,
+  .bottom-nav, .room-sky, .group-head, .pc-tabs, .topbar, .chip, .theme-sample,
+  .theme-sample > div, .glass-search, .inbox-search, .menu-choices, .passport-mini,
+  .pop-menu, .invite-art span, .wizard-card, .wizard-actions, .community-card,
+  .mini-person, .toast, .welcome-fields label, .welcome-ticket, .ig-stats),
+html[data-flat] :is(.bottom-nav,button,.nav-glow,.nav-icon,.wheel-card,.theme-art,.chip,.chat-input)::before,
+html[data-flat] :is(.bottom-nav,button,.nav-glow,.nav-icon,.wheel-card,.theme-art,.chip,.chat-input)::after {
+  box-shadow:none !important;
+  text-shadow:none !important;
+}
+html[data-flat] :is(.bottom-nav,.nav-icon,.g-icon,.chat-input,.entry-name,.welcome-model svg,
+  .quick-tile svg,.nav-icon svg,.orbit-save,.pf-share,.pf-settings,.wheel-body,.brand-logo) {
+  filter:none !important;
+}
+html[data-flat] :is(.entry-emblem,.g-icon,.nav-icon,.chat-input,.bottom-nav)::before,
+html[data-flat] :is(.g-icon,.nav-icon,.chat-input,.bottom-nav)::after {
+  background:none !important;
+}
+html[data-flat] .entry-name { background:none; -webkit-text-fill-color:currentColor }
+html[data-flat] .welcome-ticket { animation:none }
+html[data-flat] .app-shell .topbar::before { content:none }
+html[data-flat] :is(.bottom-nav, .wheel-stage .wheel-body, .orbit-date, .date-badge,
+  .group-head .group-title, .group-head .group-back, .group-screen .chat-input,
+  .menu-choices, .pop-menu, .toast, .brand-menu, .go-links, .settings-list, .settings-sheet,
+  .confirm-dialog, .detail-sheet, .go-head, .find-bar, .ep2-head, .wizard-card, .wizard-actions,
+  .glass-search, .inbox-search, .pc-tabs, .pf-share, .pf-settings, .ig-edit,
+  .passport-mini, .g-icon:not(.is-on), .mini-person, .community-card, .empty-card,
+  .fs-block, .onboard-card, .walk-me, .walk-banner, .walker-card, .chat-new, .ig-empty, .pf-empty, .pw-bg,
+  .pw-match, .person-number, .badge-you, .walk-cta, .fs-actions .ep-btn, .online-pill,
+  .prime-feature, .ig-btn:not(.ig-btn-accent), .theme-studio, .material-switch,
+  .welcome-fields label, .welcome-choices button:not([aria-pressed=true]),
+  .fs-back, .fs-more, .fs-share, .find-hero-back, .detail-close, .event-category,
+  .swipe-actions button, .badge-near, .person-number, .person-near, .msg-strip:not(.composing),
+  .chip:not(.on), .ghost, .wizard-back, .group-screen .chat-bubble:not(.failed),
+  .theme-sample > div, .menu-sample) {
+  background:var(--flat-panel) !important;
+}
+html[data-flat] :is(.ig-edit,.g-icon.is-on,.pc-ind,.pf-tags span,.chip.on,
+  .chat-input .chat-send:disabled,.invite-art span,.welcome-tags span),
+html[data-flat] .bottom-nav .nav-glow::before {
+  background:var(--flat-raised) !important;
+  color:white;
+}
+html[data-flat] :is(.chat-row.mine .chat-bubble:not(.failed),.theme-sample > div+div,.own .menu-sample) {
+  background:var(--flat-reply) !important;
+  color:white;
+}
+html[data-flat] :is(.nav-create .nav-icon,.orbit-join,.ep-cta:not(:disabled),.primary:not(:disabled),
+  .chat-send:not(:disabled),.welcome button.welcome-next,.welcome-choices [aria-pressed=true],
+  .prime-cta:not(:disabled),.ig-btn-accent:not(:disabled)) {
+  background:var(--ui-accent) !important;
+  color:var(--ui-base) !important;
+}
+html[data-flat] :is(.nav-create .nav-icon svg,.chat-send:not(:disabled) svg) {color:var(--ui-base) !important}
+html[data-flat] .app-shell .screen-home .wheel-stage .wheel-card::after {background:none}
+html[data-flat] .app-shell .bottom-nav button .nav-icon {animation:none}
+html[data-flat] .app-shell .bottom-nav .nav-glow {transition:none}
+html[data-flat] :is(.group-screen .chat-input,.settings-list,.theme-studio,.material-switch,
+  .bottom-nav,.wheel-stage .wheel-body,.pc-tabs,.glass-search,.inbox-search) {
+  outline:1px solid #ffffff20;
+  outline-offset:-1px;
+}
+html[data-flat] .material-switch:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+
+/* The actual photos live in separate foreground elements. Do not composite
+   a second blurred copy behind the portrait, gallery or framed cover. */
+html[data-flat] :is(.pw-bg img,.photo-room .room-sky,.ep-cover .frame-backdrop,.club-orb) {
+  display:none;
+  filter:none;
+}
+html[data-flat] .app-shell :is(.msg-menu,.tools-layer)::backdrop {background:#080912c2}
+html[data-flat] :is(.pw-chips span,.people-page .chip.on) {background:var(--flat-raised)}
