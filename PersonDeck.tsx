@@ -53,12 +53,6 @@ export default function PersonDeck({
   } | null>(null);
 
   const [active, setActive] = useState(start);
-  const [intro, setIntro] = useState(true);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setIntro(false), 1100);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   const paint = () => {
     const p = pos.current;
@@ -76,15 +70,16 @@ export default function PersonDeck({
       const rotate = -sign * (near * 50 + far * 8);
       const depth = -(near * 80 + far * 90);
       const scale = 1 - near * 0.1 - far * 0.06;
-      const opacity = ad <= 1 ? 1 : Math.max(0, 1 - (ad - 1) * 1.1);
+      // В покое боковые грани не перекрывают фон. При свайпе проявляются вслед за пальцем.
+      const focus = clamp((1 - ad) * 1.5, 0, 1);
+      const opacity = focus * focus * (3 - 2 * focus);
       const dim = 1 - near * 0.3;
 
       card.style.transform = `translate3d(${x.toFixed(2)}px, 0, ${depth.toFixed(1)}px) rotateY(${rotate.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
       card.style.opacity = opacity.toFixed(3);
       card.style.zIndex = String(100 - Math.round(ad * 10));
       card.style.setProperty('--dim', dim.toFixed(3));
-      card.style.setProperty('--focus', (1 - near).toFixed(3));
-      card.style.pointerEvents = ad > 1.6 ? 'none' : '';
+      card.style.pointerEvents = ad > 1 ? 'none' : '';
     });
 
     stageRef.current?.style.setProperty('--pos', p.toFixed(3));
@@ -221,7 +216,7 @@ export default function PersonDeck({
   };
 
   return (
-    <div className="pc" data-active={slides[active]?.id} data-intro={intro ? "yes" : undefined}>
+    <div className="pc" data-active={slides[active]?.id}>
       <div className="pc-tabs" role="tablist" style={{ ['--n' as string]: count }} data-no-back-swipe>
         <span className="pc-ind" ref={indicatorRef} aria-hidden="true" />
         {slides.map((slide, index) => (
@@ -260,7 +255,9 @@ export default function PersonDeck({
             onClick={() => (index === active ? undefined : go(index))}
             aria-hidden={active === index ? undefined : true}
           >
-            <div className="pc-card-in">{slide.content}</div>
+            <div className="pc-card-in" ref={el => { if (el) el.inert = active !== index; }}>
+              {slide.content}
+            </div>
             <span className="pc-shade" aria-hidden="true" />
           </div>
         ))}

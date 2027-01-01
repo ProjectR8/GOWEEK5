@@ -253,10 +253,13 @@ html:has(.app-shell[data-tab='home']) body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #120b35, #0a0720 70%);
+  background:
+    radial-gradient(ellipse 104% 58% at 20% 27%, #5f409653, transparent),
+    radial-gradient(ellipse 98% 56% at 92% 70%, #833b8629, transparent),
+    #0f0b29;
 }
 
-/* «небо» — баннер или мягкий градиент, растворяется к низу */
+/* Баннер растворяется в общем фоне до нижней границы слоя. */
 .pc-screen .pc-sky {
   position: absolute;
   inset: 0 0 auto 0;
@@ -264,8 +267,9 @@ html:has(.app-shell[data-tab='home']) body {
   height: 58%;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent);
-  mask-image: linear-gradient(180deg, #000 55%, transparent);
+  --banner-fade: linear-gradient(#000 24%, #000e 39%, #0006 67%, #0001 88%, transparent 98%);
+  -webkit-mask-image: var(--banner-fade);
+  mask-image: var(--banner-fade);
 }
 .pc-screen .pc-sky .pbanner {
   position: absolute;
@@ -345,19 +349,6 @@ html:has(.app-shell[data-tab='home']) body {
   .pc-stage { container-type: size; --pc-w: min(74vw, 330px, 78cqh); }
 }
 
-/* свечение за центральной карточкой */
-.pc-stage::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 150%;
-  height: 80%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(50% 50% at 50% 50%, rgba(152, 116, 245, .34), transparent 70%);
-  pointer-events: none;
-}
-
 /* звёзды: два слоя с разной скоростью — барабан «плывёт» в космосе */
 .pc-stars {
   position: absolute;
@@ -400,7 +391,7 @@ html:has(.app-shell[data-tab='home']) body {
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, .2);
   border-radius: 32px;
-  background: linear-gradient(165deg, rgba(70, 46, 160, .66), rgba(20, 13, 58, .92));
+  background: var(--ui-panel, linear-gradient(158deg, #44307bd9, #181234ed));
   box-shadow: 0 30px 60px rgba(4, 2, 22, .55), inset 0 1px 0 rgba(255, 255, 255, .2);
   will-change: transform, opacity;
   backface-visibility: hidden;
@@ -417,13 +408,13 @@ html:has(.app-shell[data-tab='home']) body {
   min-height: 0;
 }
 
-/* неактивные карточки приглушены; открытая — на полной яркости */
+/* При повороте карточки затеняются по мере удаления от центра. */
 .pc-shade {
   position: absolute;
   inset: 0;
   z-index: 5;
   border-radius: inherit;
-  background: #08051c;
+  background: var(--ui-base, #08051c);
   opacity: calc((1 - var(--dim, 1)) * 1.15);
   pointer-events: none;
 }
@@ -431,7 +422,7 @@ html:has(.app-shell[data-tab='home']) body {
 .pc-kicker {
   display: block;
   margin-bottom: 14px;
-  color: #a78bfa;
+  color: var(--ui-accent, #a78bfa);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: .18em;
@@ -443,6 +434,8 @@ html:has(.app-shell[data-tab='home']) body {
 .pc-posts .pc-card-in {
   padding: 26px 22px;
   overflow-y: auto;
+  /* Внутри прокрутки горизонтальный жест остаётся у карусели. */
+  touch-action: pan-y;
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
@@ -483,10 +476,6 @@ html:has(.app-shell[data-tab='home']) body {
 .pc-foot .fs-meta { justify-content: center; margin-top: 10px; gap: 6px; }
 .pc-foot .fs-chip, .pc-foot .online-pill { font-size: 12px; }
 
-/* появление боковых карточек: выезжают из-за центральной */
-.pc[data-intro] .pc-card:not(.is-active) .pc-card-in { animation: pc-peek .7s .2s cubic-bezier(.22, 1, .28, 1) backwards; }
-@keyframes pc-peek { from { opacity: 0; } }
-
 @media (max-height: 640px) {
   .pc-bio { font-size: 15px; }
   .pc-foot .fs-name { font-size: 25px; }
@@ -494,7 +483,6 @@ html:has(.app-shell[data-tab='home']) body {
 
 @media (prefers-reduced-motion: reduce) {
   .pc-stars { animation: none; }
-  .pc[data-intro] .pc-card:not(.is-active) .pc-card-in { animation: none; }
 }
 .lite .pc-stars { animation: none; }
 

@@ -1,5 +1,24 @@
 /* Orbit — one viewport, allowing for the host's safe areas. */
-.app-shell[data-tab=home]{--nav-h:61px;--edge:clamp(12px,3.3vw,20px);padding-bottom:calc(var(--nav-h) + 32px + var(--sab));}
+.app-shell[data-tab] { --nav-h:58px; --dock-gap:calc(10px + var(--sab)); }
+.app-shell[data-tab] .bottom-nav { bottom:var(--dock-gap); }
+.app-shell[data-tab=home] { --edge:clamp(12px,3.3vw,20px); padding-bottom:calc(var(--nav-h) + var(--dock-gap) + 16px); }
+/* Keep profile actions and the publication grid out from under the floating nav. */
+.app-shell[data-tab=profile]:not(.kb-open) {
+ display:flex;
+ flex-direction:column;
+ height:100dvh;
+ min-height:0;
+ padding-bottom:calc(var(--nav-h) + var(--dock-gap) + 8px);
+}
+.app-shell[data-tab=profile] > .topbar { flex:none; }
+.app-shell[data-tab=profile]:not(.kb-open) > .main-content {
+ flex:1;
+ min-height:0;
+ overflow-y:auto;
+ overscroll-behavior-y:contain;
+ scroll-padding-bottom:16px;
+ scrollbar-width:none;
+}
 .aurora-tab-home{display:none}
 .orbit-sky{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden;background:
  radial-gradient(ellipse 85% 22% at 75% 86%,#5e377594,transparent 90%),
@@ -12,12 +31,9 @@
 .orbit-sky:after{transform:rotate(-48deg) translateX(7%);opacity:.45}
 .orbit-sky>div{position:absolute;inset:0;background:radial-gradient(ellipse 90% 51% at 91% 45%,var(--sky,#5834ae),transparent);opacity:.65}
 .orbit-sky [data-tone="1"]{--sky:#285193}.orbit-sky [data-tone="2"]{--sky:#932e6c}.orbit-sky [data-tone="3"]{--sky:#873ca6}.orbit-sky [data-tone="4"]{--sky:#824559}
-.app-shell[data-tab=home] .topbar{padding:calc(var(--sat,0px) + clamp(6px,1.9dvh,20px)) 14px 3px 14px;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-.app-shell[data-tab=home] .brand{display:grid;place-items:center;padding:0;color:white;width:44px;height:44px;min-width:44px}
-.app-shell[data-tab=home] .brand img{width:34px;height:34px}
-.app-shell[data-tab=home] .top-actions .g-icon:not(.is-on){background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0}
-.app-shell[data-tab=home] .top-actions .g-icon{width:44px;height:44px;padding:0;display:grid;place-items:center}
-.app-shell[data-tab=home] .top-actions .g-icon svg{width:26px;height:26px;stroke-width:1.75}
+.app-shell[data-tab] > .topbar{padding:var(--sat,0px) 14px 0}
+.app-shell[data-tab] .brand{display:grid;place-items:center;padding:0;color:white;width:44px;height:44px;min-width:44px}
+.app-shell[data-tab] .brand img{width:34px;height:34px}
 .orbit-live,.orbit-count,.orbit-faces,.orbit-date{display:inline-flex;align-items:center}
 .orbit-live{flex:none;min-height:44px;height:clamp(44px,7dvh,68px);align-self:center;gap:8px;color:#faf7ff;border:none;background:none;justify-content:center;padding:0 10px;font-weight:550;font-size:clamp(15px,4.4vw,19px);letter-spacing:-.018em}
 .orbit-live i{background:#98ef7a;width:9px;height:9px;border-radius:50%;margin-left:7px;box-shadow:0 0 11px #8aff7640}
@@ -58,8 +74,8 @@
 .app-shell .bottom-nav .nav-glow::before{background:linear-gradient(125deg,#e1d6ff4a,#c3aff929);box-shadow:inset 0 1px 1px #fff6,inset 0 -1px 2px #fff1}
 .screen-home>.wheel-all{flex:1;align-items:center}
 @media(max-height:700px),(max-width:359px){
- .app-shell[data-tab=home]{--nav-h:52px;padding-bottom:calc(var(--nav-h) + 23px + var(--sab))}
- .app-shell[data-tab=home] .topbar{padding-top:calc(4px + var(--sat,0px))}
+ .app-shell[data-tab]{--nav-h:54px}
+ .app-shell[data-tab=home]{padding-bottom:calc(var(--nav-h) + var(--dock-gap) + 13px)}
  .app-shell .screen-home .wheel-card .wheel-body .wheel-title{font-size:clamp(18px,6.1vw,24px)}
  .app-shell .screen-home .wheel-stage .wheel-card>.wheel-body{gap:5px}
  .app-shell .screen-home .wheel-stage .wheel-card:after{background:linear-gradient(transparent 27%,#140d2699 58%,#120e24ed 85%,#302048)}
@@ -71,12 +87,9 @@
 .app-shell[data-tab=home] .topbar{background:none!important;box-shadow:none!important}
 .app-shell[data-tab=home] .topbar:before,.app-shell[data-tab=home] .topbar:after{content:none}
 .app-shell[data-tab=home] .screen-home .home-quick .quick-tile:after{content:none}
-.app-shell[data-tab=home] .bottom-nav button .nav-icon svg{width:26px;height:26px}
-.app-shell[data-tab=home] .bottom-nav button.nav-create .nav-icon{width:40px;height:40px}
-@media(min-height:701px){
- .app-shell[data-tab=home]{padding-bottom:calc(var(--nav-h) + 46px + var(--sab))}
- .app-shell[data-tab=home] .bottom-nav{bottom:calc(24px + var(--sab))}
-}
+.app-shell .bottom-nav button .nav-icon svg{width:24px;height:24px}
+.app-shell .bottom-nav button.nav-create.active .nav-icon{background:var(--ui-accent)}
+.app-shell .bottom-nav .nav-glow{top:4px;height:calc(100% - 8px);margin-top:0}
 @media(max-height:520px){
  .app-shell[data-tab=home]>.main-content {overflow-y:auto}
  .app-shell[data-tab=home] .screen.screen-home {min-height:402px}

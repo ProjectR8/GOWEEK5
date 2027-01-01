@@ -1238,7 +1238,7 @@ export default function App() {
   const [authStatus, setAuthStatus] = useState<TelegramAuthStatus>('checking');
   const [dataLoading, setDataLoading] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-    const [query, setQuery] = useState('');
+  const [query, setQuery] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileEditing, setProfileEditing] = useState(false);
   const [profileForm, setProfileForm] = useState<ProfileForm>(emptyProfileForm);
@@ -1248,7 +1248,6 @@ export default function App() {
   const [people, setPeople] = useState<Person[]>([]);
   const [clubCounts, setClubCounts] = useState<Record<string, number>>({});
   const [communityClubs, setCommunityClubs] = useState<Club[]>(clubs);
-  const [registeredUserCount, setRegisteredUserCount] = useState(0);
   const [initialLoaded, setInitialLoaded] = useState(false);
   const [bootError, setBootError] = useState('');
   const [bootNonce, setBootNonce] = useState(0);
@@ -1620,7 +1619,7 @@ export default function App() {
 
     if (!firebaseConfigured) {
       setAuthStatus('error');
-      setNotice('Firebase не настроен. Проверь GitHub Secrets.');
+      setBootError('Сервис пока недоступен. Попробуй позже.');
       return;
     }
 
@@ -1635,8 +1634,7 @@ export default function App() {
 
         if (!cancelled) {
           setAuthStatus('error');
-          setBootError(`Не удалось войти: ${errorMessage(error)}`);
-          setNotice(`Ошибка входа: ${errorMessage(error)}`);
+          setBootError('Не удалось войти через Telegram');
         }
       });
 
@@ -1688,7 +1686,6 @@ export default function App() {
       setClubCounts(data.clubCounts || {});
       setPhotoPosts(data.photoPosts || []);
       setCommunityClubs((data.clubs || []).map(toClub));
-      setRegisteredUserCount(Number(data.totalUsers || 0));
       loadedRef.current = true;
       setBootError('');
       setInitialLoaded(true);
@@ -1718,7 +1715,7 @@ export default function App() {
       console.error('GO data loading error:', error);
 
       if (!loadedRef.current) {
-        setBootError(`Не удалось загрузить данные: ${errorMessage(error)}`);
+        setBootError('Не удалось загрузить встречи');
       } else {
         setNotice(`Не удалось загрузить данные: ${errorMessage(error)}`);
       }
@@ -1796,7 +1793,6 @@ export default function App() {
       setClubJoined(data.clubMemberships || []);
       setClubCounts(data.clubCounts || {});
       setCommunityClubs((data.clubs || []).map(toClub));
-      setRegisteredUserCount(Number(data.totalUsers || 0));
     };
 
     const pull = async (full: boolean) => {
@@ -3280,14 +3276,14 @@ export default function App() {
   }, [authStatus, dataLoading, profile, setNotice]);
 
   // Keep the splash mounted while the first screen paints underneath it.
-  const splash = showSplash && <Splash key="launch" glass={appearance.glass} error={bootError}
+  const splash = showSplash && <Splash key="launch" signedIn={authStatus === 'signed-in'} error={bootError}
     ready={initialLoaded} onRetry={retryBoot} onDone={()=>setGreeted(true)}/>;
   if (showSplash && (!initialLoaded || bootError)) return <>{splash}</>;
 
   if (authStatus==='not-in-telegram') return <WinterIntro/>;
-  if (showIntro) return <>{splash}{!showSplash&&<WinterIntro
+  if (showIntro) return <>{splash}<WinterIntro inert={showSplash}
     browse={()=>{setIntroDone(true);setPostponed(true);}}
-    register={()=>setIntroDone(true)}/>}</>;
+    register={()=>setIntroDone(true)}/></>;
 
   if (registering) {
     return <>{splash}
@@ -3315,11 +3311,13 @@ export default function App() {
   const shareEvent = (event: EventItem) =>
     share('event', event.id, `${event.title} — ${displayDate(event.date)}, ${event.time}, ${event.place}`);
 
+  const clubSearch = query.trim().toLowerCase();
+  const openNewClub = () => profile ? setClubCreateOpen(true) : setPostponed(false);
   const visibleClubs = communityClubs.filter(
     (club) =>
       (clubCat === 'Все' || club.category === clubCat) &&
-      (club.title.toLowerCase().includes(query.toLowerCase()) ||
-        club.description.toLowerCase().includes(query.toLowerCase()))
+      (club.title.toLowerCase().includes(clubSearch) ||
+        club.description.toLowerCase().includes(clubSearch))
   );
 
   const clubCategories = [
@@ -3592,7 +3590,7 @@ export default function App() {
                         </span>
                         <span className="pw-info">
                           <span className="pw-name">
-                            {person.name}, {person.age}
+                            <bdi>{person.name}</bdi><span>, {person.age}</span>
                             <PrimeBadge prime={person.prime} compact />
                           </span>
                           <span className="pw-city">{person.city}</span>
@@ -3623,9 +3621,27 @@ export default function App() {
                 </p>
               </div>
             ) : (
-              <div className="section pw-empty">
-                <h2>{people.length === 0 && matchedPeople.length === 0 ? 'Новых анкет пока нет' : 'Нет подходящих анкет'}</h2>
-                
+              <div className="discovery-empty">
+                <UsersRound size={36} strokeWidth={1.6} aria-hidden="true" />
+                {!profile ? (
+                  <>
+                    <h2>С кем пойти?</h2>
+                    <p>Заполни анкету, чтобы знакомиться с людьми в своём городе.</p>
+                    <button onClick={() => setPostponed(false)}>Создать анкету</button>
+                  </>
+                ) : people.length > 0 ? (
+                  <>
+                    <h2>Нет подходящих анкет</h2>
+                    <p>Попробуй изменить фильтры поиска.</p>
+                    {!showFilters && <button onClick={() => setShowFilters(true)}>Изменить фильтры</button>}
+                  </>
+                ) : (
+                  <>
+                    <h2>Новых анкет пока нет</h2>
+                    <p>Посмотри, кто идёт на встречи в твоём городе.</p>
+                    <button onClick={() => changeTab('home')}>Смотреть встречи</button>
+                  </>
+                )}
               </div>
             )}
           </section>
@@ -3972,40 +3988,40 @@ export default function App() {
           <section className="screen communities-page">
             <div className="screen-head">
               <h1 className="page-title">Сообщества</h1>
-              <span className="screen-count">{registeredUserCount} в GO</span>
+              {communityClubs.length > 0 && <span className="screen-count">Всего {communityClubs.length}</span>}
             </div>
 
-            <div className="search-row">
-              <label className="glass-search">
-                <Search size={18} />
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Поиск…"
-                  aria-label="Поиск сообществ"
-                />
-              </label>
+            {communityClubs.length > 0 && (
+              <div className="search-row">
+                <label className="glass-search">
+                  <Search size={18} />
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Поиск сообществ"
+                    aria-label="Поиск сообществ"
+                  />
+                </label>
 
-              <GlassIconButton
-                label={clubCreateOpen ? 'Скрыть форму' : 'Создать сообщество'}
-                className={clubCreateOpen ? 'is-on' : ''}
-                onClick={() => setClubCreateOpen((open) => !open)}
-              >
-                <Plus size={20} />
-              </GlassIconButton>
-            </div>
+                <GlassIconButton label="Создать сообщество" onClick={openNewClub}>
+                  <Plus size={20} />
+                </GlassIconButton>
+              </div>
+            )}
 
-            <div className="chip-row chip-scroll">
-              {clubCategories.map((category) => (
-                <button
-                  key={category}
-                  className={`chip ${clubCat === category ? 'on' : ''}`}
-                  onClick={() => setClubCat(category)}
-                >
-                  {category}
-                </button>
-              ))}
-            </div>
+            {clubCategories.length > 1 && (
+              <div className="chip-row chip-scroll">
+                {clubCategories.map((category) => (
+                  <button
+                    key={category}
+                    className={`chip ${clubCat === category ? 'on' : ''}`}
+                    onClick={() => setClubCat(category)}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="community-list">
               {visibleClubs.map((club) => (
@@ -4067,9 +4083,23 @@ export default function App() {
               ))}
 
               {visibleClubs.length === 0 && (
-                <p className="muted">
-                  Сообщества не найдены.
-                </p>
+                <div className="discovery-empty">
+                  {communityClubs.length > 0 ? (
+                    <>
+                      <Search size={34} strokeWidth={1.6} aria-hidden="true" />
+                      <h2>Ничего не нашлось</h2>
+                      <p>Попробуй другое название или категорию.</p>
+                      <button onClick={() => { setQuery(''); setClubCat('Все'); }}>Показать все сообщества</button>
+                    </>
+                  ) : (
+                    <>
+                      <Users size={36} strokeWidth={1.6} aria-hidden="true" />
+                      <h2>Сообществ пока нет</h2>
+                      <p>{profile ? 'Собери компанию для прогулок, походов в кино или игр.' : 'Заполни анкету, чтобы создать своё сообщество.'}</p>
+                      <button onClick={openNewClub}>{profile ? 'Создать сообщество' : 'Создать анкету'}</button>
+                    </>
+                  )}
+                </div>
               )}
             </div>
           </section>

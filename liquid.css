@@ -56,9 +56,17 @@
 .app-shell .top-actions {gap:8px;}
 .app-shell .topbar .g-icon {width:42px;height:42px;}
 .app-shell .topbar .g-icon svg {width:20px;height:20px;}
-.app-shell .people-page .people-wheel {overflow:visible;}
-.app-shell .people-page .people-wheel .wheel {margin-inline:calc(-1 * var(--edge));}
-.app-shell .people-page .wheel-card {border-radius:24px;}
+.app-shell .people-page .people-wheel {display:flex;flex-direction:column;overflow:visible;}
+/* Обрезаем уходящие карточки за пределами тени, сохраняя размер области свайпа. */
+.app-shell .people-page .people-wheel .wheel {
+  --shadow-space:30px;
+  margin-inline:calc(-1 * var(--edge));
+  margin-block:calc(-1 * var(--shadow-space));
+  padding-block:var(--shadow-space);
+  overflow:hidden;
+}
+.people-page .wheel-stage {overflow:visible;}
+.app-shell .people-page .wheel-card {border-radius:24px;box-shadow:0 12px 26px -5px #04021666;}
 .app-shell .people-page .pw-city {color:var(--quiet);}
 
 /* Full-height pages share the existing Telegram back stack and gesture surface. */
@@ -112,6 +120,10 @@
 .pref-user>span {width:62px;height:62px;}
 .pref-user img,.thread-face img,.contact img {display:block;width:100%;height:100%;object-fit:cover;}
 .pref-user div {min-width:0;overflow-wrap:anywhere;display:grid;gap:4px;font-size:20px;}
+.pref-user div b {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; font-size:clamp(16px,5vw,20px); text-wrap:balance;
+}
 .pref-user small,.go-empty span {font-size:14px;color:var(--quiet);}
 .app-shell .go-empty {display:grid;justify-items:center;gap:10px;text-align:center;padding:22dvh 12px 0;}
 .go-empty svg {margin-bottom:8px;color:#c6b5ff;}
@@ -299,7 +311,7 @@
 .app-shell :is(.inbox-search,.glass-search,.chat-input):focus-within {box-shadow:0 0 0 2px #cebfff38;}
 .app-shell :is(.inbox-search,.glass-search,.chat-input) :is(input,textarea):focus-visible {outline:none;}
 .app-shell .pc-screen .pc-tabs {box-shadow:var(--rim);background:#ffffff0d;}
-.app-shell .pc-screen .pc-card {border:none;box-shadow:0 14px 35px #03021755;}
+.app-shell .pc-screen .pc-card {border:none;box-shadow:0 12px 28px -8px #03021766;}
 .app-shell .pc-screen .pc-ind {border:none;box-shadow:none;background:#9d7afb66;}
 .app-shell .event-page.event-deck {
   display:flex;flex-direction:column;overflow:hidden;padding:0;
@@ -373,7 +385,7 @@
 }
 .app-shell .fs-screen:is(.go-page,.group-screen,.event-page.event-deck) {background:var(--night);}
 .app-shell .go-head {background:#15113145;}
-.app-shell .event-deck .pc-sky,.app-shell .event-deck .pc-stage::before,
+.app-shell .event-deck .pc-sky,
 .app-shell .event-deck .pc-stars,.app-shell .event-deck .ep-cover::after {display:none;}
 .app-shell .event-deck .pc-tabs {margin-inline:56px var(--edge);}
 .app-shell .event-deck .pc-ind {background:linear-gradient(145deg,#9368e7ab,#7451c17d);}
@@ -555,11 +567,14 @@
 .app-shell .group-screen .group-head .group-back{width:44px;height:44px;border-radius:50%;color:#fff;padding:0}
 .app-shell .group-screen .group-head .group-back svg{width:25px;height:25px;margin-left:-2px}
 .app-shell .group-screen .group-title {
-  display:grid;justify-self:center;gap:1px;align-content:center;text-align:center;
+  display:grid;grid-template-columns:minmax(0,1fr);justify-self:center;gap:1px;align-content:center;text-align:center;
   min-height:46px;max-width:100%;width:fit-content;min-width:min(100%,134px);
   padding:5px 19px;border-radius:28px;color:#fff;opacity:1;
 }
-.app-shell .group-screen .group-title b{font-family:inherit;font-size:15px;font-weight:650;line-height:1.22}
+@media (max-width:359px) {
+  .app-shell .group-screen .group-title:disabled {padding-inline:10px}
+}
+.app-shell .group-screen .group-title b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:inherit;font-size:15px;font-weight:650;line-height:1.22}
 .app-shell .group-screen .group-title small{font-size:11.5px;line-height:1.32;color:#ded6f1;font-weight:450;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .app-shell .group-screen .conversation-face{
   position:relative;display:grid;place-items:center;width:44px;height:44px;border:none;border-radius:50%;margin:0;padding:0;color:white;

@@ -86,7 +86,7 @@ html[data-flat] *::backdrop {
 }
 html[data-flat] :is(button, .nav-icon, .nav-glow, .wheel-card, .wheel-body, .orbit-date,
   .fs-block, .chat-input, .chat-bubble, .go-links, .settings-list, .settings-sheet,
-  .bottom-nav, .room-sky, .group-head, .pc-tabs, .topbar, .chip, .theme-sample,
+  .bottom-nav, .room-sky, .group-head, .pc-tabs, .pc-card, .topbar, .chip, .theme-sample,
   .theme-sample > div, .glass-search, .inbox-search, .menu-choices, .passport-mini,
   .pop-menu, .invite-art span, .wizard-card, .wizard-actions, .community-card,
   .mini-person, .toast, .welcome-fields label, .welcome-ticket, .ig-stats),
@@ -95,22 +95,21 @@ html[data-flat] :is(.bottom-nav,button,.nav-glow,.nav-icon,.wheel-card,.theme-ar
   box-shadow:none !important;
   text-shadow:none !important;
 }
-html[data-flat] :is(.bottom-nav,.nav-icon,.g-icon,.chat-input,.entry-name,.welcome-model svg,
+html[data-flat] :is(.bottom-nav,.nav-icon,.g-icon,.chat-input,.welcome-model svg,
   .quick-tile svg,.nav-icon svg,.orbit-save,.pf-share,.pf-settings,.wheel-body,.brand-logo) {
   filter:none !important;
 }
-html[data-flat] :is(.entry-emblem,.g-icon,.nav-icon,.chat-input,.bottom-nav)::before,
+html[data-flat] :is(.g-icon,.nav-icon,.chat-input,.bottom-nav)::before,
 html[data-flat] :is(.g-icon,.nav-icon,.chat-input,.bottom-nav)::after {
   background:none !important;
 }
-html[data-flat] .entry-name { background:none; -webkit-text-fill-color:currentColor }
 html[data-flat] .welcome-ticket { animation:none }
 html[data-flat] .app-shell .topbar::before { content:none }
 html[data-flat] :is(.bottom-nav, .wheel-stage .wheel-body, .orbit-date, .date-badge,
   .group-head .group-title, .group-head .group-back, .group-screen .chat-input,
   .menu-choices, .pop-menu, .toast, .brand-menu, .go-links, .settings-list, .settings-sheet,
   .confirm-dialog, .detail-sheet, .go-head, .find-bar, .ep2-head, .wizard-card, .wizard-actions,
-  .glass-search, .inbox-search, .pc-tabs, .pf-share, .pf-settings, .ig-edit,
+  .glass-search, .inbox-search, .pc-tabs, .pc-card, .pf-share, .pf-settings, .ig-edit,
   .passport-mini, .g-icon:not(.is-on), .mini-person, .community-card, .empty-card,
   .fs-block, .onboard-card, .walk-me, .walk-banner, .walker-card, .chat-new, .ig-empty, .pf-empty, .pw-bg,
   .pw-match, .person-number, .badge-you, .walk-cta, .fs-actions .ep-btn, .online-pill,
@@ -156,4 +155,4 @@ html[data-flat] :is(.pw-bg img,.photo-room .room-sky,.ep-cover .frame-backdrop,.
   filter:none;
 }
 html[data-flat] .app-shell :is(.msg-menu,.tools-layer)::backdrop {background:#080912c2}
-html[data-flat] :is(.pw-chips span,.people-page .chip.on) {background:var(--flat-raised)}
+html[data-flat] :is(.pw-chips em,.people-page .chip.on) {background:var(--flat-raised)}

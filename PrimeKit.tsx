@@ -231,9 +231,8 @@ export function ProfileNameLine({
           </button>
         )}
       </span>
-      <span className="pf-nameline-text">
-        {name}
-        {age ? `, ${age}` : ''}
+      <span className={name.length > 18 ? 'pf-nameline-text long' : 'pf-nameline-text'}>
+        <bdi>{name}</bdi>{age ? `,\u00a0${age}` : ''}
       </span>
       <span className="pf-medal-slot">
         {active && (

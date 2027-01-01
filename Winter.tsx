@@ -120,12 +120,12 @@ export const WinterBanner = memo(function WinterBanner({ paused = false }: { pau
     </div>
   ) : null
 })
-export function WinterIntro({ browse, register }: { browse?: () => void; register?: () => void }) {
+export function WinterIntro({ browse, register, inert }: { browse?: () => void; register?: () => void; inert?: boolean }) {
   const { still, enabled } = useWinter()
   const invitation = readStartParam()
   const destination = invitation && buildShareLink(invitation.kind, invitation.id)
   return (
-    <main className="winter-intro">
+    <main className="winter-intro" inert={inert}>
       <div className="winter-stage">
         <div className="winter-brand">
           <LogoMark size={30} />
@@ -137,7 +137,7 @@ export function WinterIntro({ browse, register }: { browse?: () => void; registe
           <img alt="" src={pic("bridge")} />
           <img alt="" src={base + "orbit-ice.webp"} fetchPriority="high" />
         </div>
-        {enabled && <Snowfall zone="welcome" still={still} />}
+        {enabled && !inert && <Snowfall zone="welcome" still={still} />}
         <div className="winter-copy">
           <h1>
             Куда пойдём
@@ -176,12 +176,7 @@ export const WinterDecor = memo(function WinterDecor({
 }) {
   const { enabled, still } = useWinter()
   if (!enabled) return null
-  return (
-    <>
-      {scene === "entry" && <StringLights long />}
-      <Snowfall zone={scene === "entry" ? "welcome" : scene} still={still || paused} />
-    </>
-  )
+  return <Snowfall zone={scene === "entry" ? "welcome" : scene} still={still || paused} />
 })
 export const WinterLights = memo(function WinterLights() {
   return useWinter().enabled ? <StringLights /> : null

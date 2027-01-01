@@ -1,13 +1,11 @@
-import {useWinter, WinterDecor} from './Winter';
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {glassMark} from './GlassMark';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { useWinter, WinterDecor } from './Winter';
 import LogoMark from './LogoMark';
-import {play} from './haptics';
 import './splash.css';
 
-const MIN_MS = 1250;
-const LEAVE_MS = 680;
-const MAX_TILT = 8 * Math.PI / 180;
+const EXIT_MS = 220;
+
 function greeting() {
   const hour = new Date().getHours();
   if (hour >= 5 && hour < 12) return 'Доброе утро';
@@ -18,248 +16,69 @@ function greeting() {
 
 function userName() {
   const user = window.Telegram?.WebApp?.initDataUnsafe?.user;
-  const handle=user?.username?.trim().replace(/^@/,'');
-  return handle?'@'+handle:user?.first_name?.trim()||'';
+  const handle = user?.username?.trim().replace(/^@+/, '');
+  return handle ? '@' + handle : user?.first_name?.trim() || '';
 }
 
-// Keep short names on one line. Long Telegram handles wrap inside the arch.
-function Signature({name}:{name:string}){
-  const box=useRef<HTMLSpanElement>(null);
-  const label=useRef<HTMLSpanElement>(null);
-  useLayoutEffect(()=>{
-    const area=box.current!, text=label.current!;
-    const fit=()=>{
-      const k=Math.min(1,area.clientWidth/text.offsetWidth,area.clientHeight/text.offsetHeight);
-      text.style.transform='scale('+k+')';
-    };
-    fit();
-    const observer=new ResizeObserver(fit);
-    observer.observe(area);observer.observe(text);
-    return ()=>observer.disconnect();
-  },[name]);
-  const chars=typeof Intl.Segmenter==='function'
-    ? Array.from(new Intl.Segmenter().segment(name),item=>item.segment)
-    : Array.from(name);
-  const cut=chars.length>14?Math.ceil(chars.length/2):chars.length;
-  return <span className="entry-inscription" ref={box}>
-    <span ref={label} className="entry-name" dir="auto">
-      {chars.slice(0,cut).join('')}{chars.length>cut&&<><br/>{chars.slice(cut).join('')}</>}
-    </span>
-  </span>;
-}
+type Props = {
+  error: string;
+  ready: boolean;
+  signedIn: boolean;
+  onRetry: () => void;
+  onDone: () => void;
+};
 
-// Exact critically damped response. A new touch only updates the target:
-// position and velocity stay continuous, even on a 30 Hz display.
-function axis() {
-  let position = 0, velocity = 0;
-  return {
-    get value() { return position; },
-    step(target: number, dt: number) {
-      const rate = 24;
-      const offset = position - target;
-      const slope = velocity + rate * offset;
-      const decay = Math.exp(-rate * dt);
-      position = target + (offset + slope * dt) * decay;
-      velocity = (velocity - rate * slope * dt) * decay;
-      if (Math.abs(position - target) < .001 && Math.abs(velocity) < .02) {
-        position = target;
-        velocity = 0;
-        return false;
-      }
-      return true;
-    },
-  };
-}
-
-function attachMark(hit: HTMLElement, face: HTMLElement, canvas: HTMLCanvasElement) {
-  const x = axis(), y = axis(), pressure = axis();
-  let pointer: number | null = null;
-  let aimX = 0, aimY = 0, releaseAt = 0;
-  let frame = 0, last = 0;
-  let accent = 0xffffff;
-  let model: ReturnType<typeof glassMark>;
-  let initialized = false;
-
-  function wake() {
-    if (frame || document.hidden) return;
-    last = performance.now();
-    frame = requestAnimationFrame(draw);
-  }
-
-  function draw(now: number) {
-    frame = 0;
-    if (document.hidden) return;
-    if (!initialized) {
-      initialized = true;
-      model = glassMark(canvas);
-    }
-    const dt = Math.max(0, Math.min(.05, (now - last) / 1000));
-    last = now;
-    const pressed = pointer !== null || now < releaseAt;
-    const dx = x.step(pressed ? aimX : 0, dt);
-    const dy = y.step(pressed ? aimY : 0, dt);
-    const dz = pressure.step(pressed ? 1 : 0, dt);
-    // At most eight degrees of tilt. The label shares the gentle compression
-    // but remains parallel to the screen, including at the edges of the mark.
-    const live = model?.draw(y.value * MAX_TILT, x.value * MAX_TILT, accent);
-    canvas.toggleAttribute('data-live', !!live);
-    face.style.transform = pressure.value ? 'scale(' + (1 - .047 * pressure.value) + ')' : '';
-    if (dx || dy || dz || now < releaseAt) frame = requestAnimationFrame(draw);
-  }
-
-  function resize() {
-    const side = Math.max(1, Math.round(hit.clientWidth * Math.min(devicePixelRatio || 1, 2)));
-    if (canvas.width !== side || canvas.height !== side) {
-      canvas.width = canvas.height = side;
-      wake();
-    }
-  }
-  function palette() {
-    const hex = getComputedStyle(hit).getPropertyValue('--ui-accent').trim();
-    accent = /^#[0-9a-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : 0xffffff;
-    wake();
-  }
-  function point(event: PointerEvent) {
-    if (event.pointerId !== pointer) return;
-    const rect = hit.getBoundingClientRect();
-    const u = (event.clientX - rect.left) / rect.width * 2 - 1;
-    const v = (event.clientY - rect.top) / rect.height * 2 - 1;
-    const radius = Math.max(.80, Math.hypot(u, v));
-    aimX = u / radius;
-    aimY = v / radius;
-    wake();
-  }
-  function down(event: PointerEvent) {
-    if (!event.isPrimary || event.button !== 0 || pointer !== null) return;
-    try { hit.setPointerCapture(event.pointerId); }
-    catch { return; } // The pointer may already be gone in a busy webview.
-    pointer = event.pointerId;
-    // Keep a very short tap visible without restarting the motion on each tap.
-    releaseAt = performance.now() + 100;
-    point(event);
-  }
-  function up(event: PointerEvent) {
-    if (event.pointerId !== pointer) return;
-    pointer = null;
-    if (event.type !== 'pointerup') releaseAt = 0;
-    wake();
-  }
-  function settle() {
-    pointer = null;
-    releaseAt = 0;
-    wake();
-  }
-  function fallback() {
-    canvas.removeAttribute('data-live');
-    model = undefined;
-  }
-  const sizeObserver = new ResizeObserver(resize);
-  sizeObserver.observe(hit);
-  const themeObserver = new MutationObserver(palette);
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-palette'] });
-  resize();
-  palette();
-  canvas.addEventListener('webglcontextlost', fallback);
-  hit.addEventListener('pointerdown', down);
-  hit.addEventListener('pointermove', point);
-  hit.addEventListener('pointerup', up);
-  hit.addEventListener('pointercancel', up);
-  hit.addEventListener('lostpointercapture', up);
-  window.addEventListener('blur', settle);
-  document.addEventListener('visibilitychange', settle);
-
-  return { settle, dispose() {
-    cancelAnimationFrame(frame);
-    sizeObserver.disconnect();
-    themeObserver.disconnect();
-    canvas.removeEventListener('webglcontextlost', fallback);
-    hit.removeEventListener('pointerdown', down);
-    hit.removeEventListener('pointermove', point);
-    hit.removeEventListener('pointerup', up);
-    hit.removeEventListener('pointercancel', up);
-    hit.removeEventListener('lostpointercapture', up);
-    window.removeEventListener('blur', settle);
-    document.removeEventListener('visibilitychange', settle);
-    face.style.transform = '';
-    model?.dispose();
-  } };
-}
-
-export default function Splash({
-  error, ready, onRetry, onDone, glass
-}: {error:string; ready:boolean; onRetry:()=>void; onDone:()=>void; glass:boolean}) {
-  const { still } = useWinter();
-  const root = useRef<HTMLDivElement>(null);
-  const hit = useRef<HTMLDivElement>(null);
-  const mark = useRef<HTMLDivElement>(null);
-  const face = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const motion = useRef<ReturnType<typeof attachMark> | null>(null);
+export default function Splash({ error, ready, signedIn, onRetry, onDone }: Props) {
+  const { enabled, still } = useWinter();
+  const [unavailable, setUnavailable] = useState(false);
+  const scene = enabled && !unavailable;
+  const leaving = ready && !error;
   const done = useRef(onDone);
   done.current = onDone;
-  const [shown, setShown] = useState(false);
-  const leaving = ready && shown && !error;
-  const interactive = glass && !still;
 
+  // The destination is already mounted. Never defer the fade to play an intro.
   useEffect(() => {
-    const timer = setTimeout(() => setShown(true), still ? 0 : MIN_MS);
-    return () => clearTimeout(timer);
-  }, [still]);
-
-  useEffect(() => {
-    if (!interactive) return;
-    const effect = attachMark(hit.current!, face.current!, canvas.current!);
-    motion.current = effect;
-    return () => {
-      motion.current = null;
-      effect.dispose();
-    };
-  }, [interactive]);
-
-  useLayoutEffect(() => {
     if (!leaving) return;
-    motion.current?.settle();
-    const dest = document.querySelector('.app-shell[data-tab=home] .topbar .brand-logo');
-    const stage = root.current!;
-    if (dest && !still) {
-      const a = mark.current!.getBoundingClientRect(), b = dest.getBoundingClientRect();
-      stage.style.setProperty('--dx', b.left+b.width/2-a.left-a.width/2+'px');
-      stage.style.setProperty('--dy', b.top+b.height/2-a.top-a.height/2+'px');
-      stage.style.setProperty('--k', String(b.width/a.width));
-      stage.dataset.dock='true';
-    }
-    const stop = dest && !still ? play([[LEAVE_MS - 85,'soft']]) : undefined;
-    const timer = setTimeout(() => done.current(), still ? 0 : LEAVE_MS);
-    return () => {
-      stop?.();
-      clearTimeout(timer);
-      delete stage.dataset.dock;
-    };
+    if (still) { done.current(); return; }
+    // A suspended WebView can cancel the CSS animation without firing animationend.
+    const timer = window.setTimeout(() => done.current(), EXIT_MS + 250);
+    return () => window.clearTimeout(timer);
   }, [leaving, still]);
 
   const name = userName();
-  const hello = greeting();
-  return <div ref={root} className={'entry'+(leaving?' is-leaving':'')+(error?' has-error':'')}
-    style={{'--flight': LEAVE_MS+'ms'} as React.CSSProperties} role="status" aria-live="polite">
-    <div className="entry-space"/>
-    <WinterDecor scene="entry" paused={leaving || !!error}/>
-    <div className="entry-center">
-      <h1 aria-label={hello+(name?', '+name:'')}><span>{hello}{name?',':''}</span></h1>
-      <div ref={hit} className="entry-emblem" aria-hidden="true">
-        <div ref={mark} className="entry-mark">
-          <div className="entry-reveal">
-            <div className="entry-face" ref={face}>
-              {interactive && <canvas ref={canvas}/>}
-              <LogoMark size={192}/>
-              {name && <Signature name={name}/>}
+  const message = signedIn ? 'Загружаем встречи' : 'Входим через Telegram';
+  return (
+    <div className={'entry' + (leaving ? ' is-leaving' : '')} data-plain={!scene || undefined}
+      style={{ '--exit-time': EXIT_MS + 'ms' } as React.CSSProperties}
+      onAnimationEnd={event => {
+        if (leaving && event.target === event.currentTarget) done.current();
+      }}>
+      {scene && <img className="entry-scene" src={import.meta.env.BASE_URL + 'winter/park.webp'}
+        alt="" fetchPriority="high" draggable={false} onError={() => setUnavailable(true)} />}
+      <WinterDecor scene="entry" paused={!!error} />
+      <div className="entry-layout">
+        <div className="entry-emblem"><LogoMark size={39} />GO.WEEK</div>
+        {error ? (
+          <section className="entry-bottom entry-error">
+            <h1 role="alert">{error}</h1>
+            <button type="button" className="entry-retry" onClick={onRetry}>
+              Повторить <ArrowRight size={19} aria-hidden="true" />
+            </button>
+          </section>
+        ) : (
+          <section className="entry-bottom">
+            <h1>
+              {greeting()}{name && ','}
+              {name && <bdi className="entry-name" dir="auto" title={name}
+                style={{ '--length': Math.max(1, Array.from(name).length) } as React.CSSProperties}>{name}</bdi>}
+            </h1>
+            <div className="entry-status" role="status">
+              <span className="entry-meter" aria-hidden="true" />
+              {message}
             </div>
-          </div>
-        </div>
+          </section>
+        )}
       </div>
     </div>
-    {error && <div className="entry-bottom">
-      <p>{error}</p>
-      <button className="entry-retry" onClick={onRetry}>Повторить</button>
-    </div>}
-  </div>;
+  );
 }

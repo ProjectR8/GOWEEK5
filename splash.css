@@ -1,147 +1,159 @@
+.entry-space {
+  position:fixed;
+  inset:0;
+  background:var(--ui-scene);
+}
 .entry {
   position:fixed;
   inset:0;
-  z-index:10000;
   isolation:isolate;
-  overflow:hidden;
-  text-align:center;
-  color:#fff;
-  --disc:min(59vw,33dvh,282px);
-  --ease:cubic-bezier(.42,0,.26,1);
+  z-index:10000;
+  overflow:auto;
+  overscroll-behavior:contain;
+  color:white;
+  background:var(--ui-scene);
+  text-align:left;
 }
-.entry-space {
-  position:absolute;
-  inset:0;
-  pointer-events:none;
-  background:
-    radial-gradient(ellipse 75% 46% at 38% 42%,#4e278d87,transparent),
-    radial-gradient(ellipse 90% 44% at 4% 24%,#33187f96,transparent),
-    radial-gradient(ellipse 79% 48% at 108% 59%,#652a618f,transparent),
-    radial-gradient(ellipse 85% 47% at 30% 110%,#44318c66,transparent),#09061c;
-}
-.entry-center {
-  position:absolute;
-  left:0;
-  right:0;
-  top:52%;
-  margin-top:calc(var(--disc) * -.5);
-  display:grid;
-  justify-items:center;
-}
-.entry-center h1 {
-  position:absolute;
-  bottom:calc(100% + clamp(6px,1.8dvh,20px));
-  max-width:92vw;
-  margin:0;
-  font-size:clamp(21px,6.1vw,28px);
-  font-weight:550;
-  line-height:1.24;
-  letter-spacing:-.03em;
-  color:#faf8ff;
-}
-.entry-center h1 span {display:block; animation:entry-rise .46s .04s ease-out both}
-.entry-emblem {
-  position:relative;
-  width:var(--disc);
-  height:var(--disc);
-  touch-action:none;
-  user-select:none;
-  -webkit-user-select:none;
-  -webkit-tap-highlight-color:transparent;
-}
-.entry-emblem::before {
-  content:"";
-  position:absolute;
-  inset:-25%;
-  background:radial-gradient(closest-side,var(--ui-accent,#d5c1ff),transparent 96%);
-  opacity:.13;
-  pointer-events:none;
-}
-.entry-mark,.entry-reveal,.entry-face,.entry-face canvas,.entry-face img {
+.entry-scene {
   position:absolute;
   inset:0;
   width:100%;
   height:100%;
-  max-width:none;
-  display:block;
+  object-fit:cover;
+  object-position:45% 60%;
   pointer-events:none;
 }
-.entry-reveal {animation:entry-in .52s cubic-bezier(.2,.72,.28,1) both}
-.entry-face canvas[data-live]+img {visibility:hidden}
-.entry-inscription {
+.entry::after {
+  content:"";
   position:absolute;
-  top:34%;
-  left:49%;
-  width:48%;
-  height:19%;
-  transform:translate(-50%,-50%);
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(to bottom, var(--ui-base) -32%, transparent 33%, transparent 48%, var(--ui-base) 97%);
+}
+.entry-layout {
+  position:relative;
+  z-index:3;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  align-items:flex-start;
+  width:min(100%,520px);
+  min-height:100%;
+  margin:auto;
+  gap:20px;
+  padding:calc(var(--sat,0px) + clamp(14px,3.8dvh,38px)) clamp(24px,7vw,36px)
+    calc(var(--sab,0px) + clamp(28px,6.2dvh,64px));
+}
+.entry-emblem {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-left:-4px;
+  font-size:clamp(22px,6vw,26px);
+  font-weight:740;
+  line-height:1;
+  letter-spacing:-.05em;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.entry-bottom {
+  width:100%;
+  min-width:0;
+}
+.entry-bottom h1 {
+  margin:0;
+  font-size:clamp(29px,min(9.8vw,5.3dvh),48px);
+  font-weight:630;
+  letter-spacing:-.048em;
+  line-height:1.13;
+}
+.entry-name {
+  display:block;
+  width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:clamp(16px,calc(min(132vw,700px) / var(--length)),1.04em);
+  margin-top:.12em;
+  letter-spacing:-.035em;
+  color:var(--ui-accent);
+  font-weight:600;
+}
+.entry-status {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-top:clamp(20px,4.2dvh,38px);
+  font-size:14px;
+  font-weight:450;
+  letter-spacing:-.01em;
+  color:var(--ui-quiet);
+}
+.entry-meter {
+  flex:none;
+  display:block;
+  width:48px;
+  height:3px;
+  border-radius:3px;
+  overflow:hidden;
+  background:var(--ui-surface);
+}
+.entry-meter::before {
+  content:"";
+  display:block;
+  width:55%;
+  height:100%;
+  border-radius:inherit;
+  background:var(--ui-accent);
+}
+.entry-error h1 {font-size:clamp(23px,6.8vw,31px); text-wrap:balance; overflow-wrap:anywhere}
+.entry-retry {
   display:flex;
   align-items:center;
   justify-content:center;
-  animation:entry-label .38s .12s both;
-}
-.entry-name {
-  flex:none;
-  white-space:nowrap;
-  line-height:1.12;
-  font-size:calc(var(--disc)*.116);
-  font-weight:600;
-  letter-spacing:-.025em;
-  color:#fff;
-}
-.entry-bottom {
-  position:absolute;
-  left:24px;
-  right:24px;
-  bottom:0;
-  padding:14px 0 calc(20px + env(safe-area-inset-bottom));
-  max-height:34dvh;
-  overflow:auto;
-  display:grid;
-  justify-items:center;
-  gap:14px;
-}
-.entry-retry {
-  min-height:46px;
-  padding:0 26px;
+  gap:8px;
+  width:100%;
+  margin-top:24px;
+  min-height:52px;
   border:0;
-  border-radius:999px;
-  background:var(--ui-accent,#d5c1ff);
-  color:var(--ui-base,#17122f);
-  font-size:15px;
+  border-radius:28px;
+  background:var(--ui-accent);
+  color:var(--ui-base);
+  font-size:16px;
   font-weight:600;
 }
-.entry.has-error {--disc:min(52vw,28dvh,235px)}
-.entry.has-error .entry-center {top:45%}
-.entry-bottom p {max-width:400px;margin:0;font-size:15px;overflow-wrap:anywhere}
-@media(max-height:600px){.entry-center h1{font-size:19px}}
-@keyframes entry-in {from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
-@keyframes entry-label {from{opacity:0}to{opacity:1}}
-@keyframes entry-rise {from{transform:translateY(7px);opacity:0}to{transform:none;opacity:1}}
-
-/* Independent transforms for the reveal, the fingertip and the hand-off. */
-html[data-palette]:not([data-palette="aurora"]) .entry.is-leaving {background-color:transparent}
-.entry.is-leaving .entry-emblem {pointer-events:none}
-.entry.is-leaving :is(h1,.entry-bottom) {opacity:0;transition:opacity .2s}
-.entry.is-leaving .entry-emblem::before {opacity:0;transition:opacity .2s}
-.entry.is-leaving .entry-inscription {animation:none;opacity:0;transition:opacity .16s}
-.entry.is-leaving .entry-space {animation:entry-fade var(--flight) both}
-.entry.is-leaving .entry-mark {animation:entry-vanish var(--flight) ease-out both}
-.entry.is-leaving[data-dock] .entry-mark {animation:entry-dock var(--flight) var(--ease) both}
-.entry[data-dock] .entry-space {animation-timing-function:cubic-bezier(.68,0,.60,1)}
-/* Reveal the period labels once the moving mark has cleared their row. */
-.entry[data-dock]+.app-shell .home-days {animation:entry-days .68s ease-out both}
-.entry[data-dock]+.app-shell .brand-logo {animation:entry-land .68s linear both}
-.entry[data-dock] .entry-reveal {animation:mark-fade var(--flight) linear both}
-@keyframes entry-days {0%,69%{opacity:0}100%{opacity:1}}
-@keyframes entry-land {0%,81%{opacity:0}95%,100%{opacity:1}}
-@keyframes entry-fade {0%,19%{opacity:1}100%{opacity:0}}
-@keyframes entry-vanish {to{opacity:0;transform:scale(.965)}}
-@keyframes entry-dock {
-  from{transform:none}
-  94%,100%{transform:translate3d(var(--dx),var(--dy),0) scale(var(--k))}
+/* The same compact lockup works offline or with the winter theme disabled. */
+.entry[data-plain] .entry-layout {
+  gap:clamp(25px,6dvh,60px);
+  justify-content:center;
+  align-items:center;
+  text-align:center;
 }
-@keyframes mark-fade {0%,86%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce) {
-  .entry *,.entry,.entry[data-dock]+.app-shell :is(.brand-logo,.home-days) {animation:none!important;transition:none!important}
+.entry[data-plain] .entry-emblem {
+  flex-direction:column;
+  gap:9px;
+  margin-left:0;
+  font-size:20px;
 }
+.entry[data-plain] .entry-emblem img {
+  width:clamp(70px,min(26vw,16dvh),120px);
+  height:auto;
+}
+.entry[data-plain] .entry-bottom h1 {font-size:clamp(24px,7vw,34px)}
+.entry[data-plain] .entry-status {justify-content:center}
+@media (max-height:520px) {
+  .entry-layout {padding-block:calc(var(--sat,0px) + 10px) calc(var(--sab,0px) + 18px)}
+  .entry-emblem {font-size:20px}
+  .entry-emblem img {width:32px;height:32px}
+  .entry-status {margin-top:14px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-still]) .entry.is-leaving {animation:entry-leave var(--exit-time) ease-out both}
+  html:not([data-still]) .entry-meter::before {animation:entry-track .92s ease-in-out infinite alternate}
+  html:not([data-still]) .entry-emblem {transition:transform .28s ease-out;transform-origin:left center}
+  html:not([data-still]) .entry[data-plain] .entry-emblem {transform-origin:center}
+  html:not([data-still]) .entry-emblem:active {transform:scale(.955);transition-duration:.13s}
+}
+@keyframes entry-leave {from{opacity:1}to{opacity:0}}
+@keyframes entry-track {to{transform:translateX(82%)}}

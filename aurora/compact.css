@@ -68,6 +68,7 @@
 
 /* ---------- аватар на стыке баннера ---------- */
 .pf-main {
+  grid-template-columns: minmax(0, 1fr);
   position: relative;
   z-index: 2;
   display: grid;
@@ -113,7 +114,10 @@
   gap: 8px;
   max-width: 100%;
 }
-.pf-nameline-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-nameline:not(:has(.pf-medal)) { grid-template-columns: minmax(0, 1fr); }
+.pf-nameline:not(:has(.pf-medal)) .pf-medal-slot { display: none; }
+.pf-nameline-text { min-width: 0; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.pf-nameline-text.long { font-size: clamp(16px, 5.2vw, 20px); }
 .pf-medal-slot { display: grid; place-items: center; width: 28px; height: 28px; }
 .pf-medal {
   display: grid;
@@ -138,6 +142,7 @@
 .pf-name .name-line { display: inline-flex; justify-content: center; max-width: 100%; }
 
 .pf-meta {
+  max-width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -148,6 +153,7 @@
   line-height: 1.3;
 }
 
+.pf-meta span { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-meta span:first-child { color: var(--au-lavender); font-weight: 500; }
 .pf-meta i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .55; }
 

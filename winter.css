@@ -70,6 +70,9 @@ html[data-winter]
 .winter-sky {
   background: var(--winter-bg);
 }
+html[data-winter][data-palette="aurora"] .person-screen.pc-screen {
+  background: linear-gradient(180deg, #0f0b294d, #0f0b2994), var(--winter-bg);
+}
 .winter-sky {
   pointer-events: none;
   position: fixed;
@@ -87,20 +90,8 @@ html[data-winter]
 }
 .entry .snow-welcome {
   z-index: 1;
-  mask-image: linear-gradient(black 19%, #0004 46%, black 78%);
-}
-.entry .stringLights {
-  top: calc(var(--sat, 0px) + 1.5dvh);
-  width: min(100%, 520px, 70dvh);
-  margin: auto;
-}
-.entry.is-leaving :is(.snowFall, .stringLights) {
-  opacity: 0;
-  transition: opacity 0.32s ease-out;
-}
-.entry .entry-center,
-.entry .entry-bottom {
-  z-index: 2;
+  opacity: .65;
+  mask-image: linear-gradient(#0006, #000 29%, #0009 56%, transparent 80%);
 }
 .winter-intro {
   position: fixed;
@@ -116,8 +107,9 @@ html[data-winter]
   justify-content: space-between;
   align-items: center;
   margin: var(--sat, 0px) auto 0;
-  height: calc(100dvh - var(--sat, 0px) - var(--sab, 0px));
-  min-height: 515px;
+  min-height: calc(100dvh - var(--sat, 0px) - var(--sab, 0px));
+  margin-bottom: var(--sab, 0px);
+  gap: 12px;
   max-width: 490px;
   padding: clamp(14px, 3.8dvh, 38px) 7% clamp(13px, 3.9dvh, 36px);
   padding-inline: min(7vw, 34px);
@@ -226,7 +218,7 @@ html[data-winter]
 .winter-start .winter-signup {
   background: none;
   color: #f9f7ff;
-  min-height: 42px;
+  min-height: 44px;
   box-shadow: none;
   font-size: 14px;
 }
@@ -258,6 +250,12 @@ html[data-winter]
     margin-top: 7px;
   }
 }
+@media (max-height: 540px) {
+  .winter-stage {gap: 8px; padding-block: 8px}
+  .winter-stage:has(.winter-signup) .winter-photos {height: min(28dvh, 132px)}
+  .winter-stage .gala {opacity: .3; top: 28px}
+  .winter-copy h1 {font-size: 26px}
+}
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-still]) .winter-photos img:last-child {
     animation: winter-lift 0.54s cubic-bezier(0.16, 0.88, 0.25, 1.08);
@@ -269,7 +267,7 @@ html[data-winter]
     }
   }
 }
-html[data-winter] .app-shell:not([data-tab="profile"]) .bottom-nav {
+html[data-winter] .app-shell[data-tab] .bottom-nav {
   background:
     radial-gradient(90% 95% at 20% 5%, #abafff38, transparent 83%),
     linear-gradient(125deg, #d9ceff2e, #613b9338 58%, #ffa49739), #16093873;
@@ -450,7 +448,7 @@ html[data-winter] .app-shell[data-tab="home"] .screen-home .home-quick {
   font-size: 14px;
   margin-inline: auto;
 }
-.winter-empty button:last-child {
+.winter-empty button + button {
   color: #e2d9ff;
   background: none;
   box-shadow: none;
