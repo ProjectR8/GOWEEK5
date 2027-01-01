@@ -38,6 +38,7 @@ export function EventWheel<T extends Item>({
   onPull,
   renderCard, bookmark,
   onSwipe,
+  swipeBusy = false,
   onCenter,
   canSwipe,
   memory = 'events',
@@ -50,6 +51,7 @@ export function EventWheel<T extends Item>({
   renderCard: (event: T, center:boolean, offset:number) => ReactNode;
   bookmark?: (event:T)=>ReactNode;
   /** Режим анкет: взмах центральной карточки вверх или вниз. */
+  swipeBusy?: boolean;
   onSwipe?: (id: string, direction: 'up' | 'down') => void;
   onCenter?: (id: string) => void;
   /** Можно ли смахнуть эту анкету (для мэтчей — нельзя: карточка только пружинит назад). */
@@ -61,7 +63,7 @@ export function EventWheel<T extends Item>({
 
   const stageRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
-  const pos = useRef(played[memory] || reduced() || count < 2 ? startIndex : startIndex - (onPull ? .45 : 4));
+  const pos = useRef(played[memory] || reduced() || count < 2 ? startIndex : startIndex - (onPull ? .45 : 0));
   const anim = useRef<{ to: number; tau: number; done?: () => void } | null>(null);
   const raf = useRef(0);
   const drag = useRef<{
@@ -285,6 +287,19 @@ export function EventWheel<T extends Item>({
     paint();
   };
 
+  const sendSwipe = (direction: 'up' | 'down') => {
+    if (drag.current || swipeBusy || centerLocked() || stageRef.current?.classList.contains('is-leaving')) return;
+    stop();
+    const at = mod(Math.round(pos.current), count);
+    // после исчезновения анкеты в центр встаёт следующая
+    lastIds[memory] = events[mod(at + 1, count)].id;
+    play(WAVE);
+    pull.current = direction === 'up' ? -700 : 700;
+    stageRef.current?.classList.add('is-leaving');
+    paint();
+    window.setTimeout(() => onSwipe?.(events[at].id, direction), reduced() ? 0 : 240);
+  };
+
   const releaseSwipe = (g: NonNullable<typeof drag.current>) => {
     const raw = pullRaw.current;
     const sample = g.ys.find((item) => performance.now() - item[0] < 90);
@@ -292,14 +307,7 @@ export function EventWheel<T extends Item>({
 
     if (!centerLocked() && (Math.abs(raw) >= PULL_AT || (speed > 1.1 && Math.abs(raw) > 28))) {
       const direction = raw < 0 ? 'up' : 'down';
-      const at = mod(Math.round(pos.current), count);
-      // после исчезновения анкеты в центр встаёт следующая
-      lastIds[memory] = events[mod(at + 1, count)].id;
-      play(WAVE);
-      pull.current = direction === 'up' ? -700 : 700;
-      stageRef.current?.classList.add('is-leaving');
-      paint();
-      window.setTimeout(() => onSwipe?.(events[at].id, direction), 240);
+      sendSwipe(direction);
       return;
     }
 
@@ -344,6 +352,7 @@ export function EventWheel<T extends Item>({
   };
 
   const down = (event: React.PointerEvent) => {
+    if (swipeBusy || stageRef.current?.classList.contains('is-leaving')) return;
     if (event.button > 0 || (event.target as Element).closest('.orbit-save,.orbit-join')) return;
     cancelAnimationFrame(fling.current);
     // касание по крутящемуся колесу только останавливает его, как на iPhone
@@ -447,6 +456,7 @@ export function EventWheel<T extends Item>({
   const gestures = { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up };
 
   const pick = (slot: number, id: string, card: HTMLElement) => {
+    if (swipeBusy || stageRef.current?.classList.contains('is-leaving')) return;
     if (skipClick.current) {
       skipClick.current = false;
       return;
@@ -508,11 +518,20 @@ export function EventWheel<T extends Item>({
         })}
       </div>
 
+      {onSwipe && (canSwipe?.(events[mod(center, count)].id) === false ? (
+        <p className="pw-hint">Открой анкету, чтобы написать</p>
+      ) : (
+        <div className="pw-actions">
+          <button type="button" disabled={swipeBusy} onClick={() => sendSwipe('down')}>Пропустить</button>
+          <button type="button" disabled={swipeBusy} onClick={() => sendSwipe('up')}>В компанию</button>
+        </div>
+      ))}
       {!onSwipe && count > 1 && <div className="wheel-ruler" ref={rulerRef} aria-hidden="true" {...gestures}><i/></div>}
 
       {onPull && (
         <button type="button" className="wheel-hint" aria-label="Все события"
           onClick={()=>onPull(stageRef.current?.querySelector<HTMLElement>('.wheel-card[data-offset="0"]') ?? null)}>
+          <span className="wh-idle">Список встреч</span>
           <span className="wh-go">Отпусти</span>
         </button>
       )}

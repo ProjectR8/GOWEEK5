@@ -1161,7 +1161,7 @@ button.mini-person:active { transform: scale(.985); }
 .wizard-heading span { color: var(--lavender); font-size: 10px; font-weight: 900; letter-spacing: 1.1px; }
 .wizard-heading b { color: var(--text-2); font-size: 12px; }
 
-.wizard-progress { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 2px 14px; }
+.wizard-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 2px 14px; }
 
 .wizard-progress span {
   height: 4px;
@@ -2276,3 +2276,10 @@ body::before { background: radial-gradient(46% 30% at 100% 6%, rgba(139, 92, 246
 
 .push-toggle { width: 100%; min-height: 44px; margin: 0 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .push-toggle[aria-pressed="false"] { opacity: .7; }
+
+.meeting-summary {
+  display:grid; gap:5px; padding:14px 16px;
+  background:var(--ui-surface); border-radius:16px; overflow-wrap:anywhere;
+}
+.meeting-summary span { color:var(--ui-quiet); font-size:14px }
+.app-shell .wizard-step .wizard-hint + label { margin-top:14px }

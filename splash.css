@@ -63,7 +63,7 @@
 }
 .entry-bottom h1 {
   margin:0;
-  font-size:clamp(29px,min(9.8vw,5.3dvh),48px);
+  font-size:clamp(29px,min(8.9vw,4.8dvh),44px);
   font-weight:630;
   letter-spacing:-.048em;
   line-height:1.13;
@@ -157,3 +157,9 @@
 }
 @keyframes entry-leave {from{opacity:1}to{opacity:0}}
 @keyframes entry-track {to{transform:translateX(82%)}}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-still]) .entry-scene { animation:entry-drift 9s ease-out both }
+  html:not([data-still]) .entry-bottom h1 { animation:entry-arrive .3s ease-out both }
+}
+@keyframes entry-drift { from { transform:scale(1.04) } }
+@keyframes entry-arrive { from { opacity:.5; transform:translateY(5px) } }

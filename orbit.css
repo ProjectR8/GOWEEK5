@@ -58,7 +58,7 @@
 .orbit-count{gap:10px;font-weight:600;min-height:30px;font-size:clamp(13px,4vw,17px);white-space:nowrap}
 .orbit-count .orbit-faces>span{width:clamp(25px,8.4vw,36px);font-size:12px}
 .orbit-count>svg:last-child{color:#cbffdc}
-.app-shell .screen-home .wheel-ruler{height:28px;width:min(78vw,360px);align-self:center;opacity:1;mask-image:linear-gradient(to right,#0003,#000 38%,#000 62%,#0003)}
+.app-shell .screen-home .wheel-ruler{height:28px;width:min(62vw,300px);align-self:center;opacity:.5;mask-image:linear-gradient(to right,#0003,#000 38%,#000 62%,#0003)}
 .screen-home .wheel-ruler:after{background:linear-gradient(#ffdaa3,#ff995c);height:19px;width:5px;border:0;border-radius:6px;left:calc(50% - 2.5px);top:4.5px;box-shadow:0 1px 10px #ffae6680}
 .app-shell .screen-home .wheel-hint{height:18px;min-height:18px;padding:0}
 .app-shell .bottom-nav{

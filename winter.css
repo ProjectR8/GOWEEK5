@@ -721,3 +721,22 @@ html[data-winter] .app-shell .event-deck .ep-cta:not(:disabled) {
     display: none;
   }
 }
+
+html[data-winter] .winter-sky {
+  background:linear-gradient(#110e2729,#110e2757),var(--winter-bg);
+}
+.app-shell .screen-home .wheel-hint { min-height:44px; margin-block:-6px -20px; z-index:1 }
+.app-shell .screen-home .wheel-hint .wh-idle { font-size:14px; font-weight:550 }
+.app-shell .screen-home .wheel-stage .wheel-card > .wheel-body {
+  background:linear-gradient(120deg,#302240ab,#191126d9);
+  box-shadow:inset 0 0 0 1px #ffffff26;
+}
+.app-shell .screen-home .wheel-stage .wheel-card .wheel-title {
+  white-space:normal; overflow-wrap:anywhere;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  text-align:left; line-height:1.13;
+}
+@container (max-height:320px) {
+  .app-shell .screen-home .wheel-stage .wheel-card .wheel-title { -webkit-line-clamp:1 }
+}
+.app-shell .orbit-join::after { content:""; position:absolute; inset:-7px -4px }

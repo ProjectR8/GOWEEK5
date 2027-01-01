@@ -1,4 +1,4 @@
-import {WinterDecor, WinterIntro, WinterLights, WinterSettings, useWinter} from './Winter';
+import {WinterDecor, WinterIntro, WinterSettings, useWinter} from './Winter';
 import {HomeDays, datesForPeriod, type HomePeriod} from './Orbit';
 import {ShareDialog,type ShareItem} from './Actions';
 import {ShieldCheck} from 'lucide-react';
@@ -12,10 +12,10 @@ import { lightAtTouch } from "./glass";
 import Subpage from './Subpage';
 import { useAppearance } from './useAppearance';
 import { makePreviews } from './previewCache';
-import { plural } from './format';
+import { plural, shortDay } from './format';
 import { lazy, Suspense, useMemo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
-  Bell, CalendarDays, Check, Star, ChevronRight, Compass, MapPin, Plus, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Home, ImagePlus, PackageSearch
+  Bell, CalendarDays, Check, Star, ChevronRight, Compass, MapPin, Plus, UserRoundSearch, Search, Settings, Sparkles, Users, UsersRound, UserRound, Send, Music2, Dumbbell, X, Clock3, SlidersHorizontal, Trash2, Gamepad2, Palette, Cpu, ChevronLeft, MessageCircle, LogOut, Ellipsis, Share2, Award, Ticket, Megaphone, Headset, Bookmark, TrendingUp, Pencil, Home, ImagePlus, PackageSearch
 } from 'lucide-react';
 import { AuroraBackground } from './aurora/AuroraBackground';
 import { GlassIconButton } from './aurora/ui';
@@ -306,7 +306,7 @@ const clubs: Club[] = [
 
 const nav = [
   { id: 'home' as const, label: 'Главная', Icon: Home },
-  { id: 'people' as const, label: 'Люди', Icon: Search },
+  { id: 'people' as const, label: 'Люди', Icon: UserRoundSearch },
   { id: 'create' as const, label: 'Создать', Icon: Plus },
   { id: 'communities' as const, label: 'Сообщества', Icon: UsersRound },
   { id: 'profile' as const, label: 'Профиль', Icon: UserRound },
@@ -348,6 +348,10 @@ function sameInterest(a: string, b: string) {
 
   return x === y ||
     (x.length >= 4 && y.length >= 4 && (x.includes(y) || y.includes(x)));
+}
+
+function commonInterests(count: number) {
+  return count + ' ' + plural(count, ['общий интерес', 'общих интереса', 'общих интересов']);
 }
 
 function scorePerson(me: ApiProfile | null, person: Person) {
@@ -1512,7 +1516,7 @@ export default function App() {
         list.findIndex((item) => item.uid === person.uid) === index
     ),
   ];
-  const centerIsMatched = matchedUidSet.has(centerUid);
+  const portrait = tab === "people" && wheelPeople.find(person => person.uid === centerUid)?.photoUrl;
 
   const unreadCount = notifications.filter(
     (item) => !item.read
@@ -2506,12 +2510,17 @@ export default function App() {
       !eventForm.description.trim() ||
       !eventForm.date ||
       !eventForm.time ||
-      !eventForm.place.trim() ||
+      !eventForm.place.trim()
+    ) {
+      setNotice('Заполни все поля события');
+      return;
+    }
+    if (
       !Number.isInteger(Number(eventForm.capacity)) ||
       Number(eventForm.capacity) < 2 ||
       Number(eventForm.capacity) > 200
     ) {
-      setNotice('Заполни все поля события');
+      setNotice('Укажи от 2 до 200 участников');
       return;
     }
 
@@ -2601,31 +2610,23 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (tab === 'create' && createStarted) window.scrollTo(0, 0);
+  }, [eventStep, tab, createStarted]);
+
   const nextEventStep = () => {
     if (eventStep === 0 && !eventForm.title.trim()) {
       setNotice('Сначала придумай название события');
       return;
     }
 
-    if (
-      eventStep === 1 &&
-      (
-        !Number.isInteger(Number(eventForm.capacity)) ||
-        Number(eventForm.capacity) < 2 ||
-        Number(eventForm.capacity) > 200
-      )
-    ) {
-      setNotice('Укажи от 2 до 200 участников');
-      return;
-    }
-
-    if (eventStep === 2 && !eventForm.time) {
+    if (eventStep === 1 && !eventForm.time) {
       setNotice('Выбери время встречи');
       return;
     }
 
     if (
-      eventStep === 3 &&
+      eventStep === 1 &&
       eventForm.date &&
       eventForm.date < todayStr()
     ) {
@@ -2634,14 +2635,14 @@ export default function App() {
     }
 
     if (
-      eventStep === 3 &&
+      eventStep === 1 &&
       (!eventForm.date || !eventForm.place.trim())
     ) {
       setNotice('Укажи дату и публичное место встречи');
       return;
     }
 
-    if (eventStep === 3 && eventForm.kind === 'drop') {
+    if (eventStep === 1 && eventForm.kind === 'drop') {
       const opens = eventForm.dropAt ? new Date(eventForm.dropAt).getTime() : NaN;
 
       if (!Number.isFinite(opens)) {
@@ -2655,7 +2656,7 @@ export default function App() {
       }
     }
 
-    setEventStep((step) => Math.min(4, step + 1));
+    setEventStep((step) => Math.min(2, step + 1));
   };
 
   const previousEventStep = () =>
@@ -3338,6 +3339,11 @@ export default function App() {
         winter && tab!=='profile' ? <div className="winter-sky" aria-hidden="true"/> : <AuroraBackground tab={tab} />}
       {!showSplash && tab!=='profile' && <WinterDecor scene={tab==='home'?'home':'indoor'} paused={canGoBack||kbOpen}/>}
       {appearance.current==='aurora'&&!winter&&tab==='home'&&<div className="orbit-sky" aria-hidden><div key={tone} data-tone={tone}/></div>}
+      {tab === 'people' && portrait && appearance.glass && (
+        <div className="portrait-light" aria-hidden="true">
+          <img key={portrait} src={portrait} alt="" />
+        </div>
+      )}
       <header className="topbar">
         <button
           className="brand"
@@ -3494,7 +3500,6 @@ export default function App() {
             )}
 
             <div className="home-quick">
-              <WinterLights/>
               <button
                 className="quick-tile quick-walk"
                 onClick={openWalk}
@@ -3572,6 +3577,7 @@ export default function App() {
                   onSwipe={(uid, direction) => void swipeFromWheel(uid, direction)}
                   onCenter={setCenterUid}
                   canSwipe={(uid) => !matchedUidSet.has(uid)}
+                  swipeBusy={swipeLock}
                   renderCard={(person) => {
                     const match = scorePerson(profile, person);
                     const isMatch = matchedUidSet.has(person.uid);
@@ -3579,36 +3585,29 @@ export default function App() {
                     return (
                       <>
                         <span className="pw-bg">
-                          {person.photoUrl ? <img src={person.photoUrl} alt="" draggable={false} /> : <><i /><i /></>}
+                          {person.photoUrl && <img src={person.photoUrl} alt="" draggable={false}
+                            onError={e => { e.currentTarget.hidden = true; }}/>}
+                          <b>{person.initials}</b>
                         </span>
-                        <span className="pw-face">
-                          {person.photoUrl ? (
-                            <img src={person.photoUrl} alt="" draggable={false} />
-                          ) : (
-                            <b>{person.initials}</b>
-                          )}
-                        </span>
+                        {(isMatch || match.shared.length > 0) && (
+                          <span className="pw-common">
+                            <Sparkles size={15} aria-hidden="true"/>
+                            {isMatch ? 'Мэтч · можно писать' : commonInterests(match.shared.length)}
+                          </span>
+                        )}
                         <span className="pw-info">
                           <span className="pw-name">
-                            <bdi>{person.name}</bdi><span>, {person.age}</span>
+                            <b>{person.name}</b><strong>{person.age}</strong>
                             <PrimeBadge prime={person.prime} compact />
                           </span>
-                          <span className="pw-city">{person.city}</span>
+                          <span className="pw-location"><MapPin size={15}/>{person.city}</span>
+                          {person.bio?.trim() && <span className="pw-bio">{person.bio}</span>}
                           <span className="pw-chips">
-                            {person.interests.slice(0, 3).map((tag) => (
-                              <em
-                                key={tag}
-                                className={match.shared.some((item) => sameInterest(item, tag)) ? 'same' : ''}
-                              >
-                                {tag}
-                              </em>
-                            ))}
+                            {[...match.shared, ...person.interests.filter(tag => !match.shared.includes(tag))]
+                              .slice(0, 3).map(tag => (
+                                <em key={tag} className={match.shared.includes(tag) ? 'same' : ''}>{tag}</em>
+                              ))}
                           </span>
-                          {isMatch ? (
-                            <span className="pw-match pw-is-match">Мэтч · можно писать</span>
-                          ) : (
-                            match.percent > 0 && <span className="pw-match">{match.percent}% совпадение</span>
-                          )}
                         </span>
                         {!isMatch && <span className="pw-stamp pw-yes">Интересно</span>}
                         {!isMatch && <span className="pw-stamp pw-no">Пропуск</span>}
@@ -3616,9 +3615,6 @@ export default function App() {
                     );
                   }}
                 />
-                <p className="pw-hint">
-                  {centerIsMatched ? 'У вас мэтч — открой анкету и напиши' : 'Вверх — в компанию, вниз — пропустить'}
-                </p>
               </div>
             ) : (
               <div className="discovery-empty">
@@ -3676,22 +3672,15 @@ export default function App() {
             ) : (
               <>
                 <div className="wizard-heading">
-                  <span>ШАГ {eventStep + 1} ИЗ 5</span>                  <b>
-                    {[
-                      'Название',
-                      'Участники',
-                      'Время',
-                      'Дата и место',
-                      'Описание',
-                    ][eventStep]}
-                  </b>
+                  <span>Шаг {eventStep + 1} из 3</span>
+                  <b>{['Встреча', 'Дата и место', 'Подробности'][eventStep]}</b>
                 </div>
 
                 <div
                   className="wizard-progress"
-                  aria-label={`Шаг ${eventStep + 1} из 5`}
+                  aria-label={`Шаг ${eventStep + 1} из 3`}
                 >
-                  {[0, 1, 2, 3, 4].map((step) => (
+                  {[0, 1, 2].map((step) => (
                     <span
                       key={step}
                       className={step <= eventStep ? 'filled' : ''}
@@ -3711,7 +3700,7 @@ export default function App() {
                     {eventStep === 0 ? 'Отмена' : 'Назад'}
                   </button>
 
-                  {eventStep < 4 ? (
+                  {eventStep < 2 ? (
                     <button
                       className="primary wizard-next"
                       onClick={nextEventStep}
@@ -3768,7 +3757,6 @@ export default function App() {
                       <label>
                         Название события
                         <input
-                          autoFocus
                           value={eventForm.title}
                           onChange={(event) =>
                             setEventForm((old) => ({
@@ -3780,76 +3768,15 @@ export default function App() {
                           maxLength={70}
                         />
                       </label>
+
+                      <EventPhoto blob={eventCover} frame={eventFrame} disabled={coverBusy}
+                        onPhoto={setEventCover} onFrame={setEventFrame} prepare={prepareEventPhoto} onBusy={setCoverBusy}/>
                     </div>
                   )}
 
                   {eventStep === 1 && (
                     <div className="wizard-step">
                       <div className="wizard-step-number">02</div>
-
-                      <h2>
-                        {eventForm.kind === 'drop'
-                          ? 'Сколько мест в дропе?'
-                          : 'Сколько человек собираем?'}
-                      </h2>
-
-                      <p>
-                        Ты автоматически попадёшь в список участников после публикации.
-                      </p>
-
-                      <label>
-                        Максимум участников
-                        <input
-                          inputMode="numeric"
-                          type="number"
-                          min="2"
-                          max="200"
-                          value={eventForm.capacity}
-                          onChange={(event) =>
-                            setEventForm((old) => ({
-                              ...old,
-                              capacity: event.target.value,
-                            }))
-                          }
-                          placeholder="12"
-                        />
-                      </label>
-
-                      <span className="wizard-hint">
-                        От 2 до 200 человек
-                      </span>
-                    </div>
-                  )}
-
-                  {eventStep === 2 && (
-                    <div className="wizard-step">
-                      <div className="wizard-step-number">03</div>
-
-                      <h2>Во сколько встречаемся?</h2>
-
-                      <p>
-                        Выбери время начала встречи.
-                      </p>
-
-                      <label>
-                        Время
-                        <input
-                          type="time"
-                          value={eventForm.time}
-                          onChange={(event) =>
-                            setEventForm((old) => ({
-                              ...old,
-                              time: event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-                    </div>
-                  )}
-
-                  {eventStep === 3 && (
-                    <div className="wizard-step">
-                      <div className="wizard-step-number">04</div>
 
                       <h2>Где и когда?</h2>
 
@@ -3867,6 +3794,20 @@ export default function App() {
                             setEventForm((old) => ({
                               ...old,
                               date: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <label>
+                        Время
+                        <input
+                          type="time"
+                          value={eventForm.time}
+                          onChange={(event) =>
+                            setEventForm((old) => ({
+                              ...old,
+                              time: event.target.value,
                             }))
                           }
                         />
@@ -3921,18 +3862,38 @@ export default function App() {
                     </div>
                   )}
 
-                  {eventStep === 4 && (
+                  {eventStep === 2 && (
                     <div className="wizard-step">
-                      <div className="wizard-step-number">05</div>
+                      <div className="wizard-step-number">03</div>
 
                       <h2>Расскажи подробности</h2>
 
-                      <p>
-                        Что будете делать и кому подойдёт встреча?
-                      </p>
+                      <div className="meeting-summary">
+                        <b>{eventForm.title}</b>
+                        <span>{shortDay(eventForm.date)} · {eventForm.time} · {eventForm.place}</span>
+                      </div>
 
-                      <EventPhoto blob={eventCover} frame={eventFrame} disabled={coverBusy}
-                        onPhoto={setEventCover} onFrame={setEventFrame} prepare={prepareEventPhoto} onBusy={setCoverBusy}/>
+                      <label>
+                        Максимум участников
+                        <input
+                          inputMode="numeric"
+                          type="number"
+                          min="2"
+                          max="200"
+                          value={eventForm.capacity}
+                          onChange={(event) =>
+                            setEventForm((old) => ({
+                              ...old,
+                              capacity: event.target.value,
+                            }))
+                          }
+                          placeholder="12"
+                        />
+                      </label>
+
+                      <span className="wizard-hint">
+                        От 2 до 200 человек, включая тебя
+                      </span>
 
                       <label>
                         Описание
@@ -4223,16 +4184,6 @@ export default function App() {
                   </button>
                 </div>
 
-                <button
-                  className="pf-prime"
-                  onClick={() => setPrimeScreen('page')}
-                >
-                  <PrimeMark size={16} />
-                  <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
-                </button>
-
-                {authStatus === 'signed-in' && <PassportCard />}
-
                 <div className="pf-posts-head">
                   <b>Публикации</b>
 
@@ -4272,6 +4223,16 @@ export default function App() {
                     Добавить первое фото
                   </button>
                 )}
+
+                <button
+                  className="pf-prime"
+                  onClick={() => setPrimeScreen('page')}
+                >
+                  <PrimeMark size={16} />
+                  <b>{isPrime ? 'Мой GO-PRIME' : 'GO-PRIME'}</b>
+                </button>
+
+                {authStatus === 'signed-in' && <PassportCard />}
               </>
             ) : (
               <>
@@ -4981,10 +4942,10 @@ export default function App() {
                     {detailPerson.city}
                   </span>
 
-                  {detailMatch && detailMatch.percent > 0 && (
+                  {detailMatch && detailMatch.shared.length > 0 && (
                     <span className="fs-chip">
                       <Sparkles size={12} />
-                      {detailMatch.percent}% совпадение
+                      {commonInterests(detailMatch.shared.length)}
                     </span>
                   )}
 

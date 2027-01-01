@@ -150,9 +150,9 @@ html[data-flat] .material-switch:focus-visible {outline:2px solid currentColor;o
 
 /* The actual photos live in separate foreground elements. Do not composite
    a second blurred copy behind the portrait, gallery or framed cover. */
-html[data-flat] :is(.pw-bg img,.photo-room .room-sky,.ep-cover .frame-backdrop,.club-orb) {
+html[data-flat] :is(.photo-room .room-sky,.ep-cover .frame-backdrop,.club-orb) {
   display:none;
   filter:none;
 }
 html[data-flat] .app-shell :is(.msg-menu,.tools-layer)::backdrop {background:#080912c2}
-html[data-flat] :is(.pw-chips em,.people-page .chip.on) {background:var(--flat-raised)}
+html[data-flat] :is(.pw-chips em:not(.same),.people-page .chip.on) {background:var(--flat-raised)}

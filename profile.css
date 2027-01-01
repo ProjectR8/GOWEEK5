@@ -190,3 +190,9 @@
 
 /* вторичный тумблер уведомлений — тише основных кнопок */
 .ig-profile .push-toggle { min-height: 40px; margin: 0 0 18px; font-size: 13px; }
+
+@media (min-height:720px) {
+  .app-shell .ig-profile .pf-main .ig-avatar-wrap,
+  .app-shell .ig-profile .pf-main .ig-avatar-ring { width:96px; height:96px }
+}
+.app-shell .ig-profile .pf-prime { margin-top:16px; min-height:44px }
