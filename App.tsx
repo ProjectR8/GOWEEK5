@@ -1266,6 +1266,7 @@ export default function App() {
   const [matchPopup, setMatchPopup] = useState<string | null>(null);
   const [wheelNonce, setWheelNonce] = useState(0);
   const [centerUid, setCenterUid] = useState('');
+  const [themeHint, setThemeHint] = useState(false);
   const [postponed,setPostponed]=useState(false);
   const welcomeBack=useRef<(()=>void)|null>(null);
   const registering=initialLoaded && authStatus==='signed-in' && !profile && !postponed;
@@ -1646,6 +1647,13 @@ export default function App() {
       cancelled = true;
     };
   }, [bootNonce]);
+
+  // Only a completed signup requests the hint. A normal profile refresh never does.
+  const finishSignup = async () => {
+    const created = await refreshData();
+    if (created) setThemeHint(true);
+    return created;
+  };
 
   const refreshData = async () => {
     if (!firebaseConfigured || authStatus !== 'signed-in') return;
@@ -2793,14 +2801,16 @@ export default function App() {
       };
       await goSaveProfile(changes);
       // Age and city affect the available audience. Reload that data only when needed.
-      if (!profile || profile.age!==age || profile.city!==changes.city) {
+      if (!profile) {
+        await finishSignup();
+      } else if (profile.age!==age || profile.city!==changes.city) {
         await refreshData();
       } else {
         setProfile(old=>old?.uid===profile.uid ? {...old,...changes,tgSync:false} : old);
         setProfileForm({...changes,age:String(age),interests:changes.interests.join(', ')});
       }
 
-      setNotice(
+      if (profile) setNotice(
         'Анкета сохранена. Теперь тебя могут найти другие участники GO.'
       );
 
@@ -3185,6 +3195,13 @@ export default function App() {
       authStatus === 'signed-in' ||
       (authStatus === 'error' && Boolean(bootError)));
 
+  const showThemeHint = themeHint && !!profile && !showSplash && !kbOpen;
+  useEffect(() => {
+    if (!showThemeHint) return;
+    const timer = window.setTimeout(() => setThemeHint(false), 5800);
+    return () => window.clearTimeout(timer);
+  }, [showThemeHint]);
+
   const matchIds = matchedPeople.map((person) => person.uid).join(',');
   const seenMatches = useRef<Set<string> | null>(null);
 
@@ -3294,7 +3311,7 @@ export default function App() {
             name={window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name || ''}
             postpone={()=>setPostponed(true)}
             save={goSaveProfile}
-            reload={refreshData}/>
+            reload={finishSignup}/>
         </div>
       </Suspense>
     </>;
@@ -3334,7 +3351,10 @@ export default function App() {
 
   return (
     <>{splash}
-    <div inert={showSplash} onPointerDownCapture={appearance.glass ? lightAtTouch : undefined} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
+    <div inert={showSplash} onPointerDownCapture={event => {
+      if (themeHint && !(event.target as Element).closest('.theme-drop')) setThemeHint(false);
+      if (appearance.glass) lightAtTouch(event);
+    }} className={`app-shell${kbOpen ? ' kb-open' : ''}`} data-tab={tab}>
       {appearance.current !== 'aurora' ? <div className="palette-sky" aria-hidden="true"/> :
         winter && tab!=='profile' ? <div className="winter-sky" aria-hidden="true"/> : <AuroraBackground tab={tab} />}
       {!showSplash && tab!=='profile' && <WinterDecor scene={tab==='home'?'home':'indoor'} paused={canGoBack||kbOpen}/>}
@@ -3354,6 +3374,17 @@ export default function App() {
           <LogoMark size={42} className="brand-logo" />
         </button>
 
+        {showThemeHint && (
+          <button type="button" className="theme-drop" aria-label="Сменить тему в настройках оформления"
+            onClick={() => { setThemeHint(false); setSettingsOpen('appearance'); }}>
+            <span className="theme-drop-glass" aria-hidden="true"/>
+            <span className="theme-drop-copy" role="status">
+              <b>Сменить тему</b>
+              <span>Настройки → Оформление</span>
+            </span>
+            <ChevronRight size={16} aria-hidden="true"/>
+          </button>
+        )}
         {tab==='home' && authStatus==='signed-in' && profile && (
           <WalkPreview key={profile.uid} city={profile.city} paused={canGoBack} open={openWalk}/>
         )}

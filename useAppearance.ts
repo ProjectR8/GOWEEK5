@@ -12,12 +12,14 @@ export const palettes = [
 ] as const;
 export type Palette = (typeof palettes)[number]['id'];
 
+const defaultPalette: Palette = 'graphite';
+
 function read(key: string): Palette {
   try {
     const value = localStorage.getItem(key);
-    return palettes.find(p => p.id === value)?.id ?? 'aurora';
+    return palettes.find(p => p.id === value)?.id ?? defaultPalette;
   } catch {
-    return 'aurora';
+    return defaultPalette;
   }
 }
 
@@ -56,7 +58,7 @@ export function useAppearance(prime: boolean) {
   const preferred = choice.key === key ? choice.id : read(key);
   // Only the authenticated profile grants access. Never overwrite the
   // preference while waiting for the initial profile or a renewal.
-  const current = preferred === 'onyx' && !prime ? 'aurora' : preferred;
+  const current = preferred === 'onyx' && !prime ? defaultPalette : preferred;
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.palette = current;
