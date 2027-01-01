@@ -35,7 +35,10 @@ export function Gallery({posts,id,author,close,remove,like,error}:{
   const photo=useRef<HTMLImageElement>(null);
   const i=Math.min(posts.length-1,index),post=posts[i];
   useLayoutEffect(()=>{
-    const d=dialog.current!;d.showModal();
+    const d=dialog.current!;
+    // Start on the author and photo count. Tab still reaches the close button first.
+    d.querySelector('header')!.autofocus=true;
+    d.showModal();
     return ()=>d.close();
   },[]);
   useLayoutEffect(()=>{
@@ -91,7 +94,10 @@ export function Gallery({posts,id,author,close,remove,like,error}:{
       if(e.key==='ArrowRight')go(i+1);if(e.key==='ArrowLeft')go(i-1);
     }}>
     <img className="room-sky" src={post.photoUrl} alt=""/>
-    <header><button aria-label="Закрыть" onClick={close}><X/></button>
+    <header tabIndex={-1}>
+      <button type="button" className="room-close" aria-label="Закрыть" onClick={close}>
+        <X size={21} strokeWidth={2.2} aria-hidden="true"/>
+      </button>
       {author.photoUrl&&<img src={author.photoUrl} alt=""/>}
       <div><b>{author.name}</b><small>{post.createdAt?new Date(post.createdAt).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'Публикации'}</small></div>
       <span>{i+1} / {posts.length}</span>
