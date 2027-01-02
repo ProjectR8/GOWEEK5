@@ -1,3 +1,4 @@
+import { avatarTone } from './avatarTone';
 import {ReportDialog} from './Actions';
 import {
   useMemo, useCallback,
@@ -30,6 +31,7 @@ import {
   type GroupRole,
 } from './goApi';
 import { MessageGesture, MessageMenu } from './MessageTools';
+import type { ReadingPosition } from './previewCache';
 import { markSeen } from './chatRead';
 import Mascot from './Mascot';
 import './chat.css';
@@ -82,6 +84,28 @@ const globalToGroup = (chat: ApiGlobalChat): ApiEventGroup => ({
 });
 
 const MAX_LENGTH = 500;
+const HISTORY_LIMIT = 180;
+const nearEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 20;
+
+// Save a message and its displacement, so adding history above it cannot move the reader.
+function readingPosition(list: HTMLElement, unseen: number): ReadingPosition {
+  const edge = list.getBoundingClientRect().top;
+  // Day dividers and author labels can change when a page is prepended.
+  for (const row of list.querySelectorAll<HTMLElement>('[data-seq]:not([data-seq="0"])')) {
+    if (row.getBoundingClientRect().bottom <= edge) continue;
+    const bubble = row.querySelector('.chat-bubble') ?? row;
+    return {seq:Number(row.dataset.seq), offset:bubble.getBoundingClientRect().top-edge, unseen};
+  }
+  return {seq:0, offset:0, unseen};
+}
+
+function restorePosition(list: HTMLElement, position: ReadingPosition) {
+  const row = list.querySelector<HTMLElement>(`[data-seq="${position.seq}"]`);
+  if(!row) { list.scrollTop=0; return; }
+  const bubble = row.querySelector('.chat-bubble') ?? row;
+  list.scrollTop += bubble.getBoundingClientRect().top
+    - list.getBoundingClientRect().top - position.offset;
+}
 const COLORS = ['blue', 'pink', 'green'];
 
 const colorOf = (uid: string) => {
@@ -165,8 +189,8 @@ function Avatar({
 }) {
   const face = (
     <span
-      className={`g-avatar ${colorOf(uid)}${frameClass(frame ? { frame } : null)}`}
-      style={{ width: size, height: size, fontSize: size * 0.42 }}
+      className={`g-avatar${frameClass(frame ? { frame } : null)}`}
+      style={{ ...avatarTone(uid,photoUrl), width: size, height: size, fontSize: size * 0.42 }}
     >
       {photoUrl ? (
         <img src={photoUrl} alt="" loading="lazy" decoding="async" />
@@ -276,7 +300,9 @@ export default function GroupScreen({
       try {localStorage.removeItem(pinKey);} catch { /* private browsing */ }
     }
   },[localPin,pinned,pinKey]);
-  const [unseen, setUnseen] = useState(0);
+  const [unseen, setUnseen] = useState(cached?.position?.unseen ?? 0);
+  const unreadRef = useRef(unseen);
+  unreadRef.current = unseen;
   // GO-ПАСПОРТ: кому организатор уже поставил штамп в этой сессии.
   const [attendedUids, setAttendedUids] = useState<string[]>([]);
   const [checkBusy, setCheckBusy] = useState(false);
@@ -286,15 +312,15 @@ export default function GroupScreen({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const draftRef = useRef('');
   const lastSeq = useRef(cached?.after??0);
-  const stick = useRef(true);
-  const inFlight = useRef(false);
+  const stick = useRef(!cached?.position);
+
   const membersInFlight = useRef(false);
   const activityAt = useRef(Date.now());
   const sending = useRef(new Set<string>());
   const pollNow = useRef<() => void>(() => undefined);
   const memberCount = useRef(initial?.event.participantCount??0);
-  const restoreScroll = useRef<number | null>(null);
-  const forceBottom = useRef(Boolean(cached));
+  const restoreScroll = useRef<ReadingPosition | undefined>(cached?.position);
+  const forceBottom = useRef(!cached?.position);
 
   // Колбэки родителя держим в ref, чтобы подписка не пересоздавалась при каждом рендере.
   const cb = useRef({ onAccessLost, onCountChange });
@@ -305,9 +331,9 @@ export default function GroupScreen({
     if(!group)return;
     const committed=messages.filter(m=>!m.status && m.seq>0);
     store.remember(eventId,{
-      ...group,members,role,messages:committed.slice(-30),
+      ...group,members,role,messages:committed.slice(-HISTORY_LIMIT),
       event:{...group.event,participantCount:memberCount.current},
-      hasMore:hasMore||committed.length>30,pinnedSeq:sharedPin,
+      hasMore:hasMore||committed.length>HISTORY_LIMIT,pinnedSeq:sharedPin,
       revision:supportsActions?revision.current:undefined,
     },lastSeq.current);
   },[store,eventId,group,members,role,messages,hasMore,sharedPin,supportsActions]);
@@ -416,7 +442,7 @@ export default function GroupScreen({
         // «internal» приходит и когда функции чата ещё не задеплоены на сервер.
         setLoadError(
           code === 'internal' || raw === 'internal' || !raw
-            ? 'Сервер чатов не отвечает. Проверь соединение. Если ты разработчик — убедись, что functions задеплоены (firebase deploy --only functions).'
+            ? 'Не удалось загрузить историю. Проверь соединение и попробуй ещё раз.'
             : raw
         );
       });
@@ -433,6 +459,8 @@ export default function GroupScreen({
 
     let stopped = false;
     let timer: number | undefined;
+    let inFlight = false;
+    let requested = false;
 
     const delay = () => {
       const idle = Date.now() - activityAt.current;
@@ -447,12 +475,10 @@ export default function GroupScreen({
     const tick = async () => {
       if (stopped) return;
 
-      if (document.visibilityState === 'hidden' || inFlight.current) {
-        schedule();
-        return;
-      }
-
-      inFlight.current = true;
+      if (document.hidden) return;
+      if (inFlight) { requested = true; return; }
+      inFlight = true;
+      requested = false;
 
       let again = false;
 
@@ -504,6 +530,7 @@ export default function GroupScreen({
           void refreshMembers();
         }
       } catch (error) {
+        if (stopped) return;
         const code = errorCode(error);
 
         if (code === 'permission-denied' || code === 'not-found') {
@@ -518,10 +545,10 @@ export default function GroupScreen({
           return;
         }
       } finally {
-        inFlight.current = false;
+        inFlight = false;
       }
 
-      if (again) {
+      if (again || requested) {
         void tick();
         return;
       }
@@ -549,7 +576,10 @@ export default function GroupScreen({
     };
   }, [eventId, loaded, me.uid, refreshMembers, isGlobal]);
 
-  const latest = messages.at(-1)?.status ? undefined : messages.at(-1)?.seq;
+  let latest: number | undefined;
+  for(let i=messages.length-1;i>=0;i--) {
+    if(!messages[i].status) { latest=messages[i].seq; break; }
+  }
   const readBottom = useCallback(()=>{
     const list=listRef.current;
     if (tab==='chat' && latest && list && list.scrollHeight-list.clientHeight-list.scrollTop < 6)
@@ -561,23 +591,30 @@ export default function GroupScreen({
     return ()=>document.removeEventListener('visibilitychange',readBottom);
   },[readBottom]);
 
-  // Прокрутка: к низу при открытии и своих сообщениях, иначе сохраняем позицию.
+  // A tab switch can detach the old element before the parent's effect cleanup.
+  const attachHistory = useCallback((node: HTMLDivElement | null) => {
+    const list=listRef.current;
+    if (!node && list) {
+      const position=nearEnd(list) ? undefined : readingPosition(list, unreadRef.current);
+      restoreScroll.current=position;
+      store.savePosition(eventId,position);
+    }
+    listRef.current=node;
+  },[store,eventId]);
+
   useLayoutEffect(() => {
     const el = listRef.current;
-
-    if (!el) return;
-
-    if (restoreScroll.current !== null) {
-      el.scrollTop = el.scrollHeight - restoreScroll.current;
-      restoreScroll.current = null;
-      return;
-    }
-
-    if (forceBottom.current || stick.current) {
-      el.scrollTop = el.scrollHeight;
-      forceBottom.current = false;
+    if (!el || tab !== 'chat') return;
+    if (restoreScroll.current && !forceBottom.current) {
+      restorePosition(el,restoreScroll.current);
+      stick.current=nearEnd(el);
+    } else if (forceBottom.current || stick.current) {
+      el.scrollTop=el.scrollHeight;
+      stick.current=true;
       setUnseen(0);
     }
+    restoreScroll.current=undefined;
+    forceBottom.current=false;
   }, [messages, tab, loaded]);
 
   // Keep the latest message above a growing composer or the phone keyboard.
@@ -585,7 +622,7 @@ export default function GroupScreen({
     const list=listRef.current;
     if(!loaded||!list||tab!=='chat')return;
     const observer=new ResizeObserver(()=>{
-      if(stick.current && restoreScroll.current===null)list.scrollTop=list.scrollHeight;
+      if(stick.current && !restoreScroll.current)list.scrollTop=list.scrollHeight;
     });
     observer.observe(list);
     return ()=>observer.disconnect();
@@ -597,7 +634,7 @@ export default function GroupScreen({
 
     if (!el) return;
 
-    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    stick.current = nearEnd(el);
 
     if (stick.current && unseen) setUnseen(0);
   };
@@ -628,7 +665,7 @@ export default function GroupScreen({
             limit: 30,
           });
 
-      restoreScroll.current = listRef.current?.scrollHeight ?? null;
+      if(listRef.current) restoreScroll.current = readingPosition(listRef.current,unreadRef.current);
       setMessages((prev) => mergeMessages(prev, page.messages));
       setHasMore(page.hasMore);
     } catch (error) {
@@ -671,7 +708,7 @@ export default function GroupScreen({
 
       setMessages((prev) =>
         prev.map((message) =>
-          message.clientId === clientId
+          message.uid === me.uid && message.status === 'sending' && message.clientId === clientId
             ? { ...message, status: 'failed', error: reason }
             : message
         )
@@ -721,7 +758,7 @@ export default function GroupScreen({
   const retry = (message: ChatMessage) => {
     setMessages((prev) =>
       prev.map((item) =>
-        item.clientId === message.clientId
+        item.uid===me.uid && item.status==='failed' && item.clientId === message.clientId
           ? { ...item, status: 'sending', error: undefined }
           : item
       )
@@ -732,7 +769,7 @@ export default function GroupScreen({
 
   const discard = (message: ChatMessage) =>
     setMessages((prev) =>
-      prev.filter((item) => item.clientId !== message.clientId)
+      prev.filter(item => !(item.uid===me.uid && item.status==='failed' && item.clientId===message.clientId))
     );
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -878,7 +915,7 @@ export default function GroupScreen({
             </button>
             {(shared||localPin===pinSeq)&&<button aria-label="Открепить" onClick={()=>void mutate('unpin',pinned)}><PinOff size={18}/></button>}
           </div>}
-          <div className="chat-list" ref={listRef} onScroll={onScroll}>
+          <div className="chat-list" ref={attachHistory} onScroll={onScroll}>
             {hasMore && (
               <button
                 className="chat-older"
@@ -927,7 +964,7 @@ export default function GroupScreen({
                 const next=messages[index+1];
                 const follows=next&&!next.deleted&&next.uid===message.uid&&labels[index+1].day===labels[index].day;
                 const quote=message.replyTo && bySeq.get(message.replyTo);
-                if(message.deleted) return <div key={message.id}>
+                if(message.deleted) return <div key={message.id} data-seq={message.seq}>
                   {newDay && <div className="chat-day">{labels[index].day}</div>}
                   <div className="msg-deleted">Сообщение удалено</div>
                 </div>;
@@ -1072,7 +1109,7 @@ export default function GroupScreen({
       )}
 
       {group && tab === 'members' && event && (
-        <div className="group-members" ref={listRef}>
+        <div className="group-members">
           <div className="fs-block">
             <h3>О событии</h3>
 

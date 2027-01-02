@@ -1,3 +1,4 @@
+import { avatarTone } from './avatarTone';
 import {useEffect,useState} from 'react';
 import {Clock3,ChevronRight,Footprints,UsersRound,MapPin,Check} from 'lucide-react';
 import {goGetWalkers,type ApiWalker} from './goApi';
@@ -6,7 +7,7 @@ import {useEventMembers,type MemberStore} from './EventAttendance';
 type Face={uid:string;photoUrl?:string;name:string};
 function Faces({people}:{people:Face[]}) {
   return <span className="orbit-faces" aria-hidden>{people.slice(0,3).map(p=>
-    <span key={p.uid}>{p.name.charAt(0)}{p.photoUrl&&<img alt="" src={p.photoUrl}
+    <span key={p.uid} style={avatarTone(p.uid,p.photoUrl)}>{p.name.charAt(0)}{p.photoUrl&&<img alt="" src={p.photoUrl}
       onError={e=>{e.currentTarget.hidden=true;}}/>}</span>)}</span>;
 }
 

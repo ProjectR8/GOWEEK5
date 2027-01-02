@@ -1,12 +1,14 @@
 import { goGetEventMembers, type ApiGroupMember, goGetEventMessages, goGetGlobalMessages, type ApiEventGroup, type ApiGroupMessage } from './goApi';
 
+export type ReadingPosition = { seq:number; offset:number; unseen:number };
+
 type Last = ApiGroupMessage | undefined;
 
 // One in-memory cache per authenticated screen. Never persist messages to storage.
 export function makePreviews() {
   const cache = new Map<string,{time:number;value:Last}>();
   const opening=new Map<string,Promise<ApiEventGroup>>();
-  const rooms = new Map<string,{time:number;group:ApiEventGroup;after:number}>();
+  const rooms = new Map<string,{time:number;group:ApiEventGroup;after:number;position?:ReadingPosition}>();
   // Same lifetime as this signed-in user's room previews. No persistent roster.
   const rosters=new Map<string,{time:number;members:ApiGroupMember[]}>();
   const fetching=new Map<string,Promise<ApiGroupMember[]>>();
@@ -67,13 +69,19 @@ export function makePreviews() {
     peek(id:string){return cache.get(id)?.value;},
     room(id:string){
       const entry=rooms.get(id);
-      return entry && Date.now()-entry.time<60000 ? entry : undefined;
+      if (entry && Date.now()-entry.time >= 300000) rooms.delete(id);
+      return rooms.get(id);
+    },
+    savePosition(id:string, position?:ReadingPosition) {
+      const room=rooms.get(id);
+      if(room)room.position=position;
     },
     remember(id:string,group:ApiEventGroup,after:number){
+      const position=rooms.get(id)?.position;
       rooms.delete(id);
       if(rooms.size>=8) rooms.delete(rooms.keys().next().value!);
       const time=Date.now();
-      rooms.set(id,{time,group,after});
+      rooms.set(id,{time,group,after,position});
       if(id!=='global' && group.members.length && group.members!==rosters.get(id)?.members){
         fetching.delete(id);
         rosters.set(id,{time,members:group.members});

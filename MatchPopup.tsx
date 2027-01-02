@@ -1,15 +1,16 @@
+import { avatarTone } from './avatarTone';
 /** Окно взаимной симпатии: кто это, его username и переход в Telegram. */
 import { useEffect } from 'react';
 import { Send } from 'lucide-react';
 import { play, success, WAVE } from './haptics';
 import './match.css';
 
-type Side = { name: string; photoUrl?: string };
+type Side = { uid:string; name: string; photoUrl?: string };
 
 function Face({ person, side }: { person: Side; side: 'left' | 'right' }) {
   return (
-    <span className={`mp-face mp-${side}`}>
-      {person.photoUrl ? <img src={person.photoUrl} alt="" /> : <b>{person.name.slice(0, 1).toUpperCase()}</b>}
+    <span style={avatarTone(person.uid, person.photoUrl)} className={`mp-face mp-${side}`}>
+      {person.photoUrl ? <img src={person.photoUrl} alt="" /> : <b style={avatarTone(person.uid)}>{person.name.slice(0, 1).toUpperCase()}</b>}
     </span>
   );
 }

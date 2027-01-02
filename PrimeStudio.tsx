@@ -1,3 +1,4 @@
+import { avatarTone } from './avatarTone';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useWinter, snowCovers } from './Winter';
 import { Check, ChevronLeft, Lock, Trash2, Upload } from 'lucide-react';
@@ -544,7 +545,7 @@ export default function PrimeStudio({ me, onClose, onOpenPrime, onSaved, onNotic
                   <div className="pbanner" aria-hidden="true"><div className={active ? 'pf-cover-default themed' : 'pf-cover-default'}/></div>}
 
                 <div className="prime-demo-body">
-                  <span className={`prime-demo-avatar${frameClass(preview)}`}>
+                  <span style={me ? avatarTone(me.uid,me.photoUrl) : undefined} className={`prime-demo-avatar${frameClass(preview)}`}>
                     {me.photoUrl ? (
                       <img src={me.photoUrl} alt="" decoding="async" />
                     ) : (

@@ -1,3 +1,4 @@
+import { avatarTone } from './avatarTone';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, Minus, Palette } from 'lucide-react';
 import {
@@ -258,7 +259,7 @@ export default function PrimeScreen({ me, onClose, onOpenStudio, onChanged, onNo
                 <ProfileBanner banner={me?.prime?.banner || demoBanner} decor={me?.prime?.decor || "sparks"}/>}
 
               <div className="prime-demo-body">
-                <span className={`prime-demo-avatar${frameClass({ frame: 'prime' })}`}>
+                <span style={me ? avatarTone(me.uid,me.photoUrl) : undefined} className={`prime-demo-avatar${frameClass({ frame: 'prime' })}`}>
                   {me?.photoUrl ? (
                     <img src={me.photoUrl} alt="" loading="lazy" decoding="async" />
                   ) : (

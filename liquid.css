@@ -501,7 +501,7 @@
   .app-shell .fs-screen.go-page.inbox,.app-shell .fs-screen.group-screen {
     animation:conversation-enter .29s cubic-bezier(.22,.78,.22,1) backwards;
   }
-  .app-shell .group-screen .chat-list {animation:history-in .15s ease-out;}
+  .app-shell .group-screen .chat-list {animation:none;}
   .app-shell .group-screen .chat-wait {animation:history-in .16s .32s backwards;}
 
 }

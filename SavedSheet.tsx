@@ -1,3 +1,4 @@
+import { avatarTone } from './avatarTone';
 import Subpage from './Subpage';
 import { Bookmark } from 'lucide-react';
 import type { ApiProfile } from './goApi';
@@ -34,7 +35,7 @@ export default function SavedSheet({ people, count, limit, loading, onClose, onO
             {people.map((person) => (
               <div className="mini-person match-person" key={person.uid}>
                 <span
-                  className={`mini-avatar${frameClass(person.prime)}`}
+                  style={avatarTone(person.uid,person.photoUrl)} className={`mini-avatar${frameClass(person.prime)}`}
                   onClick={() => onOpen(person.uid)}
                   role="button"
                   tabIndex={0}

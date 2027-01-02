@@ -1,3 +1,4 @@
+import { avatarTone } from './avatarTone';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, Footprints, MapPin, Send } from 'lucide-react';
 import {
@@ -16,19 +17,8 @@ type Props = {
 };
 
 const HOURS = [1, 3, 6] as const;
-const AVATAR_COLORS = ['', 'blue', 'pink', 'green'];
 
 const norm = (value: string | undefined) => (value || '').trim().toLowerCase();
-
-const colorOf = (uid: string) => {
-  let hash = 0;
-
-  for (let i = 0; i < uid.length; i += 1) {
-    hash = (hash * 31 + uid.charCodeAt(i)) | 0;
-  }
-
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-};
 
 const leftLabel = (until: number) => {
   const minutes = Math.max(0, Math.round((until - Date.now()) / 60000));
@@ -232,8 +222,8 @@ export default function WalkScreen({ myCity, onClose, onNotice, onOpenChat }: Pr
           {walkers.map((walker) => (
             <div className="walker-card" key={walker.uid}>
               <span
-                className={`g-avatar ${colorOf(walker.uid)}`}
-                style={{ width: 52, height: 52, fontSize: 21 }}
+                className="g-avatar"
+                style={{ ...avatarTone(walker.uid,walker.photoUrl), width: 52, height: 52, fontSize: 21 }}
               >
                 {walker.photoUrl ? (
                   <img src={walker.photoUrl} alt="" loading="lazy" decoding="async" />

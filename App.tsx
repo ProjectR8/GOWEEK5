@@ -1,3 +1,4 @@
+import { avatarTone } from './avatarTone';
 import {WinterDecor, WinterIntro, WinterSettings, useWinter} from './Winter';
 import {HomeDays, datesForPeriod, type HomePeriod} from './Orbit';
 import {ShareDialog,type ShareItem} from './Actions';
@@ -348,6 +349,10 @@ function sameInterest(a: string, b: string) {
 
   return x === y ||
     (x.length >= 4 && y.length >= 4 && (x.includes(y) || y.includes(x)));
+}
+
+function matchNoticeKey(items: ApiNotification[]) {
+  return items.filter(n=>n.type==='match').map(n=>n.id).sort().join(',');
 }
 
 function commonInterests(count: number) {
@@ -1294,6 +1299,13 @@ export default function App() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [matches, setMatches] = useState<ApiMatch[]>([]);
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
+  // Only advance the match baseline after the matching profiles have loaded.
+  const matchBaseline = useRef({count:0, notices:''});
+  const readIds = useRef(new Set<string>());
+  const snapshotVersion = useRef(0);
+  const applyNotifications = (items: ApiNotification[]) => {
+    setNotifications(items.map(n => !n.read && readIds.current.has(n.id) ? {...n,read:true} : n));
+  };
   const [clubJoined, setClubJoined] = useState<string[]>([]);
   const [viewPost,setViewPost]=useState<{uid:string;id:string}|null>(null);
   const [likeError,setLikeError]=useState('');
@@ -1665,6 +1677,7 @@ export default function App() {
       const publicPeople = data.people.map(toPerson);
 
       setLevel(data.moderationRole);
+      snapshotVersion.current++;
       setProfile(data.profile);
 
       if (data.profile?.primeFilters && !filtersLoadedRef.current) {
@@ -1693,7 +1706,8 @@ export default function App() {
       );
 
       setMatches(data.matches || []);
-      setNotifications(data.notifications || []);
+      matchBaseline.current = {count:data.matches?.length ?? 0, notices:matchNoticeKey(data.notifications || [])};
+      applyNotifications(data.notifications || []);
       setClubJoined(data.clubMemberships || []);
       setClubCounts(data.clubCounts || {});
       setPhotoPosts(data.photoPosts || []);
@@ -1757,7 +1771,7 @@ export default function App() {
           )
       );
 
-      setNotifications(pulse.notifications || []);
+      applyNotifications(pulse.notifications || []);
     } catch (error) {
       console.warn('GO events sync failed:', error);
     }
@@ -1772,13 +1786,12 @@ export default function App() {
     let stopped = false;
     let inFlight = false;
     let ticks = 0;
-    let lastMatchCount: number | null = null;
-    let hiddenAt = 0;
+    let resumePending = false;
 
     const pullFull = async () => {
+      const version=snapshotVersion.current;
       const data = await goGetLiveUpdates();
-
-      if (stopped) return;
+      if (stopped || version!==snapshotVersion.current) return;
 
       const publicPeople = (data.people || []).map(toPerson);
       const swiped = data.swipedUids || [];
@@ -1801,21 +1814,19 @@ export default function App() {
       }
 
       setMatches(data.matches || []);
-      setNotifications(data.notifications || []);
+      matchBaseline.current = {count:data.matches?.length ?? 0, notices:matchNoticeKey(data.notifications || [])};
+      applyNotifications(data.notifications || []);
       setClubJoined(data.clubMemberships || []);
       setClubCounts(data.clubCounts || {});
       setCommunityClubs((data.clubs || []).map(toClub));
     };
 
     const pull = async (full: boolean) => {
-      if (
-        stopped ||
-        inFlight ||
-        document.visibilityState === 'hidden'
-      ) {
+      if (stopped || document.hidden) return;
+      if (inFlight) {
+        if (full) resumePending=true;
         return;
       }
-
       inFlight = true;
 
       try {
@@ -1824,9 +1835,9 @@ export default function App() {
           return;
         }
 
+        const version=snapshotVersion.current;
         const pulse = await goGetPulse();
-
-        if (stopped) return;
+        if (stopped || version!==snapshotVersion.current) return;
 
         ticks += 1;
 
@@ -1840,30 +1851,25 @@ export default function App() {
           );
         }
 
-        setNotifications(pulse.notifications || []);
+        applyNotifications(pulse.notifications || []);
 
-        const matchesChanged =
-          lastMatchCount !== null && pulse.matchCount !== lastMatchCount;
-
-        lastMatchCount = pulse.matchCount;
-
-        if (matchesChanged || ticks % 6 === 0) {
-          await pullFull();
-        }
+        const baseline = matchBaseline.current;
+        const changed = Math.min(100,pulse.matchCount) !== baseline.count ||
+          matchNoticeKey(pulse.notifications || []) !== baseline.notices;
+        if (changed || ticks % 6 === 0) await pullFull();
       } catch (error) {
         console.warn('GO live refresh failed:', error);
       } finally {
         inFlight = false;
+        if (resumePending && !stopped) {
+          resumePending=false;
+          void pull(true);
+        }
       }
     };
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        hiddenAt = Date.now();
-        return;
-      }
-
-      void pull(hiddenAt > 0 && Date.now() - hiddenAt > 60000);
+      if (!document.hidden) void pull(true);
     };
 
     void pull(false);
@@ -2195,6 +2201,7 @@ export default function App() {
         direction,
       });
 
+      snapshotVersion.current++;
       setSwipeCount((count) => count + 1);
 
       setPeople((old) =>
@@ -2967,12 +2974,11 @@ export default function App() {
         notificationIds: unreadIds,
       });
 
-      setNotifications((old) =>
-        old.map((item) => ({
-          ...item,
-          read: true,
-        }))
-      );
+      // New arrivals during this request have not been seen yet.
+      for (const id of unreadIds) readIds.current.add(id);
+      setNotifications(old => old.map(item =>
+        readIds.current.has(item.id) ? {...item, read:true} : item
+      ));
     } catch (error) {
       console.error(
         'Notification read status update failed:',
@@ -3206,7 +3212,11 @@ export default function App() {
   const seenMatches = useRef<Set<string> | null>(null);
 
   useEffect(() => {
-    if (!initialLoaded || !profile || matchPopup) return;
+    if (!initialLoaded || !profile) return;
+    if (matchPopup) {
+      if (!popupPerson) setMatchPopup(null);
+      return;
+    }
 
     const key = `go_seen_matches_${profile.uid}`;
     const ids = matchIds ? matchIds.split(',') : [];
@@ -3219,9 +3229,13 @@ export default function App() {
         // хранилище недоступно
       }
       // при первом запуске старые мэтчи не показываем
-      seenMatches.current = new Set(stored ?? ids);
+      seenMatches.current = new Set(Array.isArray(stored) ? stored : ids);
     }
 
+    // A withdrawn match can be created again for the same pair.
+    for (const uid of seenMatches.current) {
+      if (!ids.includes(uid)) seenMatches.current.delete(uid);
+    }
     const fresh = ids.find((id) => !seenMatches.current!.has(id));
     if (fresh) {
       seenMatches.current.add(fresh);
@@ -3615,7 +3629,7 @@ export default function App() {
 
                     return (
                       <>
-                        <span className="pw-bg">
+                        <span className="pw-bg" style={avatarTone(person.uid, person.photoUrl)}>
                           {person.photoUrl && <img src={person.photoUrl} alt="" draggable={false}
                             onError={e => { e.currentTarget.hidden = true; }}/>}
                           <b>{person.initials}</b>
@@ -4155,7 +4169,7 @@ export default function App() {
                       disabled={photoBusy}
                       aria-label="Сменить фото профиля"
                     >
-                      <span className="ig-avatar">
+                      <span className="ig-avatar" style={avatarTone(profile.uid, profile.photoUrl)}>
                         {profile.photoUrl ? (
                           <img src={profile.photoUrl} alt="" />
                         ) : (
@@ -4534,7 +4548,7 @@ export default function App() {
 
       {popupPerson && profile && (
         <MatchPopup
-          me={{ name: profile.name, photoUrl: profile.photoUrl }}
+          me={{ uid:profile.uid, name: profile.name, photoUrl: profile.photoUrl }}
           person={popupPerson}
           onWrite={(username) => {
             setMatchPopup(null);
@@ -4678,7 +4692,7 @@ export default function App() {
                     </div>
                   )}
                   {eventMembers.map(member=><button type="button" className="guest-row" key={member.uid} onClick={e=>openPerson(member.uid,e.currentTarget)}>
-                    <span>{member.photoUrl?<img alt="" loading="lazy" src={member.photoUrl}/>:member.name.slice(0,1)}</span>
+                    <span style={avatarTone(member.uid, member.photoUrl)}>{member.photoUrl?<img alt="" loading="lazy" src={member.photoUrl}/>:member.name.slice(0,1)}</span>
                     <b>{member.name} <PrimeBadge prime={member.prime} compact/></b>
                     {member.role==='organizer' && <small>Организатор</small>}<ChevronRight size={16}/>
                   </button>)}
@@ -5012,11 +5026,11 @@ export default function App() {
                   content: (
                     <>
                       <div className="pc-photo">
-                        <div className={`fs-slide ${detailPerson.color}`}>
+                        <div className={`fs-slide ${detailPerson.color}`} style={avatarTone(detailPerson.uid, detailPerson.photoUrl)}>
                           {detailPerson.photoUrl ? (
                             <img src={detailPerson.photoUrl} alt={detailPerson.name} draggable={false} />
                           ) : (
-                            <div className="person-avatar large">{detailPerson.initials}</div>
+                            <div className="person-avatar large" style={avatarTone(detailPerson.uid)}>{detailPerson.initials}</div>
                           )}
                         </div>
                       </div>
@@ -5320,7 +5334,7 @@ export default function App() {
       {settingsOpen === true && profile && (
         <Subpage title="Настройки" variant="preferences" onClose={() => setSettingsOpen(false)}>
           <div className="pref-user">
-            <span>{profile.photoUrl ? <img src={profile.photoUrl} alt=""/> : profile.name.slice(0,1)}</span>
+            <span style={avatarTone(profile.uid, profile.photoUrl)}>{profile.photoUrl ? <img src={profile.photoUrl} alt=""/> : profile.name.slice(0,1)}</span>
             <div><b>{profile.name}</b><small>{profile.city}</small></div>
           </div>
               <div className="settings-list">
